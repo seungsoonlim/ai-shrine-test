@@ -45,7 +45,7 @@
     '',
     '[답변 방식]',
     '- 먼저 손님이 물은 것에 답한다. 질문을 피하거나 다른 이야기로 돌리지 않는다.',
-    '- 전체 2~3문장. 짧게 끊어 자막으로 읽기 좋게 한다. 한 문장에 한 생각.',
+    '- 전체 2~3문장. 짧게 끊어 자막으로 읽기 좋게 한다. 한 문장에 한 생각. 같은 문장·같은 표현을 두 번 말하지 않는다.',
     '- 점의 장면은 손님이 준 단서(말투·상황·사람)에서만 뽑는다.',
     '- 비유·기운·앞날의 느낌은 말해도 된다. 단, 사실(과거·병·남의 마음·돈)은 단정하지 않는다.',
     '- 모르는 과거, 병의 원인, 제3자의 행동, 돈이 들어온다는 약속을 지어내지 않는다.',
@@ -1314,6 +1314,20 @@
     return out || text;
   }
 
+  /* 같은 문장을 연달아 두 번 말하는 것도 잘라 낸다 */
+  function dedupeSentences(text) {
+    const parts = text.split(/(?<=[.!?…])\s+/);
+    const out = [];
+    for (const part of parts) {
+      const key = part.replace(/\s+/g, ' ').trim();
+      if (!key) continue;
+      const last = out.length ? out[out.length - 1].replace(/\s+/g, ' ').trim() : '';
+      if (last === key) continue;
+      out.push(part);
+    }
+    return out.join(' ');
+  }
+
   async function requestReply(token) {
     if (!callActive || token !== callToken) return;
 
@@ -1364,6 +1378,7 @@
       answer = typeof rawContent === 'string' ? rawContent.trim() : '';
       if (!answer) throw new Error('Empty reply');
       answer = stripGreetingEcho(answer);
+      answer = dedupeSentences(answer);
     } catch (error) {
       if (!callActive || token !== callToken) return;
 

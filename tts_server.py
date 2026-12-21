@@ -34,6 +34,9 @@ async def iter_audio(text: str):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # 윈도우 mimetypes가 webp를 모르는 경우가 있어 직접 지정한다
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".webp": "image/webp"}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 
