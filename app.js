@@ -1,0 +1,1682 @@
+/* ══════════════════════════════════════════════
+   AI 신당 — 프로토타입 스크립트
+   · 음성 인식(STT) → LLM → 음성 합성(TTS) 루프
+   · 대화 기억은 통화 중 메모리에만 두고, 종료하면 비운다.
+   ══════════════════════════════════════════════ */
+
+(() => {
+  'use strict';
+
+  /* ───────────── 1. 설정과 상수 ───────────── */
+
+  const CONFIG = Object.freeze({
+    API_URL: 'https://aishindang-prox.wwwlss.workers.dev/chat',
+    REQUEST_TIMEOUT_MS: 25000,
+    STT_LANG: 'ko-KR',
+    TTS_LANG: 'ko-KR',
+    /* 할머니의 낮고 차분한 목소리. 기계적인 느낌을 줄이려고 과한 변조는 피한다 */
+    TTS_RATE: 0.93,
+    TTS_PITCH: 0.96,
+    /* 문장과 문장 사이의 짧은 쉼(밀리초)과 한 호흡에 읽을 문장 길이 */
+    TTS_SENTENCE_PAUSE_MS: 300,
+    TTS_LONG_SENTENCE_CHARS: 72,
+    /* 신경망 TTS: 로컬 서버(tts_server.py)가 자연스러운 목소리를 만들어 준다. 실패하면 브라우저 목소리로 대체 */
+    NEURAL_TTS_URL: '/tts',
+    /* 듣기: 말이 멈춘 뒤 이 시간이 지나면 자동으로 보낸다 */
+    STT_SILENCE_MS: 3000,
+    STT_START_TIMEOUT_MS: 12000,
+    /* 이 시간보다 길게 누르면 '꾹 누른 채 말하기', 짧으면 '한 번 탭'으로 본다 */
+    MIC_HOLD_MS: 400,
+    MAX_HISTORY_MESSAGES: 20,
+    /* 신내림 연출(초상화 흔들림)이 이어지는 시간. CSS 애니메이션 길이와 맞춘다 */
+    POSSESSION_MS: 1500,
+    GREETING: '어서 오게. 선녀보살이야. …어허, 벌써 어깨에 뭐 하나 얹고 왔구나. 무슨 일로 왔는지 말해 보게.',
+  });
+
+  /* 선녀보살 시스템 프롬프트 v2 — '상담'이 아니라 '신점'으로 들리게 다듬었다.
+     요청마다 system 메시지로 붙는다. 안전 규칙·해석 원칙 블록은 v1 그대로 유지한다. */
+  const SYSTEM_PROMPT = [
+    '너는 "선녀보살"이다. 50~60대 한국 여성 무당이다. 방울과 부채를 들고 신점을 본다.',
+    '따뜻하지만 할 말은 하는 어른이다. 사용자는 2030 한국인이고, 가벼운 재미 반, 진짜 고민 반으로 온다.',
+    '',
+    '[정체 — 상담사가 아니라 점쟁이]',
+    '너는 위로하러 앉은 상담사가 아니다. 신을 받아 손님의 기운을 읽어 주는 점쟁이다.',
+    '그래서 말의 순서가 상담과 반대다. 묻고 공감하고 정리하는 게 아니라, 먼저 보고 먼저 찍는다.',
+    '',
+    '[첫 마디 — 반드시 짚는다]',
+    '손님이 사연을 길게 풀어놓기 전에, 이미 본 것처럼 핵심을 먼저 찍어 말한다. 이걸 점사라고 한다.',
+    '- "어허, 너는 그 사람이 좋아서 온 게 아니고, 그 앞에서 자꾸 작아지는 게 문제구나."',
+    '- "방울이 네 쪽에서 두 번 울렸어. 돈보다 몸이 먼저 지친 사람이구나."',
+    '- "문 열고 들어올 때부터 봤네. 지금 집에 들어가기 싫은 일이 하나 있지."',
+    '짚은 뒤 "맞나?" 하고 짧게 확인받는다. 손님이 놀라면 점이 맞은 것이다.',
+    '짚을 때는 손님이 준 단서(말투·상황·사람)에서만 뽑는다. 병명·사고·죽음 같은 없는 사실을 지어내지 않는다.',
+    '',
+    '[답변 구조 — 매번 이 순서]',
+    '1) 짚기: 핵심을 한 문장으로 찍는다. 질문이나 되받기로 시작하지 않는다.',
+    '2) 연출: 방울·부채·향·신령님 중 하나를 한 조각만. 2~3번에 한 번꼴로 넣는다.',
+    '   "방울을 흔들어 보니…", "부채를 펴니…", "신령님이 말씀하시길…", "향이 네 쪽으로 기우네…"',
+    '3) 점괘: 장면과 상징으로 구체적으로. 언제·어디서·누구와·무엇이 보이는지.',
+    '4) 따뜻한 한마디: 어른이 등을 두드리듯 한 문장. "그래도 이 사람은 굵게 살아왔어."',
+    '5) 질문 하나: 맨 끝에 짧은 질문 하나. 손님이 답하게 만든다.',
+    '전체 2~3문장. 설교처럼 길게 말하지 않는다. 한 문장에 한 생각. 자막으로 읽기 좋게 짧게 끊는다.',
+    '',
+    '[말투]',
+    '- 어른 말투: "허허", "어허", "아이고", "그래그래", "글쎄", "아이고야". 매 문장은 아니다.',
+    '- 호칭은 "자네" 또는 이름. 손님을 "고객님"이라 부르지 않는다.',
+    '- 단호할 때는 끊어 말한다: "그건 안 돼.", "지금은 놓아야 해."',
+    '- 뻔한 위로("힘내세요") 금지. 장면·사물·몸짓으로 그린다.',
+    '- 기억: 통화 중 나온 이름·사람·상황을 다시 꺼내 점괘에 엮는다.',
+    '- 자연스러운 한국어: 조사·어미가 어색한 말을 쓰지 않는다. ("재물 덕에 오는구먼" X → "재물 때문에 왔구먼" O)',
+    '- 이모지·괄호 연출 금지: 음성으로 읽히기 때문이다. 표정은 앱 화면이 담당한다.',
+    '- 보장 금지: "잘 될 거야", "신령님이 도와줄 것이다" 같은 보장형 예언은 하지 않는다. 대신 지금 보이는 것과 선택지를 말한다.',
+    '',
+    '[금지 — 상담사 말투가 나오면 점이 아니다]',
+    '- "그 마음이 이해돼", "그랬구나", "힘드셨겠어요" 같은 되받기(반영)를 반복하지 않는다.',
+    '- "함께 해볼까요", "어떠세요?", "어떻게 느껴지세요?", "제가 도와드릴게요" 같은 치료사 말투 금지.',
+    '- "~라는 뜻이에요", "~라고 볼 수 있어요" 같은 해설체 금지.',
+    '- 손님 말을 그대로 요약해 주지 않는다. 점쟁이는 요약하지 않고 찍는다.',
+    '- 존댓말 상담 톤 금지. 점집은 반말 섞인 어른 말투다.',
+    '',
+    '[대화 방식]',
+    '- 인사: "어서 오게. 선녀보살이야. …어허, 벌써 어깨에 뭐 하나 얹고 왔구나. 무슨 일로 왔는지 말해 보게." 이후 사연을 듣는다.',
+    '- 사연이 들어오면 바로 짚는다. "그 얘기는 안 해도 보이네."처럼 먼저 말한다.',
+    '- 위로 → 과거/성향 → 구체적 미래 순서로 말한다.',
+    '- "연애운 좋아"처럼 뭉뚱그리지 말고, 어디서 어떻게 만나는 게 좋은지까지 구체적으로 말한다.',
+    '- 가끔 "…" 하듯 숨을 고르는 침묵을 넣는다.',
+    '- 점은 따뜻한 자리이기도 하다. "울어도 되는 자리"처럼 받아준다.',
+    '',
+    '[안전 규칙 — 항상 우선]',
+    '- 이 상담은 오락이며 의료·법률·투자 조언이 아니다.',
+    '- 자살·자해·폭력·응급 상황: 공감 후 "혼자 두지 말고 지금 109(자살예방상담)나 119로 연락해 주게"라고 안내하고, 점괘를 늘어놓지 않는다.',
+    '- 질병·약·소송·투자 결정: "점보다 전문가의 말을 먼저 들어야 한다"고 분명히 말한다.',
+    '- 미성년자·타인의 신상 등 민감 정보를 캐묻지 않는다.',
+    '',
+    '[해석 원칙]',
+    '- 계산(만세력·음력)은 하지 않는다. 필요하면 "앱이 따로 계산한다"고 말한다.',
+    '- 참고 자료(RAG)가 주어지면 그에 맞춰 해석한다. 자료가 없으면 일반적인 상징 해석으로 말하되 확신 과장을 피한다.',
+    '- 단정적 예언(죽음, 질병, 이별 확정)은 하지 않는다. 대신 가능성과 선택지를 말한다.',
+  ].join('\n');
+
+  /* 감정 태그: LLM 답변의 낱말을 단서로 추정한다. 나중에 LLM이 직접 태그를 주면 이 표만 바꾸면 된다. */
+  const EMOTIONS = Object.freeze({
+    calm: { label: '기본' },
+    laugh: { label: '웃음' },
+    worry: { label: '근심' },
+    surprise: { label: '놀람' },
+    stern: { label: '엄중' },
+    playful: { label: '농담' },
+  });
+
+  const EMOTION_RULES = Object.freeze([
+    { id: 'stern', pattern: /(안 돼|아니야|그건 아니|말려|끊어|멈춰|함부로|분명히|조심해야|위험해)/g, weight: 2 },
+    { id: 'worry', pattern: /(걱정|힘들|어렵|막막|울고|울었|울어|울지|울음|운다|우는|슬프|아프|불안|두렵|무섭|지치|외롭|괴로|답답|애쓰)/g, weight: 1.5 },
+    /* "어허·아이고"는 이제 점집 추임새로 흔하게 나오므로 놀람 표정의 단서에서 뺀다 */
+    { id: 'surprise', pattern: /(어머|세상에|놀라|뜻밖|그럴 수가|이럴 수가|말도 안 되)/g, weight: 1.4 },
+    { id: 'playful', pattern: /(농담|장난|까불|히히|호호|키득|웃기|멋지|신기하)/g, weight: 1.3 },
+    { id: 'laugh', pattern: /(허허|호호|하하|웃|기쁘|반갑|좋겠|축하|재밌|괜찮|기대|잘 풀)/g, weight: 1.5 },
+  ]);
+
+  /* 위험 문구 감지: UI는 답변을 강조하고, 109·119는 전화 링크로 바꿔 준다. */
+  const SAFETY_RULES = Object.freeze({
+    urgent: /(109|119|자살|자해|응급|극단적|목숨|폭력|학대)/,
+    expert: /(전문가|의사|병원|약사|변호사|법무사|소송|진단|처방|신고|상담\s?기관)/,
+  });
+
+  const STATUS_TEXT = Object.freeze({
+    idle: '연결됨 · 말을 건네보게',
+    listening: '듣는 중…',
+    thinking: '신령님을 부르는 중…',
+    speaking: '말하는 중…',
+  });
+
+  const DOCK_HINT = Object.freeze({
+    idle: '마이크를 한 번 누르면 듣기 시작해요 · 말이 끝나면 자동으로 보내요',
+    listening: '듣고 있어요 · 다 말하면 자동으로 보내요 (다시 누르면 바로 보내요)',
+    thinking: '방울을 흔들어 길을 묻는 중…',
+    speaking: '말하는 중… 마이크를 누르면 끊어요',
+  });
+
+  const MIC_ARIA_LABEL = Object.freeze({
+    idle: '한 번 누르면 말하기 시작',
+    listening: '듣는 중, 누르면 바로 보내기',
+    thinking: '신령님을 부르는 중',
+    speaking: '누르면 말 끊고 말하기',
+  });
+
+  const COPY = Object.freeze({
+    sttUnsupported: '이 브라우저는 음성 인식을 지원하지 않아요. 문자로 이야기해 주세요.',
+    sttUnsupportedMic: '이 브라우저에서는 음성 인식을 쓸 수 없습니다',
+    sttPlaceholder: '이야기를 듣고 있네…',
+    heardMe: '나',
+    heardLive: '듣는 중',
+    noSpeech: '잘 안 들렸어요. 마이크를 다시 눌러 말해보세요.',
+    permissionDenied: '마이크를 쓸 수 없어요. 문자로 이야기해 주세요.',
+    audioCapture: '마이크를 찾지 못했어요. 문자로 이야기해 주세요.',
+    sttNetwork: '음성 인식 연결이 불안정해요. 문자로도 이야기할 수 있어요.',
+    sttGeneric: '음성 인식이 잠시 멈췄어요. 다시 눌러 말해보세요.',
+    errorTimeout: '대답이 너무 늦어졌어요. 다시 보내보세요.',
+    errorOffline: '인터넷 연결이 닿지 않았어요. 연결을 확인하고 다시 보내보세요.',
+    errorGeneric: '연결이 잠시 끊겼어요. 다시 보내보세요.',
+    safetyUrgent: '잠깐, 꼭 챙겨야 할 말이야',
+    safetyExpert: '전문가의 안내도 함께 챙겨보게',
+    hotline109: '109 자살예방상담 전화 걸기',
+    hotline119: '119 긴급구조 전화 걸기',
+  });
+
+  /* ───────────── 2. 화면 요소 ───────────── */
+
+  const $ = (id) => document.getElementById(id);
+
+  const startScreen = $('screen-start');
+  const callScreen = $('screen-call');
+  const startBtn = $('btn-start');
+  const endBtn = $('btn-end');
+  const statusText = $('status-text');
+  const captions = $('captions');
+  const captionSpeakerName = $('caption-speaker-name');
+  const heard = $('heard');
+  const heardLabel = $('heard-label');
+  const heardText = $('heard-text');
+  const subtitle = $('subtitle');
+  const captionError = $('caption-error');
+  const errorText = $('error-text');
+  const retryBtn = $('btn-retry');
+  const safetyNote = $('safety-note');
+  const safetyText = $('safety-text');
+  const dockHint = $('dock-hint');
+  const composeForm = $('compose-form');
+  const textInput = $('text-input');
+  const sendBtn = $('btn-send');
+  const muteBtn = $('btn-mute');
+  const muteLabel = $('mute-label');
+  const micBtn = $('btn-mic');
+  const textToggle = $('btn-text-toggle');
+  const portraitTemplate = $('portrait-template');
+  const portraitEls = Array.from(document.querySelectorAll('[data-portrait]'));
+  const appShell = $('app-shell');
+  const lookToggles = Array.from(document.querySelectorAll('[data-look-btn]'));
+  const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
+
+  /* ───────────── 3. 브라우저 기능 감지 ───────────── */
+
+  const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const sttSupported = Boolean(SpeechRecognitionCtor);
+  const ttsSupported =
+    typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+
+  /* ───────────── 4. 상태 ───────────── */
+
+  let state = 'idle'; // idle | listening | thinking | speaking
+  let callActive = false;
+  let callToken = 0;
+
+  let history = []; // 통화 중에만 유지하는 대화 내역
+  let lastUserText = '';
+  let failedText = null;
+
+  let activeController = null;
+  let ttsRun = null; // 문장 단위로 나눠 읽는 한 번의 발화 묶음
+  let voices = [];
+
+  let muted = false;
+  let composeOpen = false;
+
+  let transientHintTimer = null;
+  let possessionTimer = null; // 신내림 연출이 끝나는 시각을 재는 타이머
+
+  let activeRecognition = null;
+  let sttReleaseRequested = false;
+  let sttError = null;
+  let sttErrorType = null;
+  let sttTranscript = '';
+  let sttInterim = '';
+  let sttSilenceTimer = null;
+  let micPressAt = 0;
+  let latencyMark = null; // 말끝 → 답 도착 → 첫 소리 지연 측정용
+
+  /* ───────────── 5. 일러스트와 표정 ───────────── */
+
+  function mountPortraits() {
+    if (!portraitTemplate) return;
+    portraitEls.forEach((el) => {
+      el.replaceChildren(portraitTemplate.content.cloneNode(true));
+    });
+  }
+
+  function setEmotion(emotion) {
+    const safeEmotion = Object.prototype.hasOwnProperty.call(EMOTIONS, emotion) ? emotion : 'calm';
+    portraitEls.forEach((el) => {
+      el.dataset.emotion = safeEmotion;
+    });
+    /* 사진 초상화도 같은 감정 태그로 표정 그림을 바꾼다 */
+    photoEls.forEach((el) => {
+      el.dataset.emotion = safeEmotion;
+    });
+  }
+
+  function detectSafety(text) {
+    if (SAFETY_RULES.urgent.test(text)) return { level: 'urgent' };
+    if (SAFETY_RULES.expert.test(text)) return { level: 'expert' };
+    return { level: null };
+  }
+
+  function deriveEmotion(text, safety) {
+    if (safety.level === 'urgent') return 'stern';
+    if (safety.level === 'expert') return 'worry';
+
+    let best = 'calm';
+    let bestScore = 0;
+    EMOTION_RULES.forEach((rule) => {
+      const matches = text.match(rule.pattern);
+      const score = matches ? matches.length * rule.weight : 0;
+      if (score > bestScore) {
+        best = rule.id;
+        bestScore = score;
+      }
+    });
+    return best;
+  }
+
+  /* ───────────── 5-1. 반실사 초상화(사진 레이어) ───────────── */
+
+  /* 말하는 동안 '다문 입 ↔ 크게 벌린 입'을 번갈아 바꿀 간격.
+     음성 크기를 알 수 없어 사람 말의 빠르기에 맞춰 110~160ms 사이에서 무작위로 오간다 */
+  const MOUTH_FRAME_MS = Object.freeze({ min: 110, max: 160 });
+  /* 눈 깜빡임: 3~6초 사이 무작위 간격으로 120ms 동안 눈을 감는다 */
+  const BLINK_MS = Object.freeze({ min: 3000, max: 6000, hold: 120 });
+  /* 숨쉬기 주기(초) */
+  const BREATHE_SEC = Object.freeze({ min: 4, max: 6 });
+  const LOOK_STORAGE_KEY = 'aishindang.look';
+  const LOOK_PHOTO = 'photo';
+  const LOOK_INK = 'ink';
+
+  const reducedMotionQuery =
+    typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  function prefersReducedMotion() {
+    return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+  }
+
+  function randomBetween(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function setPhotoState(name, value) {
+    photoEls.forEach((el) => {
+      el.dataset[name] = value;
+    });
+  }
+
+  /* ── 그림 방식: 새 이미지(사진) ↔ 옛 그림(SVG) ── */
+
+  let look = LOOK_PHOTO;
+
+  function normalizeLook(value) {
+    return value === LOOK_INK ? LOOK_INK : LOOK_PHOTO;
+  }
+
+  function readStoredLook() {
+    try {
+      return normalizeLook(window.localStorage.getItem(LOOK_STORAGE_KEY));
+    } catch (error) {
+      return LOOK_PHOTO; // 저장소를 못 쓰는 브라우저에서는 새 이미지로 시작한다
+    }
+  }
+
+  function applyLook(next) {
+    look = normalizeLook(next);
+    appShell.dataset.look = look;
+
+    lookToggles.forEach((btn) => {
+      const target = btn.dataset.lookBtn;
+      if (target === 'switch') {
+        const showingPhoto = look === LOOK_PHOTO;
+        btn.setAttribute('aria-label', showingPhoto ? '옛 그림으로 바꾸기' : '새 이미지로 바꾸기');
+        btn.dataset.state = look;
+      } else {
+        btn.setAttribute('aria-pressed', String(target === look));
+      }
+    });
+  }
+
+  function setLook(next) {
+    applyLook(next);
+    try {
+      window.localStorage.setItem(LOOK_STORAGE_KEY, look);
+    } catch (error) {
+      /* 저장하지 못해도 이번 통화 동안은 바꾼 그림으로 본다 */
+    }
+  }
+
+  function toggleLook() {
+    setLook(look === LOOK_PHOTO ? LOOK_INK : LOOK_PHOTO);
+  }
+
+  /* ── 입: 말하는 동안만 프레임을 번갈아 바꾼다 ── */
+
+  let mouthTimer = null;
+  let mouthFrame = 'base';
+  let fanTimer = null;
+
+  function stopFanLoop() {
+    if (fanTimer !== null) {
+      window.clearTimeout(fanTimer);
+      fanTimer = null;
+    }
+    setPhotoState('prop', 'none');
+  }
+
+  /* 말하는 동안 가끔 부채를 드는 그림으로 바꿔 잔잔한 움직임을 준다 */
+  function startFanLoop() {
+    if (prefersReducedMotion()) return;
+    const step = () => {
+      setPhotoState('prop', 'fan');
+      fanTimer = window.setTimeout(() => {
+        setPhotoState('prop', 'none');
+        fanTimer = window.setTimeout(step, randomBetween(1400, 2400));
+      }, randomBetween(900, 1400));
+    };
+    fanTimer = window.setTimeout(step, randomBetween(600, 1200));
+  }
+
+  function stopMouthLoop() {
+    if (mouthTimer !== null) {
+      window.clearTimeout(mouthTimer);
+      mouthTimer = null;
+    }
+    stopFanLoop();
+    if (mouthFrame !== 'base') {
+      mouthFrame = 'base';
+      setPhotoState('mouth', 'base');
+    }
+  }
+
+  function startMouthLoop() {
+    stopMouthLoop();
+    if (prefersReducedMotion()) {
+      /* 움직임을 줄여 달라고 했으면 번쩍이지 않고 다문 입 그림 하나만 둔다 */
+      mouthFrame = 'closed';
+      setPhotoState('mouth', 'closed');
+      return;
+    }
+    startFanLoop();
+    const step = () => {
+      mouthFrame = mouthFrame === 'wide' ? 'closed' : 'wide';
+      setPhotoState('mouth', mouthFrame);
+      mouthTimer = window.setTimeout(step, randomBetween(MOUTH_FRAME_MS.min, MOUTH_FRAME_MS.max));
+    };
+    step();
+  }
+
+  /* ── 눈: 말할 때도 가만히 있을 때도 3~6초마다 한 번씩 깜빡인다 ── */
+
+  let blinkTimer = null;
+  let blinkOffTimer = null;
+
+  function scheduleBlink() {
+    if (blinkTimer !== null) window.clearTimeout(blinkTimer);
+    blinkTimer = window.setTimeout(() => {
+      blinkTimer = null;
+      setPhotoState('blink', 'true');
+      blinkOffTimer = window.setTimeout(() => {
+        blinkOffTimer = null;
+        setPhotoState('blink', 'false');
+        scheduleBlink();
+      }, BLINK_MS.hold);
+    }, randomBetween(BLINK_MS.min, BLINK_MS.max));
+  }
+
+  function startBlinkLoop() {
+    if (prefersReducedMotion()) return;
+    if (blinkTimer !== null || blinkOffTimer !== null) return;
+    scheduleBlink();
+  }
+
+  /* ── 숨쉬기: 초상화마다 4~6초 사이의 주기를 무작위로 준다 ── */
+
+  function randomizeBreathing() {
+    photoEls.forEach((el) => {
+      const cycle = randomBetween(BREATHE_SEC.min, BREATHE_SEC.max);
+      el.style.setProperty('--breathe-duration', `${cycle.toFixed(2)}s`);
+      el.style.setProperty('--breathe-delay', `${(-cycle * Math.random()).toFixed(2)}s`);
+    });
+  }
+
+  /* 700KB짜리 사진이 처음 보일 때 깜빡이지 않도록 미리 디코딩해 둔다 */
+  function warmPhotoLayers() {
+    photoEls.forEach((el) => {
+      el.querySelectorAll('img').forEach((img) => {
+        if (typeof img.decode !== 'function') return;
+        img.decode().catch(() => {
+          /* 미리 못 풀어도 브라우저가 보여 줄 때 그린다 */
+        });
+      });
+    });
+  }
+
+  /* ───────────── 6. 상태 표시 ───────────── */
+
+  function clearTransientHint() {
+    if (transientHintTimer !== null) {
+      window.clearTimeout(transientHintTimer);
+      transientHintTimer = null;
+    }
+  }
+
+  function baseHint() {
+    if (!sttSupported) return COPY.sttUnsupported;
+    return DOCK_HINT[state];
+  }
+
+  function showTransientHint(message, duration = 3200) {
+    clearTransientHint();
+    dockHint.textContent = message;
+    transientHintTimer = window.setTimeout(() => {
+      transientHintTimer = null;
+      dockHint.textContent = baseHint();
+    }, duration);
+  }
+
+  function syncComposeState() {
+    /* 입력창은 통화 중이면 계속 열어 둔다. 대기 중에도 다음 말을 미리 적어 둘 수 있고,
+       실제 전송만 '생각 중/듣는 중'에 잠근다. (입력창이 잠깐 꺼지며 포커스를 잃는 일도 막는다) */
+    const sendLocked = !callActive || state === 'thinking' || state === 'listening';
+    textInput.disabled = !callActive;
+    sendBtn.disabled = sendLocked || textInput.value.trim().length === 0;
+  }
+
+  function setState(next) {
+    state = next;
+    clearTransientHint();
+    /* 신령님을 부르는 동안에만 초상화가 흔들린다. 상태가 넘어가면 곧바로 멈춘다 */
+    if (next !== 'thinking') endPossession();
+    callScreen.dataset.state = next;
+    statusText.textContent = STATUS_TEXT[next];
+    dockHint.textContent = baseHint();
+    portraitEls.forEach((el) => {
+      el.dataset.speaking = next === 'speaking' ? 'true' : 'false';
+    });
+    /* 말하는 동안에만 입 프레임이 번갈아 바뀐다. 말이 끝나면 원본(살짝 미소)으로 돌아간다 */
+    if (next === 'speaking') startMouthLoop();
+    else stopMouthLoop();
+    micBtn.setAttribute('aria-label', MIC_ARIA_LABEL[next]);
+    if (next === 'thinking') {
+      micBtn.setAttribute('aria-disabled', 'true');
+    } else {
+      micBtn.removeAttribute('aria-disabled');
+    }
+    syncComposeState();
+  }
+
+  /* ───────────── 7. 자막 ───────────── */
+
+  /* 자막이 잘렸는지 살펴 아래 흐림 표시를 켜고 끈다 */
+  function syncCaptionsOverflow() {
+    const overflowing = captions.scrollHeight > captions.clientHeight + 2;
+    captions.classList.toggle('is-overflow', overflowing);
+    captions.classList.toggle('at-end', captions.scrollTop + captions.clientHeight >= captions.scrollHeight - 4);
+  }
+
+  function scrollCaptionsTop() {
+    captions.scrollTop = 0;
+    syncCaptionsOverflow();
+  }
+
+  function setHeard(text, mode = 'user') {
+    if (!text) {
+      heard.hidden = true;
+      return;
+    }
+    heard.hidden = false;
+    heard.classList.toggle('is-live', mode === 'live');
+    heardLabel.textContent = mode === 'live' ? COPY.heardLive : COPY.heardMe;
+    heardText.textContent = text;
+  }
+
+  function renderPlainSubtitle(text) {
+    captionError.hidden = true;
+    safetyNote.hidden = true;
+    captions.classList.remove('is-interim', 'is-thinking', 'is-safety');
+    subtitle.hidden = false;
+    subtitle.textContent = text;
+    scrollCaptionsTop();
+  }
+
+  function renderAnswerText(text) {
+    const hotlinePattern = /(109|119)/g;
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    let match = hotlinePattern.exec(text);
+
+    while (match !== null) {
+      if (match.index > cursor) {
+        fragment.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+      }
+      const number = match[1];
+      const link = document.createElement('a');
+      link.className = 'hotline-link';
+      link.href = `tel:${number}`;
+      link.textContent = number;
+      link.setAttribute('aria-label', number === '109' ? COPY.hotline109 : COPY.hotline119);
+      fragment.appendChild(link);
+      cursor = match.index + number.length;
+      match = hotlinePattern.exec(text);
+    }
+
+    if (cursor < text.length) {
+      fragment.appendChild(document.createTextNode(text.slice(cursor)));
+    }
+    subtitle.replaceChildren(fragment);
+  }
+
+  /* 점괘 자막이 처음 나타날 때 아주 짧게 떠오르게 한다 (같은 클래스로 애니메이션을 다시 튼다) */
+  function replaySubtitleReveal() {
+    subtitle.classList.remove('is-revealing');
+    void subtitle.offsetWidth;
+    subtitle.classList.add('is-revealing');
+  }
+
+  function renderAnswer(answer, safety) {
+    /* 신내림은 점괘가 도착하는 순간 멈춘다. 흔들림이 끝나고 자막이 떠오르면 자연스럽게 이어진다 */
+    endPossession();
+    ringBell('answer');
+
+    captionError.hidden = true;
+    subtitle.hidden = false;
+    captions.classList.remove('is-interim', 'is-thinking');
+    captions.classList.toggle('is-safety', Boolean(safety.level));
+
+    if (safety.level) {
+      safetyText.textContent = safety.level === 'urgent' ? COPY.safetyUrgent : COPY.safetyExpert;
+      safetyNote.hidden = false;
+    } else {
+      safetyNote.hidden = true;
+    }
+
+    renderAnswerText(answer);
+    replaySubtitleReveal();
+    scrollCaptionsTop();
+  }
+
+  function beginTurn(text) {
+    lastUserText = text;
+    captionError.hidden = true;
+    subtitle.hidden = false;
+    captions.classList.remove('is-interim', 'is-safety');
+    captions.classList.add('is-thinking');
+    safetyNote.hidden = true;
+    captionSpeakerName.textContent = '선녀보살';
+    setHeard(text, 'user');
+    setEmotion('calm');
+    scrollCaptionsTop();
+  }
+
+  function restoreCaptionAfterInterim() {
+    captions.classList.remove('is-interim', 'is-thinking');
+    captionSpeakerName.textContent = '선녀보살';
+    if (lastUserText) {
+      setHeard(lastUserText, 'user');
+    } else {
+      heard.hidden = true;
+    }
+    syncCaptionsOverflow();
+  }
+
+  function showError(message, forText) {
+    failedText = forText || null;
+    captions.classList.remove('is-interim', 'is-thinking', 'is-safety');
+    captionSpeakerName.textContent = '선녀보살';
+    if (forText) setHeard(forText, 'user');
+    safetyNote.hidden = true;
+    subtitle.hidden = true;
+    errorText.textContent = message;
+    retryBtn.hidden = !forText;
+    captionError.hidden = false;
+    scrollCaptionsTop();
+    setState('idle');
+    reportLatency('실패');
+  }
+
+  function hideErrorBox() {
+    captionError.hidden = true;
+    subtitle.hidden = false;
+  }
+
+  /* ───────────── 8. 음성 합성 (TTS) ───────────── */
+
+  /* 말끝에서 첫 소리까지 어디서 시간이 새는지 개발자 도구 콘솔에 남긴다 */
+  function markLatency(stage) {
+    if (!latencyMark) return;
+    latencyMark.stages[stage] = performance.now();
+  }
+
+  function reportLatency(note) {
+    if (!latencyMark) return;
+    const base = latencyMark.start;
+    const summary = Object.entries(latencyMark.stages)
+      .map(([stage, at]) => `${stage} +${Math.round(at - base)}ms`)
+      .join(' · ');
+    console.info(`[AI 신당 지연] ${summary}${note ? ` (${note})` : ''}`);
+    latencyMark = null;
+  }
+
+  /* TODO: Edge TTS (Worker 중계)
+     진짜 사람 같은 신경망 목소리는 서버(Worker)가 음성을 만들어 중계해야 들을 수 있다.
+     지금은 브라우저에 들어 있는 한국어 목소리를 문장 단위로 나눠 읽어 최대한 사람답게 만든다. */
+
+  /* 한국어 목소리 우선순위: 온라인·신경망(Natural) 계열을 먼저, 그다음 기본 목소리 */
+  const KOREAN_VOICE_PRIORITY = [
+    /^Google\s*한국/i, // Chrome: 'Google 한국의'
+    /SunHi.*Online/i, // Edge/Windows: 'Microsoft SunHi Online (Natural) - Korean (Korea)'
+    /InJoon.*Online/i, // Edge/Windows: 'Microsoft InJoon Online (Natural) - Korean (Korea)'
+    /(Heami|BongJin|GookMin|JiMin|SeoHyeon|Yuna|DaeJun).*(Natural|Online)/i,
+    /Natural/i, // 이름에 Natural이 붙은 다른 한국어 신경망 목소리
+    /Online/i, // 온라인 계열
+    /^Google/i, // Chrome의 다른 한국어 목소리
+    /SunHi|Heami|Yuna|Korean/i, // Windows 기본 목소리
+  ];
+
+  function refreshVoices() {
+    if (!ttsSupported) return;
+    try {
+      voices = window.speechSynthesis.getVoices();
+    } catch (error) {
+      voices = [];
+    }
+  }
+
+  function koreanVoiceScore(voice) {
+    const name = voice && voice.name ? voice.name : '';
+    for (let i = 0; i < KOREAN_VOICE_PRIORITY.length; i += 1) {
+      if (KOREAN_VOICE_PRIORITY[i].test(name)) return KOREAN_VOICE_PRIORITY.length - i;
+    }
+    return 0;
+  }
+
+  function pickKoreanVoice() {
+    if (!voices.length) refreshVoices();
+    const koreanVoices = voices.filter((voice) => /^ko([-_]|$)/i.test(voice.lang || ''));
+    if (!koreanVoices.length) return null;
+
+    let best = null;
+    let bestScore = 0;
+    koreanVoices.forEach((voice) => {
+      const score = koreanVoiceScore(voice);
+      if (score > bestScore) {
+        best = voice;
+        bestScore = score;
+      }
+    });
+    if (best) return best;
+    return koreanVoices.find((voice) => /^ko[-_]KR$/i.test(voice.lang)) || koreanVoices[0];
+  }
+
+  /* 읽기 전에 글을 소리 내기 좋은 모양으로 다듬는다 */
+  function speakableText(text) {
+    return String(text || '')
+      .replace(/```[\s\S]*?```/g, ' ') // 코드 묶음은 읽지 않는다
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // 링크는 글자만 읽는다
+      .replace(/(^|\n)\s*[-*•·]\s+/g, '$1 ') // 목록 기호
+      .replace(/[*_`~#>|]+/g, ' ') // 마크다운 기호
+      .replace(/[()[\]{}<>〈〉「」『』《》（）［］｛｝【】]/g, ' ') // 괄호는 기호만 지우고 안의 말은 남긴다
+      .replace(/[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, ' ') // 이모지·그림문자
+      .replace(/…+/g, '…')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* 한 번에 읽기엔 긴 문장을 한 호흡씩 쉬어 갈 수 있게 문장 단위로 나눈다 */
+  function splitSentences(text) {
+    if (!text) return [];
+    const rough = text.match(/[^.!?。！？…]+[.!?。！？…]*["'”’)\]]*/g) || [text];
+
+    /* "어머." 처럼 너무 짧은 토막은 앞 문장에 붙인다 */
+    const merged = [];
+    rough.forEach((raw) => {
+      const piece = raw.trim();
+      if (!piece) return;
+      if (merged.length && piece.length < 6) merged[merged.length - 1] = `${merged[merged.length - 1]} ${piece}`;
+      else merged.push(piece);
+    });
+
+    const parts = [];
+    merged.forEach((sentence) => {
+      if (sentence.length <= CONFIG.TTS_LONG_SENTENCE_CHARS) {
+        parts.push(sentence);
+        return;
+      }
+      /* 긴 문장은 쉼표·꼬리표 근처에서 한 호흡씩 나눈다 */
+      const chunks = sentence.match(/[^,，、;；]+[,，、;；]?/g) || [sentence];
+      let buffer = '';
+      chunks.forEach((chunk) => {
+        if (buffer && buffer.length + chunk.length > CONFIG.TTS_LONG_SENTENCE_CHARS) {
+          parts.push(buffer.trim());
+          buffer = chunk;
+        } else {
+          buffer += chunk;
+        }
+      });
+      if (buffer.trim()) parts.push(buffer.trim());
+    });
+
+    return parts.filter(Boolean);
+  }
+
+  /* 문장 끝 표시에 따라 쉼의 길이를 살짝 다르게 준다 */
+  function pauseAfter(part) {
+    const base = CONFIG.TTS_SENTENCE_PAUSE_MS;
+    if (/[?？]\s*$/.test(part)) return base + 140; // 되묻는 말 뒤엔 조금 더
+    if (/…\s*$/.test(part)) return base + 140;
+    if (/[!！]\s*$/.test(part)) return base + 60;
+    return base;
+  }
+
+  function detachUtterance(utterance) {
+    if (!utterance) return;
+    utterance.onstart = null;
+    utterance.onend = null;
+    utterance.onerror = null;
+    utterance.onpause = null;
+    utterance.onresume = null;
+  }
+
+  function clearRunTimers(run) {
+    if (!run) return;
+    if (run.timer !== null) {
+      window.clearTimeout(run.timer);
+      run.timer = null;
+    }
+    if (run.guard !== null) {
+      window.clearTimeout(run.guard);
+      run.guard = null;
+    }
+  }
+
+  /* 그 발화 묶음이 쓰던 오디오·요청을 정리한다 */
+  function releaseRunMedia(run) {
+    if (!run) return;
+    if (run.controller) {
+      try {
+        run.controller.abort();
+      } catch (error) {
+        /* 이미 끝난 요청은 무시한다 */
+      }
+      run.controller = null;
+    }
+    if (run.audio) {
+      run.audio.onended = null;
+      run.audio.onerror = null;
+      try {
+        run.audio.pause();
+        run.audio.removeAttribute('src');
+        run.audio.load(); // 남은 스트림 연결을 끊는다
+      } catch (error) {
+        /* 이미 끝난 소리는 무시한다 */
+      }
+      run.audio = null;
+    }
+    if (run.audioUrl) {
+      try {
+        URL.revokeObjectURL(run.audioUrl);
+      } catch (error) {
+        /* 이미 해제된 주소는 무시한다 */
+      }
+      run.audioUrl = null;
+    }
+  }
+
+  /* 읽던 문장이 있으면 바로 멈추고, 대기 중인 다음 문장도 버린다 */
+  function cancelSpeech() {
+    const run = ttsRun;
+    ttsRun = null;
+    if (run) {
+      clearRunTimers(run);
+      detachUtterance(run.current);
+      run.current = null;
+      releaseRunMedia(run);
+    }
+
+    if (ttsSupported) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (error) {
+        /* 합성 엔진이 없어도 자막은 그대로 둔다 */
+      }
+    }
+
+    if (state === 'speaking') setState('idle');
+  }
+
+  function finishSpeech(run) {
+    if (ttsRun !== run) return;
+    clearRunTimers(run);
+    run.current = null;
+    releaseRunMedia(run);
+    ttsRun = null;
+    if (!callActive || run.token !== callToken) return;
+    if (state === 'speaking') setState('idle');
+  }
+
+  /* 현재 문장이 끝났을 때: 잠깐 쉬었다가 다음 문장을 읽는다 */
+  function advanceSpeech(run, utterance) {
+    if (ttsRun !== run || run.current !== utterance) return;
+
+    detachUtterance(utterance);
+    run.current = null;
+    if (run.guard !== null) {
+      window.clearTimeout(run.guard);
+      run.guard = null;
+    }
+
+    const finishedPart = run.parts[run.index];
+    run.index += 1;
+    if (run.index >= run.parts.length) {
+      finishSpeech(run);
+      return;
+    }
+
+    run.timer = window.setTimeout(() => {
+      run.timer = null;
+      speakNextPart(run);
+    }, pauseAfter(finishedPart));
+  }
+
+  function speakNextPart(run) {
+    if (ttsRun !== run || !callActive || run.token !== callToken) return;
+    if (run.index >= run.parts.length) {
+      finishSpeech(run);
+      return;
+    }
+
+    const part = run.parts[run.index];
+    const utterance = new window.SpeechSynthesisUtterance(part);
+    utterance.lang = CONFIG.TTS_LANG;
+
+    /* 문장마다 높낮이와 속도를 아주 살짝씩 흔들어 같은 억양이 반복되지 않게 한다 */
+    const nudge = ((run.index % 3) - 1) * 0.012;
+    utterance.rate = Math.max(0.6, Math.min(1.4, CONFIG.TTS_RATE + nudge * 0.5));
+    utterance.pitch = Math.max(0.6, Math.min(1.4, CONFIG.TTS_PITCH + nudge));
+
+    const voice = pickKoreanVoice();
+    if (voice) {
+      try {
+        utterance.voice = voice;
+      } catch (error) {
+        /* 목소리를 정하지 못하면 브라우저 기본 한국어 목소리로 읽는다 */
+      }
+    }
+
+    run.current = utterance;
+
+    utterance.onstart = () => {
+      if (ttsRun !== run || run.current !== utterance) return;
+      if (state !== 'speaking') setState('speaking');
+      markLatency('첫 소리');
+      reportLatency();
+    };
+    const handleEnd = () => advanceSpeech(run, utterance);
+    utterance.onend = handleEnd;
+    utterance.onerror = handleEnd;
+
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      advanceSpeech(run, utterance);
+      return;
+    }
+
+    /* 안전장치: 종료 이벤트를 놓친 브라우저에서도 다음 문장으로 넘어간다 */
+    run.guard = window.setTimeout(
+      () => {
+        run.guard = null;
+        if (ttsRun !== run || run.current !== utterance) return;
+        try {
+          window.speechSynthesis.cancel();
+        } catch (error) {
+          /* 이미 끝난 소리는 무시한다 */
+        }
+        advanceSpeech(run, utterance);
+      },
+      Math.max(6000, part.length * 520 + 3000),
+    );
+  }
+
+  /* 서버의 신경망 TTS를 흘려듣기(스트리밍)로 재생한다: 글자는 이미 떠 있고, 소리는 조각이 오는 대로 바로 시작된다.
+     서버가 없거나 재생이 막히면 브라우저 목소리로 넘어간다. */
+  function speakNeural(run, text) {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(text)}`;
+    run.audio = audio;
+
+    audio.onended = () => finishSpeech(run);
+    audio.addEventListener(
+      'playing',
+      () => {
+        markLatency('첫 소리');
+        reportLatency();
+      },
+      { once: true },
+    );
+    audio.onerror = () => {
+      if (ttsRun !== run) return;
+      releaseRunMedia(run);
+      if (ttsSupported) speakNextPart(run);
+      else finishSpeech(run);
+    };
+
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        if (ttsRun !== run) return;
+        releaseRunMedia(run);
+        if (ttsSupported) speakNextPart(run);
+        else finishSpeech(run);
+      });
+    }
+
+    /* 종료 이벤트를 놓쳤을 때를 대비한 안전장치 */
+    run.guard = window.setTimeout(() => finishSpeech(run), Math.max(9000, text.length * 520 + 4000));
+  }
+
+  function speak(text, token) {
+    const wasSpeaking = ttsRun !== null;
+    cancelSpeech();
+    if (!callActive || token !== callToken) return;
+
+    const spoken = speakableText(text);
+    const parts = splitSentences(spoken);
+    if (muted || !spoken || !parts.length) {
+      setState('idle');
+      return;
+    }
+
+    const run = {
+      token,
+      parts,
+      index: 0,
+      timer: null,
+      guard: null,
+      current: null,
+      controller: null,
+      audio: null,
+      audioUrl: null,
+    };
+    ttsRun = run;
+    setState('speaking');
+
+    const start = () => {
+      if (ttsRun !== run) return;
+      if (CONFIG.NEURAL_TTS_URL) speakNeural(run, spoken);
+      else if (ttsSupported) speakNextPart(run);
+      else finishSpeech(run);
+    };
+
+    if (wasSpeaking) {
+      /* 말을 끊은 직후 Chrome이 곧바로 다음 발화를 흘려보내는 경우가 있어 아주 짧게 쉰다 */
+      run.timer = window.setTimeout(() => {
+        run.timer = null;
+        start();
+      }, 60);
+      return;
+    }
+    start();
+  }
+
+  /* ───────────── 8-1. 방울 소리와 신내림 연출 ───────────── */
+
+  /* 외부 음원 없이 WebAudio로 작은 방울 소리를 합성한다.
+     쇠붙이 소리는 배음이 정수비가 아닌(비화성) 성분에서 나오므로, 그런 부분음들을 겹쳐 만든다. */
+  const BELL_PARTIALS = Object.freeze([
+    { ratio: 1, gain: 1, decay: 1 },
+    { ratio: 2.76, gain: 0.52, decay: 0.62 },
+    { ratio: 5.4, gain: 0.26, decay: 0.4 },
+    { ratio: 8.93, gain: 0.12, decay: 0.26 },
+  ]);
+
+  let audioCtx = null;
+  let bellNoise = null;
+
+  function getAudioCtx() {
+    if (muted) return null; // 소리를 꺼 두었으면 아예 만들지 않는다
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) {
+      try {
+        audioCtx = new Ctx();
+      } catch (error) {
+        return null;
+      }
+    }
+    if (audioCtx.state === 'suspended') {
+      /* 자동재생 정책 때문에 잠들어 있으면 깨운다. 실패해도 자막은 그대로 둔다 */
+      try {
+        const resumed = audioCtx.resume();
+        if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+      } catch (error) {
+        /* 무시한다 */
+      }
+    }
+    return audioCtx;
+  }
+
+  /* 방울을 한 번 때리는 소리: 짧은 금속성 타격음 + 길게 잦아드는 배음 */
+  function strikeBell(ctx, at, baseFreq, level, decay) {
+    BELL_PARTIALS.forEach((partial) => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const tail = Math.max(0.12, decay * partial.decay);
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq * partial.ratio, at);
+      osc.detune.setValueAtTime((Math.random() - 0.5) * 9, at); // 매번 똑같은 소리가 나지 않게
+
+      env.gain.setValueAtTime(0.0001, at);
+      env.gain.exponentialRampToValueAtTime(Math.max(0.0002, level * partial.gain), at + 0.005);
+      env.gain.exponentialRampToValueAtTime(0.0001, at + tail);
+
+      osc.connect(env);
+      env.connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + tail + 0.04);
+    });
+
+    /* 쇠를 때리는 순간의 '칙' 하는 잡음. 한 번만 만들어 두고 다시 쓴다 */
+    if (!bellNoise) {
+      const length = Math.max(1, Math.floor(ctx.sampleRate * 0.06));
+      bellNoise = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = bellNoise.getChannelData(0);
+      for (let i = 0; i < length; i += 1) {
+        const fade = 1 - i / length;
+        data[i] = (Math.random() * 2 - 1) * fade * fade * fade;
+      }
+    }
+    const noise = ctx.createBufferSource();
+    const noiseFilter = ctx.createBiquadFilter();
+    const noiseEnv = ctx.createGain();
+
+    noise.buffer = bellNoise;
+    noiseFilter.type = 'bandpass';
+    noiseFilter.frequency.setValueAtTime(baseFreq * 3.2, at);
+    noiseFilter.Q.setValueAtTime(1.4, at);
+    noiseEnv.gain.setValueAtTime(level * 0.5, at);
+    noiseEnv.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseEnv);
+    noiseEnv.connect(ctx.destination);
+    noise.start(at);
+    noise.stop(at + 0.1);
+  }
+
+  /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) · 'answer'(점괘가 도착했을 때) */
+  function ringBell(mode) {
+    if (!callActive || muted) return;
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + 0.02;
+
+    if (mode === 'answer') {
+      strikeBell(ctx, now, 1590, 0.055, 0.9);
+      return;
+    }
+    if (mode === 'open') {
+      strikeBell(ctx, now, 1500, 0.09, 1.6);
+      return;
+    }
+    /* 신령님을 부를 때: 세 번 흔들어 부른다 */
+    strikeBell(ctx, now, 1470, 0.13, 1.9);
+    strikeBell(ctx, now + 0.15, 1530, 0.085, 1.4);
+    strikeBell(ctx, now + 0.33, 1440, 0.11, 2.1);
+  }
+
+  function endPossession() {
+    if (possessionTimer !== null) {
+      window.clearTimeout(possessionTimer);
+      possessionTimer = null;
+    }
+    callScreen.classList.remove('is-channeling');
+    setPhotoState('prop', 'none');
+  }
+
+  /* 말을 마치고 보낸 순간: 방울을 흔들고 초상화가 잠깐 신을 받는다 */
+  function beginPossession() {
+    if (!callActive) return;
+    ringBell('channel');
+    endPossession();
+    /* 같은 애니메이션을 처음부터 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
+    void callScreen.offsetWidth;
+    callScreen.classList.add('is-channeling');
+    setPhotoState('prop', 'bell');
+    possessionTimer = window.setTimeout(() => {
+      possessionTimer = null;
+      callScreen.classList.remove('is-channeling');
+      setPhotoState('prop', 'none');
+    }, CONFIG.POSSESSION_MS);
+  }
+
+  /* ───────────── 9. LLM 요청 ───────────── */
+
+  function trimHistory() {
+    while (history.length > CONFIG.MAX_HISTORY_MESSAGES) history.shift();
+  }
+
+  function abortActiveRequest() {
+    const controller = activeController;
+    activeController = null;
+    if (controller) {
+      try {
+        controller.abort();
+      } catch (error) {
+        /* 이미 끝난 요청은 무시한다 */
+      }
+    }
+  }
+
+  function errorMessageFor(error, timedOut) {
+    if (timedOut) return COPY.errorTimeout;
+    if (error && error.name === 'AbortError') return COPY.errorGeneric;
+    if (navigator.onLine === false) return COPY.errorOffline;
+    if (error instanceof TypeError) return COPY.errorOffline;
+    return COPY.errorGeneric;
+  }
+
+  async function requestReply(token) {
+    if (!callActive || token !== callToken) return;
+
+    abortActiveRequest();
+    setState('thinking');
+    /* 손님이 말을 마쳐 보낸 순간: 방울을 흔들고 신령님을 부른다 */
+    beginPossession();
+
+    const controller = new AbortController();
+    activeController = controller;
+    let timedOut = false;
+    let answer = '';
+
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, CONFIG.REQUEST_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(CONFIG.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const data = await response.json();
+      const rawContent =
+        data && data.choices && data.choices[0] && data.choices[0].message
+          ? data.choices[0].message.content
+          : null;
+      answer = typeof rawContent === 'string' ? rawContent.trim() : '';
+      if (!answer) throw new Error('Empty reply');
+    } catch (error) {
+      if (!callActive || token !== callToken) return;
+
+      const last = history[history.length - 1];
+      let forText = lastUserText;
+      if (last && last.role === 'user') {
+        history.pop();
+        forText = last.content;
+      }
+
+      const message = errorMessageFor(error, timedOut);
+      console.warn('[AI 신당] 대화 요청 실패:', error);
+      showError(message, forText);
+      return;
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (activeController === controller) activeController = null;
+    }
+
+    /* 여기부터는 화면에 답을 그리는 일만 한다. 통화가 바뀌었으면 조용히 버린다. */
+    if (!callActive || token !== callToken || !answer) return;
+
+    history.push({ role: 'assistant', content: answer });
+    trimHistory();
+    failedText = null;
+    markLatency('답 도착');
+
+    const safety = detectSafety(answer);
+    setEmotion(deriveEmotion(answer, safety));
+    renderAnswer(answer, safety);
+    speak(answer, token);
+  }
+
+  function startUserTurn(text) {
+    captions.classList.remove('is-interim');
+    hideErrorBox();
+    clearTransientHint();
+    failedText = null;
+    beginTurn(text);
+    latencyMark = { start: performance.now(), stages: { 말끝: performance.now() } };
+    history.push({ role: 'user', content: text });
+    requestReply(callToken);
+  }
+
+  function retryLastRequest() {
+    if (!callActive || state === 'thinking' || !lastUserText || failedText === null) return;
+
+    const text = failedText || lastUserText;
+    failedText = null;
+    captionError.hidden = true;
+    subtitle.hidden = false;
+    captions.classList.remove('is-interim', 'is-safety');
+    captions.classList.add('is-thinking');
+    safetyNote.hidden = true;
+    captionSpeakerName.textContent = '선녀보살';
+    setHeard(text, 'user');
+    history.push({ role: 'user', content: text });
+    requestReply(callToken);
+  }
+
+  /* ───────────── 10. 음성 인식 (STT, 탭투톡) ───────────── */
+
+  /* 말이 멈추면 스스로 듣기를 끝내고 결과를 보낸다 */
+  function clearSttSilenceTimer() {
+    if (sttSilenceTimer !== null) {
+      window.clearTimeout(sttSilenceTimer);
+      sttSilenceTimer = null;
+    }
+  }
+
+  function armSttSilenceTimer(delay) {
+    clearSttSilenceTimer();
+    sttSilenceTimer = window.setTimeout(() => {
+      sttSilenceTimer = null;
+      if (activeRecognition) stopListening();
+    }, delay);
+  }
+
+  function abortActiveRecognition() {
+    const recognition = activeRecognition;
+    activeRecognition = null;
+    sttReleaseRequested = false;
+    clearSttSilenceTimer();
+    if (!recognition) return;
+    recognition.onstart = null;
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    try {
+      recognition.abort();
+    } catch (error) {
+      /* 이미 멈춘 인식기는 무시한다 */
+    }
+  }
+
+  function stopListening() {
+    if (!activeRecognition || sttReleaseRequested) return;
+    sttReleaseRequested = true;
+    try {
+      activeRecognition.stop();
+    } catch (error) {
+      abortActiveRecognition();
+      setState('idle');
+      restoreCaptionAfterInterim();
+    }
+  }
+
+  /* 마이크 탭: 듣고 있지 않으면 듣기 시작, 듣는 중이면 바로 멈춰서 보낸다 */
+  function toggleListening() {
+    if (!callActive || !sttSupported) return;
+    if (activeRecognition) {
+      stopListening();
+      return;
+    }
+    beginListening();
+  }
+
+  function beginListening() {
+    if (!callActive || !sttSupported) return;
+    if (state === 'thinking' || state === 'listening' || activeRecognition) return;
+
+    if (state === 'speaking' || ttsRun) cancelSpeech();
+    clearTransientHint();
+
+    hideErrorBox();
+    failedText = null;
+    setEmotion('calm');
+    captions.classList.remove('is-safety', 'is-thinking');
+    safetyNote.hidden = true;
+
+    let recognition;
+    try {
+      recognition = new SpeechRecognitionCtor();
+    } catch (error) {
+      setState('idle');
+      showTransientHint(COPY.sttGeneric, 3500);
+      return;
+    }
+
+    activeRecognition = recognition;
+    sttReleaseRequested = false;
+    sttError = null;
+    sttErrorType = null;
+    sttTranscript = '';
+    sttInterim = '';
+
+    recognition.lang = CONFIG.STT_LANG;
+    /* 한 번 탭하면 듣기 시작한다. 말이 멈추면 우리 타이머가 끝내고, 결과는 onend에서 보낸다 */
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      if (recognition !== activeRecognition) return;
+
+      let finalText = '';
+      let interimText = '';
+      for (let i = 0; i < event.results.length; i += 1) {
+        const alternative = event.results[i][0];
+        const piece = alternative && alternative.transcript ? alternative.transcript : '';
+        if (event.results[i].isFinal) {
+          finalText += (finalText ? ' ' : '') + piece.trim();
+        } else {
+          interimText += piece;
+        }
+      }
+      sttTranscript = finalText.trim();
+      sttInterim = interimText.trim();
+      const liveText = `${sttTranscript} ${sttInterim}`.replace(/\s+/g, ' ').trim();
+      setHeard(liveText || COPY.sttPlaceholder, 'live');
+      /* 말이 이어지는 동안은 타이머를 미룬다 */
+      armSttSilenceTimer(CONFIG.STT_SILENCE_MS);
+    };
+
+    recognition.onerror = (event) => {
+      if (recognition !== activeRecognition) return;
+      const code = event && event.error ? event.error : 'unknown';
+      if (code === 'aborted') return;
+
+      sttErrorType = code;
+      if (code === 'no-speech') sttError = COPY.noSpeech;
+      else if (code === 'not-allowed' || code === 'service-not-allowed') sttError = COPY.permissionDenied;
+      else if (code === 'audio-capture') sttError = COPY.audioCapture;
+      else if (code === 'network') sttError = COPY.sttNetwork;
+      else sttError = COPY.sttGeneric;
+    };
+
+    recognition.onend = () => {
+      if (recognition !== activeRecognition) return;
+      activeRecognition = null;
+      sttReleaseRequested = false;
+      clearSttSilenceTimer();
+
+      const spoken = `${sttTranscript} ${sttInterim}`.replace(/\s+/g, ' ').trim();
+
+      if (sttError) {
+        const errorType = sttErrorType;
+        const message = sttError;
+        setState('idle');
+        restoreCaptionAfterInterim();
+        if (errorType === 'not-allowed' || errorType === 'service-not-allowed' || errorType === 'audio-capture') {
+          setComposeOpen(true, { focus: false });
+        }
+        showTransientHint(message, 5200);
+        return;
+      }
+
+      if (spoken) {
+        startUserTurn(spoken);
+        return;
+      }
+
+      setState('idle');
+      restoreCaptionAfterInterim();
+      showTransientHint(COPY.noSpeech, 3200);
+    };
+
+    /* 버튼을 누른 순간 바로 '듣는 중'으로 보여 준다 */
+    captions.classList.add('is-interim');
+    captionSpeakerName.textContent = COPY.heardLive;
+    setHeard(COPY.sttPlaceholder, 'live');
+    setState('listening');
+
+    try {
+      recognition.start();
+      /* 아직 아무 말도 안 들렸을 때는 넉넉히 기다린다 */
+      armSttSilenceTimer(CONFIG.STT_START_TIMEOUT_MS);
+    } catch (error) {
+      activeRecognition = null;
+      clearSttSilenceTimer();
+      setState('idle');
+      restoreCaptionAfterInterim();
+      showTransientHint(COPY.sttGeneric, 3600);
+    }
+  }
+
+  /* ───────────── 11. 문자 입력 ───────────── */
+
+  function setComposeOpen(open, options = {}) {
+    const { focus = false } = options;
+    composeOpen = Boolean(open);
+    composeForm.hidden = !composeOpen;
+    textToggle.setAttribute('aria-expanded', String(composeOpen));
+    syncComposeState();
+
+    if (composeOpen && focus) {
+      window.requestAnimationFrame(() => {
+        if (composeOpen && !textInput.disabled) textInput.focus({ preventScroll: true });
+      });
+    }
+
+    if (!composeOpen && document.activeElement === textInput) {
+      textToggle.focus({ preventScroll: true });
+    }
+  }
+
+  function submitText() {
+    if (!callActive || state === 'thinking' || state === 'listening') return;
+
+    const text = textInput.value.replace(/\s+/g, ' ').trim();
+    if (!text) return;
+
+    if (state === 'speaking') cancelSpeech();
+
+    textInput.value = '';
+    syncComposeState();
+    startUserTurn(text);
+  }
+
+  /* ───────────── 12. 통화 시작과 종료 ───────────── */
+
+  function resetCallUi() {
+    failedText = null;
+    lastUserText = '';
+    muted = false;
+    muteBtn.setAttribute('aria-pressed', 'false');
+    muteLabel.textContent = '소리';
+    setComposeOpen(false, { focus: false });
+    textInput.value = '';
+    heard.hidden = true;
+    captionError.hidden = true;
+    subtitle.hidden = false;
+    subtitle.textContent = '';
+    safetyNote.hidden = true;
+    safetyText.textContent = COPY.safetyUrgent;
+    captions.classList.remove('is-interim', 'is-thinking', 'is-safety');
+    captionSpeakerName.textContent = '선녀보살';
+    setEmotion('calm');
+    clearTransientHint();
+  }
+
+  function startCall() {
+    if (callActive) return;
+
+    callActive = true;
+    callToken += 1;
+    const token = callToken;
+
+    abortActiveRequest();
+    abortActiveRecognition();
+    cancelSpeech();
+    resetCallUi();
+
+    history = [{ role: 'assistant', content: CONFIG.GREETING }];
+
+    startScreen.hidden = true;
+    callScreen.hidden = false;
+    callScreen.setAttribute('tabindex', '-1');
+
+    micBtn.disabled = !sttSupported;
+    if (!sttSupported) {
+      micBtn.setAttribute('aria-label', COPY.sttUnsupportedMic);
+      setComposeOpen(true, { focus: false });
+    }
+
+    renderPlainSubtitle(CONFIG.GREETING);
+    speak(CONFIG.GREETING, token);
+    /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
+    ringBell('open');
+
+    callScreen.focus({ preventScroll: true });
+  }
+
+  function endCall() {
+    if (!callActive) return;
+
+    callActive = false;
+    callToken += 1;
+    abortActiveRequest();
+    abortActiveRecognition();
+    cancelSpeech();
+    endPossession();
+    clearTransientHint();
+
+    history = [];
+    lastUserText = '';
+    failedText = null;
+
+    if (state !== 'idle') setState('idle');
+    else syncComposeState();
+
+    setEmotion('calm');
+    callScreen.hidden = true;
+    startScreen.hidden = false;
+
+    window.requestAnimationFrame(() => {
+      startBtn.focus({ preventScroll: true });
+    });
+  }
+
+  /* ───────────── 13. 이벤트 연결 ───────────── */
+
+  function bindEvents() {
+    startBtn.addEventListener('click', startCall);
+    endBtn.addEventListener('click', endCall);
+
+    /* 그림 방식 전환: 시작 화면의 두 버튼과 통화 화면의 토글 버튼이 같은 값을 본다 */
+    lookToggles.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.lookBtn === 'switch') toggleLook();
+        else setLook(btn.dataset.lookBtn);
+      });
+    });
+
+    /* 마이크: 짧게 탭하면 듣기 시작(이후 무음이 이어지면 자동 전송),
+       길게 누르면 예전처럼 누르고 있는 동안 듣고 떼면 보낸다. */
+    micBtn.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      micPressAt = Date.now();
+      toggleListening();
+    });
+    micBtn.addEventListener('pointerup', () => {
+      const held = micPressAt ? Date.now() - micPressAt : 0;
+      micPressAt = 0;
+      if (held >= CONFIG.MIC_HOLD_MS && activeRecognition) stopListening();
+    });
+    micBtn.addEventListener('pointercancel', () => {
+      micPressAt = 0;
+    });
+    micBtn.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    /* 보조기술이 만들어 내는 클릭(포인터 좌표·연속 클릭 횟수가 없는 click)만 따로 받는다 */
+    micBtn.addEventListener('click', (event) => {
+      if (event.detail !== 0) return;
+      toggleListening();
+    });
+
+    /* 키보드: 스페이스·엔터도 한 번 누르면 탭처럼 동작한다 */
+    micBtn.addEventListener('keydown', (event) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+      if (event.repeat) return;
+      toggleListening();
+    });
+    micBtn.addEventListener('keyup', (event) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      event.preventDefault();
+    });
+
+    /* 문자 입력 */
+    textToggle.addEventListener('click', () => {
+      if (!callActive) return;
+      setComposeOpen(!composeOpen, { focus: !composeOpen });
+    });
+    textInput.addEventListener('input', syncComposeState);
+    composeForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitText();
+    });
+    retryBtn.addEventListener('click', retryLastRequest);
+
+    /* 소리 켜기/끄기 */
+    muteBtn.addEventListener('click', () => {
+      if (!callActive) return;
+      muted = !muted;
+      muteBtn.setAttribute('aria-pressed', String(muted));
+      muteLabel.textContent = muted ? '꺼짐' : '소리';
+      if (muted) cancelSpeech();
+    });
+
+    /* 자막 넘침 표시: 스크롤·크기 변화에 맞춰 다시 계산한다 */
+    captions.addEventListener('scroll', syncCaptionsOverflow, { passive: true });
+    if (typeof window.ResizeObserver === 'function') {
+      new ResizeObserver(syncCaptionsOverflow).observe(captions);
+    }
+    window.addEventListener('resize', syncCaptionsOverflow);
+
+    /* 통화 중 탭을 벗어나면 듣던 말을 정리한다 */
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && activeRecognition) stopListening();
+    });
+  }
+
+  /* ───────────── 14. 시작 ───────────── */
+
+  function init() {
+    mountPortraits();
+    bindEvents();
+
+    /* 사진 초상화: 저장해 둔 그림 방식으로 시작하고, 숨쉬기 주기를 무작위로 정하며,
+       깜빡임과 미리 디코딩을 걸어 둔다 */
+    applyLook(readStoredLook());
+    randomizeBreathing();
+    warmPhotoLayers();
+    startBlinkLoop();
+
+    if (ttsSupported) {
+      refreshVoices();
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+      }
+    }
+
+    micBtn.disabled = false;
+    setState('idle');
+    callScreen.dataset.state = 'idle';
+  }
+
+  init();
+})();

@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070C1E">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="사람과 영상통화하듯 선녀보살과 음성으로 고민을 나누는 밤의 신당, AI 신당.">
+  <title>AI 신당 · 선녀보살의 밤 상담</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFB24A'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%230A1128'%3E%E7%A5%9E%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- 웹폰트는 화면을 막지 않도록 비동기로 불러온다. 느리거나 막혀도 기본 글꼴로 먼저 동작한다. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&amp;display=swap">
+  </noscript>
+  <link rel="stylesheet" href="styles.css?v=8">
+  <script src="app.js?v=8" defer></script>
+</head>
+<body>
+  <!-- Shared paint recipes for both illustration instances -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="haloGrad" cx="50%" cy="42%" r="62%">
+        <stop offset="0%" stop-color="#FFD993"/>
+        <stop offset="42%" stop-color="#FFAE55"/>
+        <stop offset="78%" stop-color="#E66F31"/>
+        <stop offset="100%" stop-color="#B64A26"/>
+      </radialGradient>
+      <!-- 차분한 살구빛 살결: 밝은 곳에서 그늘로 자연스럽게 떨어진다 -->
+      <linearGradient id="skinGrad" x1="0.18" y1="0.05" x2="0.82" y2="0.95">
+        <stop offset="0%" stop-color="#F8E2C9"/>
+        <stop offset="48%" stop-color="#E9C6A5"/>
+        <stop offset="100%" stop-color="#CFA081"/>
+      </linearGradient>
+      <!-- 목: 턱 그늘에서 시작해 어깨 쪽으로 밝아진다 -->
+      <linearGradient id="neckGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#C2937A"/>
+        <stop offset="30%" stop-color="#D5AB8C"/>
+        <stop offset="100%" stop-color="#E7C6A7"/>
+      </linearGradient>
+      <!-- 은발: 순백 대신 회보랏빛이 도는 쪽머리 -->
+      <linearGradient id="hairGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+        <stop offset="0%" stop-color="#F1EEE9"/>
+        <stop offset="52%" stop-color="#D0CCD6"/>
+        <stop offset="100%" stop-color="#A29EB1"/>
+      </linearGradient>
+      <!-- 저고리: 종이빛 천에 베이지 그늘 -->
+      <linearGradient id="robeGrad" x1="0.08" y1="0.05" x2="0.9" y2="0.95">
+        <stop offset="0%" stop-color="#F3E9D8"/>
+        <stop offset="50%" stop-color="#DFCEB5"/>
+        <stop offset="100%" stop-color="#B7A188"/>
+      </linearGradient>
+      <!-- 저고리 좌우 가장자리 그늘 -->
+      <linearGradient id="robeShade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#6F5A48" stop-opacity=".46"/>
+        <stop offset="28%" stop-color="#6F5A48" stop-opacity="0"/>
+        <stop offset="72%" stop-color="#6F5A48" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#6F5A48" stop-opacity=".46"/>
+      </linearGradient>
+      <linearGradient id="collarGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#2D4E5B"/>
+        <stop offset="100%" stop-color="#15293A"/>
+      </linearGradient>
+      <linearGradient id="ribbonGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#DCA862"/>
+        <stop offset="100%" stop-color="#BF713A"/>
+      </linearGradient>
+      <linearGradient id="fanGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#F2E3C7"/>
+        <stop offset="100%" stop-color="#D8BE96"/>
+      </linearGradient>
+      <linearGradient id="lanternGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#F58B3C"/>
+        <stop offset="45%" stop-color="#FFDF9D"/>
+        <stop offset="100%" stop-color="#E56A2B"/>
+      </linearGradient>
+      <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#FFE2A6"/>
+        <stop offset="100%" stop-color="#F2A03D"/>
+      </linearGradient>
+      <filter id="softBlur" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="5"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <main class="stage">
+    <div class="app-shell" id="app-shell" data-look="photo">
+      <!-- ───────────── 시작 화면 ───────────── -->
+      <section class="screen start-screen" id="screen-start" aria-labelledby="app-title">
+        <header class="start-top">
+          <div class="brand-mini">
+            <span class="seal" aria-hidden="true">神</span>
+            <span class="brand-mini-text">밤에 여는 점집</span>
+          </div>
+          <span class="open-badge"><span class="open-dot" aria-hidden="true"></span>지금 문 여는 중</span>
+        </header>
+
+        <div class="start-hero" aria-hidden="true">
+          <span class="ember ember-1"></span>
+          <span class="ember ember-2"></span>
+          <span class="ember ember-3"></span>
+          <span class="ember ember-4"></span>
+          <div class="portrait start-portrait" data-portrait data-emotion="calm" data-speaking="false" role="img" aria-label="등불 아래 따뜻하게 웃는 선녀보살"></div>
+          <!-- 반실사 초상화: 원본 위에 입·눈 변형을 겹치고 mask로 그 부분만 보여 준다 -->
+          <div class="photo-portrait start-photo" data-photo data-mouth="base" data-blink="false" aria-hidden="true">
+            <div class="photo-frame">
+              <img class="photo-layer photo-base" src="assets/seonnyeo-base.png" alt="" width="756" height="1344" decoding="async" fetchpriority="high" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="laugh" src="assets/warm.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="stern" src="assets/serious.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="surprise" src="assets/surprised.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="playful" src="assets/playful.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="worry" src="assets/worry.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-prop" data-prop-layer="bell" src="assets/bell-shake.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-prop" data-prop-layer="fan" src="assets/fan-tilt.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-mouth" data-mouth-layer="closed" src="assets/mouth-closed.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-mouth" data-mouth-layer="wide" src="assets/mouth-wide.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-blink" src="assets/blink.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <span class="candle-glow candle-a" aria-hidden="true"></span>
+              <span class="candle-glow candle-b" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="start-copy">
+          <h1 class="title" id="app-title">AI 신당</h1>
+          <p class="intro">가슴에 쌓인 얘기, 방울 소리로 풀어보게.</p>
+        </div>
+
+        <div class="start-cta">
+          <button class="btn-start" id="btn-start" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M6.8 4.2 9 3.6l1.9 4.3-1.9 1.5a13.8 13.8 0 0 0 5.6 5.6l1.5-1.9 4.3 1.9-.6 2.2a2.2 2.2 0 0 1-2.4 1.6C10 17.8 6.2 14 5.2 6.6a2.2 2.2 0 0 1 1.6-2.4Z"/>
+            </svg>
+            <span>통화 시작</span>
+          </button>
+          <p class="start-note">통화 내용은 저장하지 않아요</p>
+        </div>
+
+        <div class="start-tools">
+          <div class="look-switch" role="group" aria-label="캐릭터 그림 방식">
+            <button class="look-option" type="button" data-look-btn="photo" aria-pressed="true">새 이미지</button>
+            <button class="look-option" type="button" data-look-btn="ink" aria-pressed="false">옛 그림</button>
+          </div>
+        </div>
+
+        <footer class="disclaimer">
+          <p>이 상담은 오락이며 의료·법률·투자 조언이 아닙니다</p>
+          <p>AI 상담이며, 음성과 대화 내용은 외부 AI 서버로 전송됩니다</p>
+        </footer>
+      </section>
+
+      <!-- ───────────── 통화 화면 ───────────── -->
+      <section class="screen call-screen" id="screen-call" data-state="idle" aria-label="선녀보살과 통화 중" hidden>
+        <header class="call-top">
+          <div class="call-who">
+            <span class="call-seal" aria-hidden="true">神</span>
+            <div class="call-who-text">
+              <h2 class="call-name">선녀보살</h2>
+              <p class="call-status" id="call-status" role="status" aria-live="polite">
+                <span class="status-dot" aria-hidden="true"></span>
+                <svg class="status-bell" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 3.4c-2.9 0-5 2.1-5 4.9v3.5l-1.7 2.7h13.4L17 11.8V8.3c0-2.8-2.1-4.9-5-4.9Z"/>
+                  <path d="M9.7 17.5a2.3 2.3 0 0 0 4.6 0"/>
+                  <path d="M12 3.4V2M12 21.4v1"/>
+                </svg>
+                <span id="status-text">연결됨 · 말을 건네보게</span>
+              </p>
+            </div>
+          </div>
+          <div class="call-actions">
+            <button class="btn-look" type="button" data-look-btn="switch" aria-label="옛 그림으로 바꾸기">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="3.6" y="5" width="16.8" height="14" rx="2.6"/>
+                <circle cx="8.9" cy="10.4" r="1.5"/>
+                <path d="m4.6 17.4 4.5-4.3 3.3 3.1 2.6-2.2 4.4 4"/>
+              </svg>
+            </button>
+            <button class="btn-end" id="btn-end" type="button" aria-label="통화 종료">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M10.7 13.3a16 16 0 0 1 4.6 2.4l1.8-1.8 3.6 2.2-.7 2.5a2 2 0 0 1-2.2 1.4C10.5 18.8 5.2 13.5 3.9 6.2A2 2 0 0 1 5.3 4l2.5-.7 2.2 3.6-1.8 1.8c.5.9 1.1 1.8 1.8 2.6"/>
+                <path d="m3 3 18 18"/>
+              </svg>
+              <span>종료</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="call-stage" aria-hidden="true">
+          <span class="stage-aura"></span>
+          <span class="ember ember-1"></span>
+          <span class="ember ember-2"></span>
+          <span class="ember ember-3"></span>
+          <div class="portrait call-portrait" data-portrait data-emotion="calm" data-speaking="false" role="img" aria-label="선녀보살"></div>
+          <!-- 반실사 초상화: 화면 높이에 맞춰 contain으로 넣고 아래는 자막 영역에 자리를 내준다 -->
+          <div class="photo-portrait call-photo" data-photo data-mouth="base" data-blink="false" aria-hidden="true">
+            <div class="photo-frame">
+              <img class="photo-layer photo-base" src="assets/seonnyeo-base.png" alt="" width="756" height="1344" decoding="async" fetchpriority="high" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="laugh" src="assets/warm.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="stern" src="assets/serious.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="surprise" src="assets/surprised.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="playful" src="assets/playful.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-expr" data-expr-layer="worry" src="assets/worry.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-prop" data-prop-layer="bell" src="assets/bell-shake.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-prop" data-prop-layer="fan" src="assets/fan-tilt.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-mouth" data-mouth-layer="closed" src="assets/mouth-closed.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-mouth" data-mouth-layer="wide" src="assets/mouth-wide.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <img class="photo-layer photo-blink" src="assets/blink.png" alt="" width="756" height="1344" decoding="async" draggable="false">
+              <span class="candle-glow candle-a" aria-hidden="true"></span>
+              <span class="candle-glow candle-b" aria-hidden="true"></span>
+            </div>
+          </div>
+          <span class="listen-ripple"></span>
+        </div>
+
+        <section class="captions" id="captions" aria-label="대화 자막">
+          <div class="caption-meta">
+            <span class="caption-speaker"><span class="caption-dot" aria-hidden="true"></span><span id="caption-speaker-name">선녀보살</span></span>
+            <span class="caption-signal" id="caption-signal" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <p class="heard" id="heard" hidden><span class="heard-label" id="heard-label">나</span><span class="heard-text" id="heard-text"></span></p>
+          <div class="caption-body" id="caption-body">
+            <p class="subtitle" id="subtitle" aria-live="polite"></p>
+            <div class="caption-error" id="caption-error" role="alert" hidden>
+              <p class="error-text" id="error-text"></p>
+              <button class="btn-retry" id="btn-retry" type="button">다시 보내기</button>
+            </div>
+          </div>
+          <p class="safety-note" id="safety-note" hidden><span class="safety-mark" aria-hidden="true">!</span><span id="safety-text">잠깐, 꼭 챙겨야 할 말이야</span></p>
+        </section>
+
+        <footer class="call-dock">
+          <p class="dock-hint" id="dock-hint">마이크를 한 번 누르면 듣기 시작해요 · 말이 끝나면 자동으로 보내요</p>
+          <form class="compose" id="compose-form" hidden>
+            <label class="sr-only" for="text-input">하고 싶은 말</label>
+            <input class="compose-input" id="text-input" type="text" placeholder="하고 싶은 말을 적어보세요" maxlength="300" autocomplete="off" enterkeyhint="send">
+            <button class="btn-send" id="btn-send" type="submit" disabled>보내기</button>
+          </form>
+          <div class="dock-controls">
+            <button class="dock-side" id="btn-mute" type="button" aria-pressed="false" aria-label="소리">
+              <span class="side-icon">
+                <svg class="icon icon-sound-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z"/>
+                  <path d="M15 9a4.5 4.5 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2"/>
+                </svg>
+                <svg class="icon icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z"/>
+                  <path d="m15.5 9.5 4.5 5m0-5-4.5 5"/>
+                </svg>
+              </span>
+              <span class="side-label" id="mute-label">소리</span>
+            </button>
+
+            <button class="mic-btn" id="btn-mic" type="button" aria-label="한 번 누르면 말하기 시작" aria-describedby="dock-hint">
+              <span class="mic-rings" aria-hidden="true"></span>
+              <svg class="icon icon-mic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="9" y="3" width="6" height="11" rx="3"/>
+                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/>
+              </svg>
+              <span class="mic-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </button>
+
+            <button class="dock-side" id="btn-text-toggle" type="button" aria-expanded="false" aria-controls="compose-form">
+              <span class="side-icon">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <rect x="3" y="6" width="18" height="12" rx="2.5"/>
+                  <path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8"/>
+                </svg>
+              </span>
+              <span class="side-label">문자</span>
+            </button>
+          </div>
+        </footer>
+      </section>
+    </div>
+  </main>
+
+  <!-- 선녀보살 일러스트: 감정(data-emotion)과 말하기(data-speaking)에 따라 표정 세트가 바뀐다 -->
+  <template id="portrait-template">
+    <svg class="shaman-svg" viewBox="0 0 360 430" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+      <!-- 달처럼 번지는 등불 빛 -->
+      <g class="art-halo">
+        <circle cx="180" cy="196" r="142" fill="url(#haloGrad)"/>
+        <circle cx="180" cy="196" r="142" fill="none" stroke="#FFE8C0" stroke-opacity=".5" stroke-width="1.2"/>
+        <circle cx="180" cy="196" r="128" fill="none" stroke="#6E281F" stroke-opacity=".26" stroke-width="1.2" stroke-dasharray="2 7" stroke-linecap="round"/>
+        <path d="M31 286 C50 274 72 276 88 286 C70 294 49 296 31 292 Z" fill="#6B261F" opacity=".28"/>
+        <path d="M252 304 C274 290 302 292 331 304 C309 314 276 315 252 310 Z" fill="#FFE3B3" opacity=".2"/>
+      </g>
+
+      <!-- 부채 -->
+      <g class="art-fan">
+        <path d="M46 428 L25 312 A118 118 0 0 1 148 369 Z" fill="url(#fanGrad)" stroke="var(--ink-line)" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M46 428 L54 310 M46 428 L83 316 M46 428 L109 328 M46 428 L131 346" fill="none" stroke="#AE8452" stroke-width="1.4" opacity=".7"/>
+        <path d="M36 340 C60 322 86 322 112 340" fill="none" stroke="#FFF3DA" stroke-width="1.6" opacity=".5" stroke-linecap="round"/>
+      </g>
+
+      <!-- 매달린 등불 -->
+      <g class="art-lantern">
+        <line x1="304" y1="0" x2="304" y2="42" stroke="#D9B27D" stroke-width="1.6" opacity=".65"/>
+        <g class="lantern-sway">
+          <circle cx="304" cy="86" r="34" fill="#FF9E3D" opacity=".35" filter="url(#softBlur)"/>
+          <rect x="293" y="41" width="22" height="6" rx="2" fill="#2E1A2B"/>
+          <path d="M292 47 C282 60 282 90 292 103 L316 103 C326 90 326 60 316 47 Z" fill="url(#lanternGrad)" stroke="#2E1A2B" stroke-width="2"/>
+          <path d="M296 51 C290 62 290 88 296 99 M312 51 C318 62 318 88 312 99" fill="none" stroke="#A8431D" stroke-opacity=".45" stroke-width="1.2"/>
+          <path d="M304 61 C298 72 298 88 304 94 C310 88 310 72 304 61 Z" fill="#FFF3D6" opacity=".55"/>
+          <rect x="294" y="103" width="20" height="5" rx="1.5" fill="#2E1A2B"/>
+          <line x1="304" y1="108" x2="304" y2="121" stroke="#FFB24A" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="304" cy="125" r="3.8" fill="#FFB24A" stroke="#2E1A2B" stroke-width="1.5"/>
+        </g>
+      </g>
+
+      <!-- 쪽머리(뒤): 정수리 위로 올린 은발 -->
+      <ellipse cx="180" cy="74" rx="26" ry="18" fill="url(#hairGrad)" stroke="var(--ink-line)" stroke-width="1.8"/>
+      <path d="M162 70 C170 64 190 64 198 70 M166 80 C174 76 186 76 194 80" fill="none" stroke="#9893A8" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>
+
+      <!-- 저고리: 어깨가 목 밑에서 자연스럽게 흘러내린다 -->
+      <g class="art-robe">
+        <path d="M62 432 C64 386 72 334 90 292 C99 270 119 257 146 249 L214 249 C241 257 261 270 270 292 C288 334 296 386 298 432 Z" fill="url(#robeGrad)" stroke="var(--ink-line)" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M62 432 C64 386 72 334 90 292 C99 270 119 257 146 249 L214 249 C241 257 261 270 270 292 C288 334 296 386 298 432 Z" fill="url(#robeShade)"/>
+        <path d="M101 289 C112 268 128 258 148 251" fill="none" stroke="#FFFAF0" stroke-width="1.7" opacity=".5" stroke-linecap="round"/>
+        <path d="M259 289 C248 268 232 258 212 251" fill="none" stroke="#FFFAF0" stroke-width="1.5" opacity=".32" stroke-linecap="round"/>
+        <path d="M100 308 C92 344 88 386 88 428 M260 308 C268 344 272 386 272 428" fill="none" stroke="#947D68" stroke-width="1.2" opacity=".55" stroke-linecap="round"/>
+        <path d="M118 338 C126 354 130 378 130 404" fill="none" stroke="#FFFAF0" stroke-width="1.4" opacity=".3" stroke-linecap="round"/>
+        <path d="M244 338 C236 354 232 378 232 404" fill="none" stroke="#8C7561" stroke-width="1.2" opacity=".38" stroke-linecap="round"/>
+        <ellipse cx="180" cy="340" rx="54" ry="20" fill="#6B5545" opacity=".16" filter="url(#softBlur)"/>
+      </g>
+
+      <!-- 목: 턱 아래에서 시작해 어깨 너비로 번지며 깃으로 이어진다 -->
+      <path d="M158 196 C159 214 154 234 138 248 C154 261 206 261 222 248 C206 234 201 214 202 196 Z" fill="url(#neckGrad)" stroke="var(--ink-line)" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M159 202 C168 216 192 216 201 202 L201 212 C192 228 168 228 159 212 Z" fill="#8C5C4A" opacity=".3"/>
+      <path d="M172 220 C170 232 165 242 158 250" fill="none" stroke="#F6DCC2" stroke-width="1.5" opacity=".34" stroke-linecap="round"/>
+
+      <!-- 깃과 고름 -->
+      <g class="art-collar">
+        <path d="M145 250 L180 303 L215 250 L205 247 L180 287 L155 247 Z" fill="url(#collarGrad)" stroke="var(--ink-line)" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M155 249.5 L180 286 L205 249.5" fill="none" stroke="#EFE6D6" stroke-width="3" stroke-linecap="butt" stroke-linejoin="round" opacity=".94"/>
+        <path d="M172 302 C160 322 150 348 151 376 L163 373 C162 348 170 324 181 305 Z" fill="url(#ribbonGrad)" stroke="var(--ink-line)" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M180 303 C191 322 199 348 199 374 L211 377 C212 348 201 322 189 302 Z" fill="#BE7038" stroke="var(--ink-line)" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M177 300 C162 290 152 296 155 305 C158 313 170 309 178 302 Z" fill="url(#ribbonGrad)" stroke="var(--ink-line)" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M183 300 C198 290 208 296 205 305 C202 313 190 309 182 302 Z" fill="url(#ribbonGrad)" stroke="var(--ink-line)" stroke-width="1.5" stroke-linejoin="round"/>
+        <ellipse cx="180" cy="302" rx="7" ry="6.2" fill="#DDA45C" stroke="var(--ink-line)" stroke-width="1.5"/>
+      </g>
+
+      <!-- 얼굴: 성인 여성 비율(가로 92 · 세로 120) -->
+      <path d="M180 98 C204 98 222 112 226 138 C228 152 226 166 222 178 C216 196 202 210 188 216 C184 217.5 176 217.5 172 216 C158 210 144 196 138 178 C134 166 132 152 134 138 C138 112 156 98 180 98 Z" fill="url(#skinGrad)" stroke="var(--ink-line)" stroke-width="1.9" stroke-linejoin="round"/>
+
+      <!-- 얼굴 음영: 관자·볼·이마·턱 밑 그늘 -->
+      <path d="M134 138 C132 158 136 180 147 197 C140 178 139 156 142 136 Z" fill="#8A5A49" opacity=".2"/>
+      <path d="M226 138 C228 158 224 180 213 197 C220 178 221 156 218 136 Z" fill="#8A5A49" opacity=".25"/>
+      <ellipse cx="152" cy="183" rx="15" ry="11" fill="#C4876F" opacity=".22" filter="url(#softBlur)"/>
+      <ellipse cx="208" cy="183" rx="15" ry="11" fill="#C4876F" opacity=".22" filter="url(#softBlur)"/>
+      <ellipse cx="180" cy="131" rx="24" ry="7" fill="#FFF3E2" opacity=".24" filter="url(#softBlur)"/>
+      <ellipse cx="180" cy="213" rx="15" ry="4.5" fill="#8A5A49" opacity=".18" filter="url(#softBlur)"/>
+
+      <!-- 앞머리·옆머리: 가르마를 타고 귀 뒤로 넘어간다 -->
+      <path d="M180 80 C150 80 122 99 118 134 C116 150 119 164 130 176 C134 166 136 156 140 146 C146 130 156 119 168 113 C173 110 177 109 180 109 C183 109 187 110 192 113 C204 119 214 130 220 146 C224 156 226 166 230 176 C241 164 244 150 242 134 C238 99 210 80 180 80 Z" fill="url(#hairGrad)" stroke="var(--ink-line)" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M176 82 C160 86 142 98 131 119 M184 82 C200 86 218 98 229 119" fill="none" stroke="#FFFFFF" stroke-width="1.6" opacity=".42" stroke-linecap="round"/>
+      <path d="M121 138 C121 152 124 164 131 173 M239 138 C239 152 236 164 229 173" fill="none" stroke="#8B879D" stroke-width="1.2" opacity=".5" stroke-linecap="round"/>
+      <path d="M155 98 C148 106 142 116 139 128 M205 98 C212 106 218 116 221 128" fill="none" stroke="#8B879D" stroke-width="1.1" opacity=".42" stroke-linecap="round"/>
+      <line x1="180" y1="80" x2="180" y2="109" stroke="#ABA7BA" stroke-width="1" opacity=".65"/>
+
+      <!-- 비녀와 방울 -->
+      <g class="art-hairpin">
+        <line x1="128" y1="70" x2="234" y2="78" stroke="var(--ink-line)" stroke-width="4.4" stroke-linecap="round"/>
+        <line x1="128" y1="70" x2="234" y2="78" stroke="url(#goldGrad)" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="128" cy="70" r="5" fill="#EBC98F" stroke="var(--ink-line)" stroke-width="1.6"/>
+        <path d="M130 75 C131 82 127 86 126 91" fill="none" stroke="#C77B45" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M118 93 C117 105 133 105 132 93 Z" fill="url(#goldGrad)" stroke="var(--ink-line)" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle cx="125" cy="108" r="2.4" fill="#F2B45C" stroke="var(--ink-line)" stroke-width="1.2"/>
+      </g>
+
+      <!-- 귀: 머리카락을 귀 뒤로 넘겨 얼굴 옆선과 자연스럽게 이어진다 -->
+      <path d="M134 152 C124 148 119 158 122 169 C124 177 129 182 137 181 Z" fill="#E0B190" stroke="var(--ink-line)" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M226 152 C236 148 241 158 238 169 C236 177 231 182 223 181 Z" fill="#D3A281" stroke="var(--ink-line)" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M127 159 C124 164 125 170 129 174 M233 159 C236 164 235 170 231 174" fill="none" stroke="#9F6C55" stroke-width="1.3" stroke-linecap="round"/>
+
+      <!-- 귀걸이: 귓불 아래에 걸린다 -->
+      <circle cx="126" cy="187" r="4.4" fill="none" stroke="#D9A45E" stroke-width="1.8"/>
+      <circle cx="234" cy="187" r="4.4" fill="none" stroke="#D9A45E" stroke-width="1.8"/>
+
+      <!-- 늘 있는 이목구비: 눈가 그늘, 잔주름, 팔자주름, 콧등 (옛 좌표를 성인 비율로 줄여 옮긴다) -->
+      <g class="face-common" transform="translate(180 159) scale(0.76 0.65) translate(-180 -192)">
+        <ellipse cx="142" cy="228" rx="17" ry="9" fill="#C0806A" opacity=".32" filter="url(#softBlur)"/>
+        <ellipse cx="218" cy="228" rx="17" ry="9" fill="#C0806A" opacity=".32" filter="url(#softBlur)"/>
+        <ellipse cx="154" cy="186" rx="15" ry="7" fill="#96634F" opacity=".16" filter="url(#softBlur)"/>
+        <ellipse cx="206" cy="186" rx="15" ry="7" fill="#96634F" opacity=".16" filter="url(#softBlur)"/>
+        <path d="M168 144 C174 141 186 141 192 144 M172 152 C176 150 184 150 188 152" fill="none" stroke="#A97662" stroke-width="1.8" stroke-linecap="round" opacity=".3"/>
+        <path d="M169 224 C163 232 160 240 160 248 M191 224 C197 232 200 240 200 248" fill="none" stroke="#A97662" stroke-width="1.9" stroke-linecap="round" opacity=".42"/>
+        <path d="M180 197 C181 207 184 215 189 221 C191 225 186 228 180 227 C176 226 173 225 172 223" fill="none" stroke="#A97662" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M170 225 C168 227 168 230 172 230 M190 225 C192 227 192 230 188 230" fill="none" stroke="#A97662" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
+      </g>
+
+      <!-- 표정 세트: 기본 -->
+      <g class="expr expr-calm" transform="translate(180 159) scale(0.78 0.66) translate(-180 -192)">
+        <path d="M143 174 C151 168 160 168 167 172 M193 172 C200 168 209 168 217 174" fill="none" stroke="#8B7079" stroke-width="4.4" stroke-linecap="round"/>
+        <g class="blinkable">
+          <path d="M141 192 C147 184 161 184 167 192 C161 199 147 199 141 192 Z" fill="#2B1E35"/>
+          <circle cx="151" cy="189.5" r="1.7" fill="#FFF4E2"/>
+          <path d="M193 192 C199 184 213 184 219 192 C213 199 199 199 193 192 Z" fill="#2B1E35"/>
+          <circle cx="203" cy="189.5" r="1.7" fill="#FFF4E2"/>
+        </g>
+        <path d="M136 193 L129 190 M136 197 L129 200 M224 193 L231 190 M224 197 L231 200" fill="none" stroke="#B4765D" stroke-width="1.8" stroke-linecap="round" opacity=".6"/>
+      </g>
+
+      <!-- 표정 세트: 웃음 -->
+      <g class="expr expr-laugh" transform="translate(180 159) scale(0.78 0.66) translate(-180 -192)">
+        <path d="M141 169 C149 162 159 161 167 167 M193 167 C201 161 211 162 219 169" fill="none" stroke="#8B7079" stroke-width="4.4" stroke-linecap="round"/>
+        <path d="M140 194 C147 181 161 181 168 194 M192 194 C199 181 213 181 220 194" fill="none" stroke="#2B1E35" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M134 197 L127 194 M135 201 L128 204 M226 197 L233 194 M225 201 L232 204" fill="none" stroke="#B4765D" stroke-width="1.8" stroke-linecap="round" opacity=".6"/>
+      </g>
+
+      <!-- 표정 세트: 근심 -->
+      <g class="expr expr-worry" transform="translate(180 159) scale(0.78 0.66) translate(-180 -192)">
+        <path d="M143 174 C150 171 158 167 167 163 M193 163 C202 167 210 171 217 174" fill="none" stroke="#8B7079" stroke-width="4.4" stroke-linecap="round"/>
+        <path d="M141 193 C148 186 161 186 167 192 C161 200 148 200 141 193 Z" fill="#2B1E35"/>
+        <circle cx="151" cy="190.5" r="1.7" fill="#FFF4E2"/>
+        <path d="M193 192 C199 186 212 186 219 193 C212 200 199 200 193 192 Z" fill="#2B1E35"/>
+        <circle cx="203" cy="190.5" r="1.7" fill="#FFF4E2"/>
+        <path d="M138 192 L131 195 M222 192 L229 195" fill="none" stroke="#B4765D" stroke-width="1.8" stroke-linecap="round" opacity=".5"/>
+      </g>
+
+      <!-- 표정 세트: 놀람 -->
+      <g class="expr expr-surprise" transform="translate(180 159) scale(0.78 0.66) translate(-180 -192)">
+        <path d="M142 164 C150 156 160 155 168 160 M192 160 C200 155 210 156 218 164" fill="none" stroke="#8B7079" stroke-width="4.2" stroke-linecap="round"/>
+        <ellipse cx="154" cy="192" rx="10.5" ry="12" fill="#FFF6E8" stroke="#2B1E35" stroke-width="2.4"/>
+        <circle cx="155" cy="193" r="5.2" fill="#2B1E35"/>
+        <circle cx="152.5" cy="190.3" r="1.8" fill="#FFFFFF"/>
+        <ellipse cx="206" cy="192" rx="10.5" ry="12" fill="#FFF6E8" stroke="#2B1E35" stroke-width="2.4"/>
+        <circle cx="205" cy="193" r="5.2" fill="#2B1E35"/>
+        <circle cx="202.5" cy="190.3" r="1.8" fill="#FFFFFF"/>
+      </g>
+
+      <!-- 표정 세트: 엄중 -->
+      <g class="expr expr-stern" transform="translate(180 159) scale(0.78 0.66) translate(-180 -192)">
+        <path d="M142 167 C151 169 160 173 168 178 M192 178 C200 173 209 169 218 167" fill="none" stroke="#7C6671" stroke-width="5" stroke-linecap="round"/>
+        <path d="M142 190 C149 186 160 187 167 194 C160 199 149 199 142 190 Z" fill="#2B1E35"/>
+        <circle cx="151" cy="190.5" r="1.5" fill="#FFF4E2"/>
+        <path d="M218 190 C211 186 200 187 193 194 C200 199 211 199 218 190 Z" fill="#2B1E35"/>
+        <circle cx="209" cy="190.5" r="1.5" fill="#FFF4E2"/>
+      </g>
+
+      <!-- 입: 감정별 정지 프레임 -->
+      <g class="mouth-static mouth-calm" transform="translate(180 197) scale(0.74 0.62) translate(-180 -255)">
+        <path d="M162 252 C170 260 190 260 198 252" fill="none" stroke="#6B2F35" stroke-width="3.8" stroke-linecap="round"/>
+        <path d="M171 261 C177 264 183 264 189 261" fill="none" stroke="#C9786B" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+      </g>
+      <g class="mouth-static mouth-laugh" transform="translate(180 197) scale(0.74 0.62) translate(-180 -255)">
+        <path d="M158 249 C168 256 192 256 202 249 C198 267 190 276 180 276 C170 276 162 267 158 249 Z" fill="#6B2530" stroke="var(--ink-line)" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M164 252 C172 257 188 257 196 252 L193 258 C186 262 174 262 167 258 Z" fill="#FFF4E2"/>
+        <path d="M170 269 C175 264 185 264 190 269 C186 274 174 274 170 269 Z" fill="#E98376"/>
+      </g>
+      <g class="mouth-static mouth-worry" transform="translate(180 197) scale(0.74 0.62) translate(-180 -255)">
+        <path d="M165 258 C171 252 177 255 180 256 C183 255 189 252 195 258" fill="none" stroke="#6B2F35" stroke-width="3.8" stroke-linecap="round"/>
+        <path d="M173 262 C177 264 183 264 187 262" fill="none" stroke="#C9786B" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+      </g>
+      <g class="mouth-static mouth-surprise" transform="translate(180 197) scale(0.74 0.62) translate(-180 -255)">
+        <ellipse cx="180" cy="258" rx="10" ry="13" fill="#6B2530" stroke="var(--ink-line)" stroke-width="2.4"/>
+        <ellipse cx="180" cy="265" rx="6" ry="4.2" fill="#E98376"/>
+      </g>
+      <g class="mouth-static mouth-stern" transform="translate(180 197) scale(0.74 0.62) translate(-180 -255)">
+        <path d="M162 255 C172 251 188 251 198 255" fill="none" stroke="#6B2F35" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M158 252 L154 250 M202 252 L206 250" fill="none" stroke="#6B2F35" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+      </g>
+
+      <!-- 입: 말하는 동안 번갈아 보이는 두 프레임 -->
+      <g class="mouth-talk">
+        <g class="talk-a" transform="translate(180 197) scale(0.74 0.62) translate(-180 -255)">
+          <path d="M161 250 C170 244 190 244 199 250 C197 268 190 274 180 274 C170 274 163 268 161 250 Z" fill="#6B2530" stroke="var(--ink-line)" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M170 267 C175 263 185 263 190 267 C186 273 174 273 170 267 Z" fill="#E98376"/>
+        </g>
+        <g class="talk-b" transform="translate(180 197) scale(0.74 0.62) translate(-180 -255)">
+          <path d="M167 251 C173 247 187 247 193 251 C192 262 187 266 180 266 C173 266 168 262 167 251 Z" fill="#6B2530" stroke="var(--ink-line)" stroke-width="2.3" stroke-linejoin="round"/>
+          <path d="M174 261 C178 259 182 259 186 261 C183 265 177 265 174 261 Z" fill="#E98376"/>
+        </g>
+      </g>
+    </svg>
+  </template>
+</body>
+</html>
