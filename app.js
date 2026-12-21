@@ -385,11 +385,17 @@
     setLook(look === LOOK_PHOTO ? LOOK_INK : LOOK_PHOTO);
   }
 
-  /* ── 입: 말하는 동안만 프레임을 번갈아 바꾼다 ── */
+  /* ── 입: 말하는 동안 글자에 맞춰 프레임을 바꾼다 ── */
 
   let mouthTimer = null;
   let mouthFrame = 'base';
   let fanTimer = null;
+  /* 지금 읽는 문장과 그 안의 글자 위치. 브라우저 음성은 소리 데이터를 꺼낼 수 없어서
+     음량 대신 "말하는 글자"를 근거로 입 모양을 고른다 */
+  let mouthSpeechText = '';
+  let mouthSpeechIndex = 0;
+  /* 글자 기반일 때 한 글자를 보여 주는 시간(ms). 한국어 말 속도에 대략 맞춘다 */
+  const MOUTH_LIP_MS = Object.freeze({ wide: 210, closed: 90 });
 
   function stopFanLoop() {
     if (fanTimer !== null) {
@@ -406,8 +412,8 @@
       setPhotoState('prop', 'fan');
       fanTimer = window.setTimeout(() => {
         setPhotoState('prop', 'none');
-        fanTimer = window.setTimeout(step, randomBetween(1400, 2400));
-      }, randomBetween(900, 1400));
+        fanTimer = window.setTimeout(step, randomBetween(1800, 3200));
+      }, randomBetween(2600, 4200));
     };
     fanTimer = window.setTimeout(step, randomBetween(600, 1200));
   }
@@ -417,12 +423,33 @@
       window.clearTimeout(mouthTimer);
       mouthTimer = null;
     }
+    mouthSpeechText = '';
+    mouthSpeechIndex = 0;
     stopFanLoop();
     photoEls.forEach((el) => el.classList.remove('is-speaking'));
     if (mouthFrame !== 'base') {
       mouthFrame = 'base';
       setPhotoState('mouth', 'base');
     }
+  }
+
+  /* 한 글자의 입 모양: 입술을 다무는 소리와 쉼에서만 닫고, 나머지는 벌린다.
+     입 그림이 2장뿐이라 섬세하게 나누기보다 움직임이 보이는 쪽을 택했다 */
+  function mouthFrameForChar(ch) {
+    if (!/[가-힣]/.test(ch)) return 'closed'; /* 띄어쓰기·문장부호는 다문 입 */
+    const code = ch.charCodeAt(0) - 0xac00; /* 한글 음절은 0xac00부터 규칙적으로 배열된다 */
+    const initial = Math.floor(code / 588); /* 초성 (0~18) */
+    const final = code % 28; /* 받침 (0이면 없음) */
+    /* ㅁ·ㅂ·ㅃ·ㅍ은 입술을 다무는 소리 (초성 6,7,8,17 / 받침 16,17,26) */
+    if ([6, 7, 8, 17].includes(initial) || [16, 17, 26].includes(final)) return 'closed';
+    return 'wide';
+  }
+
+  function nextMouthFrame() {
+    if (mouthSpeechIndex >= mouthSpeechText.length) return 'closed';
+    const ch = mouthSpeechText[mouthSpeechIndex];
+    mouthSpeechIndex += 1;
+    return mouthFrameForChar(ch);
   }
 
   function startMouthLoop() {
@@ -437,6 +464,13 @@
     /* 말하는 동안은 표정 그림의 정지된 입 대신 움직이는 입 레이어를 쓴다 */
     photoEls.forEach((el) => el.classList.add('is-speaking'));
     const step = () => {
+      /* 말하는 문장을 알면 글자에 맞춰 입을 움직인다 */
+      if (mouthSpeechText) {
+        mouthFrame = nextMouthFrame();
+        setPhotoState('mouth', mouthFrame);
+        mouthTimer = window.setTimeout(step, MOUTH_LIP_MS[mouthFrame] || MOUTH_LIP_MS.closed);
+        return;
+      }
       /* 가끔은 다문 입으로 잠깐 쉰다 (숨 고르는 틈) */
       if (mouthFrame === 'closed' && Math.random() < MOUTH_FRAME_MS.restChance) {
         mouthTimer = window.setTimeout(step, randomBetween(MOUTH_FRAME_MS.restMin, MOUTH_FRAME_MS.restMax));
@@ -821,6 +855,7 @@
     utterance.onstart = null;
     utterance.onend = null;
     utterance.onerror = null;
+    utterance.onboundary = null;
     utterance.onpause = null;
     utterance.onresume = null;
   }
@@ -953,6 +988,13 @@
 
     run.current = utterance;
 
+    /* 입모양은 이 문장의 글자를 따라간다. 브라우저가 글자 위치를 알려주면 그걸로 맞춘다 */
+    mouthSpeechText = part;
+    mouthSpeechIndex = 0;
+    utterance.onboundary = (event) => {
+      if (typeof event.charIndex === 'number') mouthSpeechIndex = event.charIndex;
+    };
+
     utterance.onstart = () => {
       if (ttsRun !== run || run.current !== utterance) return;
       if (state !== 'speaking') setState('speaking');
@@ -989,6 +1031,9 @@
   /* 서버의 신경망 TTS를 흘려듣기(스트리밍)로 재생한다: 글자는 이미 떠 있고, 소리는 조각이 오는 대로 바로 시작된다.
      서버가 없거나 재생이 막히면 브라우저 목소리로 넘어간다. */
   function speakNeural(run, text) {
+    /* 입모양은 읽는 글자를 따라간다 */
+    mouthSpeechText = text;
+    mouthSpeechIndex = 0;
     const audio = new Audio();
     audio.preload = 'auto';
     audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(text)}`;
@@ -1003,21 +1048,21 @@
       },
       { once: true },
     );
-    audio.onerror = () => {
-      if (ttsRun !== run) return;
+    /* 서버 TTS가 실패하면 브라우저 목소리로 한 번만 넘어간다.
+       오디오 오류와 재생 거부가 함께 발생할 수 있어서 한 번만 실행되게 막는다 */
+    let fellBack = false;
+    const fallbackToBrowser = () => {
+      if (fellBack || ttsRun !== run) return;
+      fellBack = true;
       releaseRunMedia(run);
       if (ttsSupported) speakNextPart(run);
       else finishSpeech(run);
     };
+    audio.onerror = fallbackToBrowser;
 
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        if (ttsRun !== run) return;
-        releaseRunMedia(run);
-        if (ttsSupported) speakNextPart(run);
-        else finishSpeech(run);
-      });
+      playPromise.catch(fallbackToBrowser);
     }
 
     /* 종료 이벤트를 놓쳤을 때를 대비한 안전장치 */
@@ -1469,6 +1514,28 @@
 
   /* ───────────── 10. 음성 인식 (STT, 탭투톡) ───────────── */
 
+  /* STT 오인식 보정. 테스트 녹음에서 실제로 확인된 오류만 규칙으로 넣는다.
+     (Whisper·브라우저 STT 모두 "취업운"을 "취업은/최여분"으로 잘못 들었다)
+     문맥까지 보고 고치므로 "취업은 어떻게 됐어" 같은 정상 문장은 건드리지 않는다. */
+  const STT_FIXES = [
+    /* "취업운이 궁금해요" → "취업은이 궁금해요" */
+    [/(취업|재물|연애|금전|건강)은이(?=\s|$|[.!?])/, '$1운이'],
+    /* "취업운 좀 봐주세요" → "취업은 좀 봐주세요" */
+    [/(취업|재물|연애|금전|건강)은(?=\s+(?:궁금|좀|봐|볼까|좋|나쁘|어때))/, '$1운'],
+    /* 브라우저 STT가 "취업운"을 알아듣지 못하고 만든 단어 */
+    [/최여분/g, '취업운'],
+    /* 문장 첫머리의 "쟤"는 "제"의 오인식 */
+    [/^쟤(?=\s)/, '제'],
+  ];
+
+  function fixSttText(text) {
+    let fixed = text;
+    for (const [pattern, replacement] of STT_FIXES) {
+      fixed = fixed.replace(pattern, replacement);
+    }
+    return fixed;
+  }
+
   /* 말이 멈추면 스스로 듣기를 끝내고 결과를 보낸다 */
   function clearSttSilenceTimer() {
     if (sttSilenceTimer !== null) {
@@ -1599,7 +1666,7 @@
       sttReleaseRequested = false;
       clearSttSilenceTimer();
 
-      const spoken = `${sttTranscript} ${sttInterim}`.replace(/\s+/g, ' ').trim();
+      const spoken = fixSttText(`${sttTranscript} ${sttInterim}`.replace(/\s+/g, ' ').trim());
 
       if (sttError) {
         const errorType = sttErrorType;

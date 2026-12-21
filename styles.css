@@ -378,20 +378,51 @@ h2 {
 @keyframes candleFlicker {
   0%,
   100% {
-    opacity: 0.55;
-    transform: scale(1);
+    opacity: 0.5;
+    transform: scale(1) translateX(0);
   }
-  22% {
-    opacity: 0.95;
-    transform: scale(1.07, 1.12) translateY(-2%);
+  15% {
+    opacity: 0.9;
+    transform: scale(1.05, 1.1) translate(-1%, -2%);
   }
-  48% {
-    opacity: 0.65;
-    transform: scale(0.96, 0.94);
+  32% {
+    opacity: 0.6;
+    transform: scale(0.97, 0.95) translateX(1%);
   }
-  72% {
+  51% {
     opacity: 1;
-    transform: scale(1.04, 1.06) translateY(-1%);
+    transform: scale(1.08, 1.14) translate(0.5%, -3%);
+  }
+  68% {
+    opacity: 0.62;
+    transform: scale(0.95, 0.92) translate(-0.5%, 0);
+  }
+  84% {
+    opacity: 0.85;
+    transform: scale(1.03, 1.05) translateX(-1%);
+  }
+}
+
+/* 부채는 나타난 동안 손목처럼 천천히 좌우로 흔들린다 */
+.photo-portrait[data-prop="fan"] .photo-prop[data-prop-layer="fan"] {
+  animation: fanSway 2.8s ease-in-out infinite alternate;
+  transform-origin: 50% 80%;
+}
+
+@keyframes fanSway {
+  from {
+    transform: rotate(-1.4deg);
+  }
+  to {
+    transform: rotate(1.4deg);
+  }
+}
+
+/* 움직임 줄이기를 원하면 흔들림을 끈다 */
+@media (prefers-reduced-motion: reduce) {
+  .candle-glow,
+  .photo-portrait[data-prop="fan"] .photo-prop[data-prop-layer="fan"] {
+    animation: none;
   }
 }
 
