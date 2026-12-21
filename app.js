@@ -14,9 +14,9 @@
     REQUEST_TIMEOUT_MS: 25000,
     STT_LANG: 'ko-KR',
     TTS_LANG: 'ko-KR',
-    /* 할머니의 낮고 차분한 목소리. 기계적인 느낌을 줄이려고 과한 변조는 피한다 */
-    TTS_RATE: 0.93,
-    TTS_PITCH: 0.96,
+    /* 할머니의 낮고 차분한 목소리. 브라우저 기본 음성은 젊은 여성이라 낮게·느리게 눌러 연륜을 낸다 */
+    TTS_RATE: 0.85,
+    TTS_PITCH: 0.8,
     /* 문장과 문장 사이의 짧은 쉼(밀리초)과 한 호흡에 읽을 문장 길이 */
     TTS_SENTENCE_PAUSE_MS: 300,
     TTS_LONG_SENTENCE_CHARS: 72,
@@ -264,28 +264,54 @@
     return { level: null };
   }
 
-  function deriveEmotion(text, safety) {
-    if (safety.level === 'urgent') return 'stern';
-    if (safety.level === 'expert') return 'worry';
+  /* 표정은 점수로 고르되, 잦은 왕복을 막기 위해 일정 시간은 유지한다 */
+  const EMOTION_HOLD_MS = 7000;
+  const emotionHold = { id: 'calm', score: 0, since: 0 };
 
-    let best = 'calm';
-    let bestScore = 0;
+  function deriveEmotion(text, safety) {
+    if (safety.level === 'urgent') return { id: 'stern', score: 10 };
+    if (safety.level === 'expert') return { id: 'worry', score: 10 };
+
+    let best = { id: 'calm', score: 0 };
     EMOTION_RULES.forEach((rule) => {
       const matches = text.match(rule.pattern);
       const score = matches ? matches.length * rule.weight : 0;
-      if (score > bestScore) {
-        best = rule.id;
-        bestScore = score;
-      }
+      if (score > best.score) best = { id: rule.id, score };
     });
     return best;
+  }
+
+  /* 새 표정이 확실히 더 강하거나, 지금 표정을 오래 유지했을 때만 바꾼다 */
+  function applyEmotion(next, force = false) {
+    const now = performance.now();
+    if (!emotionHold.since) emotionHold.since = now;
+    if (next.id === emotionHold.id) {
+      emotionHold.score = Math.max(emotionHold.score, next.score);
+      return;
+    }
+    const held = now - emotionHold.since;
+    const clearlyStronger = next.score > Math.max(emotionHold.score * 1.5, emotionHold.score + 1.5);
+    if (!force && held < EMOTION_HOLD_MS && !clearlyStronger) return;
+    emotionHold.id = next.id;
+    emotionHold.score = next.score;
+    emotionHold.since = now;
+    setEmotion(next.id);
   }
 
   /* ───────────── 5-1. 반실사 초상화(사진 레이어) ───────────── */
 
   /* 말하는 동안 '다문 입 ↔ 크게 벌린 입'을 번갈아 바꿀 간격.
-     음성 크기를 알 수 없어 사람 말의 빠르기에 맞춰 110~160ms 사이에서 무작위로 오간다 */
-  const MOUTH_FRAME_MS = Object.freeze({ min: 110, max: 160 });
+     음성 크기를 알 수 없어 사람 말의 빠르기에 맞춰 무작위로 오간다.
+     열린 쪽을 조금 더 길게, 가끔은 다문 채로 숨을 고른다 */
+  const MOUTH_FRAME_MS = Object.freeze({
+    openMin: 120,
+    openMax: 260,
+    shutMin: 70,
+    shutMax: 160,
+    restMin: 250,
+    restMax: 500,
+    restChance: 0.18,
+  });
   /* 눈 깜빡임: 3~6초 사이 무작위 간격으로 120ms 동안 눈을 감는다 */
   const BLINK_MS = Object.freeze({ min: 3000, max: 6000, hold: 120 });
   /* 숨쉬기 주기(초) */
@@ -389,6 +415,7 @@
       mouthTimer = null;
     }
     stopFanLoop();
+    photoEls.forEach((el) => el.classList.remove('is-speaking'));
     if (mouthFrame !== 'base') {
       mouthFrame = 'base';
       setPhotoState('mouth', 'base');
@@ -404,10 +431,21 @@
       return;
     }
     startFanLoop();
+    /* 말하는 동안은 표정 그림의 정지된 입 대신 움직이는 입 레이어를 쓴다 */
+    photoEls.forEach((el) => el.classList.add('is-speaking'));
     const step = () => {
+      /* 가끔은 다문 입으로 잠깐 쉰다 (숨 고르는 틈) */
+      if (mouthFrame === 'closed' && Math.random() < MOUTH_FRAME_MS.restChance) {
+        mouthTimer = window.setTimeout(step, randomBetween(MOUTH_FRAME_MS.restMin, MOUTH_FRAME_MS.restMax));
+        return;
+      }
       mouthFrame = mouthFrame === 'wide' ? 'closed' : 'wide';
       setPhotoState('mouth', mouthFrame);
-      mouthTimer = window.setTimeout(step, randomBetween(MOUTH_FRAME_MS.min, MOUTH_FRAME_MS.max));
+      const delay =
+        mouthFrame === 'wide'
+          ? randomBetween(MOUTH_FRAME_MS.openMin, MOUTH_FRAME_MS.openMax)
+          : randomBetween(MOUTH_FRAME_MS.shutMin, MOUTH_FRAME_MS.shutMax);
+      mouthTimer = window.setTimeout(step, delay);
     };
     step();
   }
@@ -611,7 +649,6 @@
     safetyNote.hidden = true;
     captionSpeakerName.textContent = '선녀보살';
     setHeard(text, 'user');
-    setEmotion('calm');
     scrollCaptionsTop();
   }
 
@@ -1351,7 +1388,7 @@
     }
 
     const safety = detectSafety(answer);
-    setEmotion(deriveEmotion(answer, safety));
+    applyEmotion(deriveEmotion(answer, safety), safety.level === 'urgent');
     renderAnswer(answer, safety);
     speak(answer, token);
   }
@@ -1374,7 +1411,7 @@
       history.push({ role: 'assistant', content: direct });
       trimHistory();
       markLatency('답 도착');
-      setEmotion('calm');
+      applyEmotion({ id: 'calm', score: 0 });
       renderAnswer(direct, detectSafety(direct));
       speak(direct, callToken);
       return;
@@ -1465,7 +1502,6 @@
 
     hideErrorBox();
     failedText = null;
-    setEmotion('calm');
     captions.classList.remove('is-safety', 'is-thinking');
     safetyNote.hidden = true;
 

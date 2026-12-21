@@ -322,7 +322,7 @@ h2 {
 .photo-mouth,
 .photo-blink {
   opacity: 0;
-  transition: opacity 45ms linear;
+  transition: opacity 80ms linear;
 }
 
 /* 표정·소품 레이어: 조건에 맞는 그림 하나만 부드럽게 켠다 */
@@ -342,8 +342,9 @@ h2 {
   opacity: 1;
 }
 
-/* 표정 그림이 켜진 동안은 입 레이어를 끈다 (표정 그림의 입과 겹치지 않게) */
-.photo-portrait:not([data-emotion="calm"]) .photo-mouth {
+/* 표정 그림이 켜진 동안은 입 레이어를 끈다 (표정 그림의 입과 겹치지 않게).
+   단 말하는 중에는 움직이는 입 레이어를 그대로 보여 준다 */
+.photo-portrait:not([data-emotion="calm"]):not(.is-speaking) .photo-mouth {
   opacity: 0 !important;
 }
 
