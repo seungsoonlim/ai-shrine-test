@@ -265,7 +265,8 @@
   }
 
   /* 표정은 점수로 고르되, 잦은 왕복을 막기 위해 일정 시간은 유지한다 */
-  const EMOTION_HOLD_MS = 7000;
+  const EMOTION_HOLD_MS = 12000;
+  const EMOTION_MIN_SCORE = 2;
   const emotionHold = { id: 'calm', score: 0, since: 0 };
 
   function deriveEmotion(text, safety) {
@@ -285,17 +286,19 @@
   function applyEmotion(next, force = false) {
     const now = performance.now();
     if (!emotionHold.since) emotionHold.since = now;
-    if (next.id === emotionHold.id) {
-      emotionHold.score = Math.max(emotionHold.score, next.score);
+    /* 약한 단서 하나로 표정이 바뀌지 않게, 최소 점수에 못 미치면 무표정으로 둔다 */
+    const target = next.id !== 'calm' && next.score < EMOTION_MIN_SCORE ? { id: 'calm', score: 0 } : next;
+    if (target.id === emotionHold.id) {
+      emotionHold.score = Math.max(emotionHold.score, target.score);
       return;
     }
     const held = now - emotionHold.since;
-    const clearlyStronger = next.score > Math.max(emotionHold.score * 1.5, emotionHold.score + 1.5);
+    const clearlyStronger = target.score > Math.max(emotionHold.score * 2, emotionHold.score + 2);
     if (!force && held < EMOTION_HOLD_MS && !clearlyStronger) return;
-    emotionHold.id = next.id;
-    emotionHold.score = next.score;
+    emotionHold.id = target.id;
+    emotionHold.score = target.score;
     emotionHold.since = now;
-    setEmotion(next.id);
+    setEmotion(target.id);
   }
 
   /* ───────────── 5-1. 반실사 초상화(사진 레이어) ───────────── */
@@ -1299,6 +1302,18 @@
     return `어허, ${parts.join('. ')}. 무슨 일로 왔는지 말해 보게.`;
   }
 
+  /* 이미 나간 인사를 모델이 따라 말하면 잘라 낸다 */
+  const GREETING_ECHO = /^(?:…\s*)?(?:어허[,.]?\s*)?(?:어서\s*오게|선녀보살(?:이야|이지|이네)|벌써\s*어깨에|무슨\s*일로\s*왔는지\s*말해\s*보게)/;
+  function stripGreetingEcho(text) {
+    let out = text.trim();
+    let guard = 0;
+    while (GREETING_ECHO.test(out) && guard < 4) {
+      out = out.replace(GREETING_ECHO, '').replace(/^[\s.…,!?]+/, '');
+      guard += 1;
+    }
+    return out || text;
+  }
+
   async function requestReply(token) {
     if (!callActive || token !== callToken) return;
 
@@ -1348,6 +1363,7 @@
           : null;
       answer = typeof rawContent === 'string' ? rawContent.trim() : '';
       if (!answer) throw new Error('Empty reply');
+      answer = stripGreetingEcho(answer);
     } catch (error) {
       if (!callActive || token !== callToken) return;
 
