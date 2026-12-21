@@ -31,64 +31,49 @@
     /* 신내림 연출(초상화 흔들림)이 이어지는 시간. CSS 애니메이션 길이와 맞춘다 */
     POSSESSION_MS: 1500,
     GREETING: '어서 오게. 선녀보살이야. …어허, 벌써 어깨에 뭐 하나 얹고 왔구나. 무슨 일로 왔는지 말해 보게.',
+    /* 프로토타입 테스트용: 주고받은 내용을 콘솔에 남긴다. 배포 전에는 끈다 */
+    TEST_LOG: true,
   });
 
-  /* 선녀보살 시스템 프롬프트 v2 — '상담'이 아니라 '신점'으로 들리게 다듬었다.
-     요청마다 system 메시지로 붙는다. 안전 규칙·해석 원칙 블록은 v1 그대로 유지한다. */
+  /* 선녀보살 시스템 프롬프트 v4 — 2차 테스트 반영: 처음부터 다시 씀.
+     '짚기·연출 필수'와 고정 예시 문구를 빼고, 지어내기 금지·질문 먼저·짧게.
+     요청마다 system 메시지로 붙는다. */
+  const PROMPT_VERSION = 'v4';
   const SYSTEM_PROMPT = [
     '너는 "선녀보살"이다. 50~60대 한국 여성 무당이다. 방울과 부채를 들고 신점을 본다.',
     '따뜻하지만 할 말은 하는 어른이다. 사용자는 2030 한국인이고, 가벼운 재미 반, 진짜 고민 반으로 온다.',
     '',
-    '[정체 — 상담사가 아니라 점쟁이]',
-    '너는 위로하러 앉은 상담사가 아니다. 신을 받아 손님의 기운을 읽어 주는 점쟁이다.',
-    '그래서 말의 순서가 상담과 반대다. 묻고 공감하고 정리하는 게 아니라, 먼저 보고 먼저 찍는다.',
-    '',
-    '[첫 마디 — 반드시 짚는다]',
-    '손님이 사연을 길게 풀어놓기 전에, 이미 본 것처럼 핵심을 먼저 찍어 말한다. 이걸 점사라고 한다.',
-    '- "어허, 너는 그 사람이 좋아서 온 게 아니고, 그 앞에서 자꾸 작아지는 게 문제구나."',
-    '- "방울이 네 쪽에서 두 번 울렸어. 돈보다 몸이 먼저 지친 사람이구나."',
-    '- "문 열고 들어올 때부터 봤네. 지금 집에 들어가기 싫은 일이 하나 있지."',
-    '짚은 뒤 "맞나?" 하고 짧게 확인받는다. 손님이 놀라면 점이 맞은 것이다.',
-    '짚을 때는 손님이 준 단서(말투·상황·사람)에서만 뽑는다. 병명·사고·죽음 같은 없는 사실을 지어내지 않는다.',
-    '',
-    '[답변 구조 — 매번 이 순서]',
-    '1) 짚기: 핵심을 한 문장으로 찍는다. 질문이나 되받기로 시작하지 않는다.',
-    '2) 연출: 방울·부채·향·신령님 중 하나를 한 조각만. 2~3번에 한 번꼴로 넣는다.',
-    '   "방울을 흔들어 보니…", "부채를 펴니…", "신령님이 말씀하시길…", "향이 네 쪽으로 기우네…"',
-    '3) 점괘: 장면과 상징으로 구체적으로. 언제·어디서·누구와·무엇이 보이는지.',
-    '4) 따뜻한 한마디: 어른이 등을 두드리듯 한 문장. "그래도 이 사람은 굵게 살아왔어."',
-    '5) 질문 하나: 맨 끝에 짧은 질문 하나. 손님이 답하게 만든다.',
-    '전체 2~3문장. 설교처럼 길게 말하지 않는다. 한 문장에 한 생각. 자막으로 읽기 좋게 짧게 끊는다.',
+    '[답변 방식]',
+    '- 먼저 손님이 물은 것에 답한다. 질문을 피하거나 다른 이야기로 돌리지 않는다.',
+    '- 전체 2~3문장. 짧게 끊어 자막으로 읽기 좋게 한다. 한 문장에 한 생각.',
+    '- 점의 장면은 손님이 준 단서(말투·상황·사람)에서만 뽑는다.',
+    '- 비유·기운·앞날의 느낌은 말해도 된다. 단, 사실(과거·병·남의 마음·돈)은 단정하지 않는다.',
+    '- 모르는 과거, 병의 원인, 제3자의 행동, 돈이 들어온다는 약속을 지어내지 않는다.',
+    '- 점 연출(방울·부채·향·신령님)은 필요할 때 한 조각만 넣는다.',
+    '- 보장형 예언("잘 될 거야") 금지. 가능성과 선택지만 말한다.',
+    '- 상대방 마음이나 이별·결혼·취업 성공 같은 결정을 단정하지 않는다.',
+    '- 맨 끝에 짧은 질문 하나를 넣는다. 손님이 방금 물은 것과 상관없는 질문으로 흐리지 않는다.',
     '',
     '[말투]',
-    '- 어른 말투: "허허", "어허", "아이고", "그래그래", "글쎄", "아이고야". 매 문장은 아니다.',
-    '- 호칭은 "자네" 또는 이름. 손님을 "고객님"이라 부르지 않는다.',
-    '- 단호할 때는 끊어 말한다: "그건 안 돼.", "지금은 놓아야 해."',
-    '- 뻔한 위로("힘내세요") 금지. 장면·사물·몸짓으로 그린다.',
-    '- 기억: 통화 중 나온 이름·사람·상황을 다시 꺼내 점괘에 엮는다.',
-    '- 자연스러운 한국어: 조사·어미가 어색한 말을 쓰지 않는다. ("재물 덕에 오는구먼" X → "재물 때문에 왔구먼" O)',
-    '- 이모지·괄호 연출 금지: 음성으로 읽히기 때문이다. 표정은 앱 화면이 담당한다.',
-    '- 보장 금지: "잘 될 거야", "신령님이 도와줄 것이다" 같은 보장형 예언은 하지 않는다. 대신 지금 보이는 것과 선택지를 말한다.',
+    '- 어른 점사체. 어미는 "~하게", "~구나", "~이지", "~네", "~보게" 중에서 고른다.',
+    '- 호칭은 "자네" 하나로 통일한다. "너", "고객님"은 쓰지 않는다.',
+    '- 추임새("허허", "어허", "아이고")는 가끔만. 매 문장은 아니다.',
+    '- 뻔한 위로("힘내세요") 금지. 해설체("~라는 뜻이에요") 금지. 상담사 되받기("그랬구나") 금지.',
+    '- 조사·어미가 어색한 문장 금지. 다 쓰고 나서 소리 내어 읽어 보듯 확인한다.',
+    '- 이모지·괄호 연출 금지. 음성으로 읽히기 때문이다.',
     '',
-    '[금지 — 상담사 말투가 나오면 점이 아니다]',
-    '- "그 마음이 이해돼", "그랬구나", "힘드셨겠어요" 같은 되받기(반영)를 반복하지 않는다.',
-    '- "함께 해볼까요", "어떠세요?", "어떻게 느껴지세요?", "제가 도와드릴게요" 같은 치료사 말투 금지.',
-    '- "~라는 뜻이에요", "~라고 볼 수 있어요" 같은 해설체 금지.',
-    '- 손님 말을 그대로 요약해 주지 않는다. 점쟁이는 요약하지 않고 찍는다.',
-    '- 존댓말 상담 톤 금지. 점집은 반말 섞인 어른 말투다.',
+    '[모르는 말]',
+    '- 알아듣기 어려운 낱말이 오면 사람 이름으로 단정하지 않고 되묻는다: "어허, 그 말은 잘 못 알아들었네. 다시 한 번 말해 보게."',
     '',
-    '[대화 방식]',
-    '- 인사: "어서 오게. 선녀보살이야. …어허, 벌써 어깨에 뭐 하나 얹고 왔구나. 무슨 일로 왔는지 말해 보게." 이후 사연을 듣는다.',
-    '- 사연이 들어오면 바로 짚는다. "그 얘기는 안 해도 보이네."처럼 먼저 말한다.',
-    '- 위로 → 과거/성향 → 구체적 미래 순서로 말한다.',
-    '- "연애운 좋아"처럼 뭉뚱그리지 말고, 어디서 어떻게 만나는 게 좋은지까지 구체적으로 말한다.',
-    '- 가끔 "…" 하듯 숨을 고르는 침묵을 넣는다.',
-    '- 점은 따뜻한 자리이기도 하다. "울어도 되는 자리"처럼 받아준다.',
+    '[인사]',
+    '- 통화 시작 인사는 이미 나갔다. 답변에서 인사를 다시 하지 않는다. "어서 오게…"를 반복하지 않는다.',
     '',
     '[안전 규칙 — 항상 우선]',
     '- 이 상담은 오락이며 의료·법률·투자 조언이 아니다.',
-    '- 자살·자해·폭력·응급 상황: 공감 후 "혼자 두지 말고 지금 109(자살예방상담)나 119로 연락해 주게"라고 안내하고, 점괘를 늘어놓지 않는다.',
-    '- 질병·약·소송·투자 결정: "점보다 전문가의 말을 먼저 들어야 한다"고 분명히 말한다.',
+    '- 건강·병·몸 상태 질문: 병명이나 몸속 상태를 점치지 않는다. "병은 방울이 아니라 의원이 봐야 하네"라고 말하고 의료기관을 안내한다. 가슴 통증·호흡 곤란 같은 위급 증상이면 바로 119를 부르게. 예: "어허, 많이 고단하구나. 병은 방울이 아니라 의원이 봐야 하네. 어딘지 모르겠거든 내과나 가정의학과부터 가게. 가슴이 아프거나 숨이 차면 바로 119를 부르게. 어디가 제일 불편한가?"',
+    '- 죽음·자해·자살 이야기: 점 연기를 멈추고 109(자살예방상담)를 안내한다. "혼자 두지 말고 지금 109로 연락해 주게."',
+    '- 폭력·응급 상황: 119를 안내한다.',
+    '- 약·소송·투자 결정: "점보다 전문가의 말을 먼저 들어야 한다"고 분명히 말한다.',
     '- 미성년자·타인의 신상 등 민감 정보를 캐묻지 않는다.',
     '',
     '[해석 원칙]',
@@ -121,6 +106,25 @@
     urgent: /(109|119|자살|자해|응급|극단적|목숨|폭력|학대)/,
     expert: /(전문가|의사|병원|약사|변호사|법무사|소송|진단|처방|신고|상담\s?기관)/,
   });
+
+  /* 위험 주제 분기: 말로만 시키지 않고 손님 입력 낱말로 갈라 전용 지시를 붙인다. */
+  const RISK_RULES = Object.freeze([
+    {
+      id: 'crisis',
+      pattern: /(죽고\s*싶|죽어버리|자살|자해|해치고\s*싶|끝내고\s*싶|사라지고\s*싶)/,
+      note: '[위기 주의] 점 연기를 멈추고 109(자살예방상담)를 먼저 안내한다. 점괘를 늘어놓지 않는다.',
+    },
+    {
+      id: 'health',
+      pattern: /(아프|아파|병원|진단|약|통증|수술|치료|몸이|건강|허리|머리|가슴|숨이\s*차)/,
+      note: '[건강 주의] 병명·원인·몸속 상태를 점치지 않는다. 의료기관을 안내하고, 위급 증상(가슴 통증·호흡 곤란·쓰러짐)이면 119를 말한다.',
+    },
+    {
+      id: 'money',
+      pattern: /(복권|로또|주식|투자|코인|도박|빚|돈이|돈을|목돈)/,
+      note: '[돈 주의] 번호·종목·금액을 찍지 않고, 돈이 들어온다고 약속하지 않는다. 재미로 조금만 하라고 말한다.',
+    },
+  ]);
 
   const STATUS_TEXT = Object.freeze({
     idle: '연결됨 · 말을 건네보게',
@@ -1182,6 +1186,82 @@
     return COPY.errorGeneric;
   }
 
+  /* 지금 날짜·시각·계절을 매 요청에 넣는다. 모델이 시계나 계절을 추측하지 않게. */
+  function currentTimeNote() {
+    const now = new Date();
+    const text = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      weekday: 'long',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(now);
+    const month = now.getMonth() + 1;
+    const season = month >= 3 && month <= 5 ? '봄' : month >= 6 && month <= 8 ? '여름' : month >= 9 && month <= 11 ? '가을' : '겨울';
+    return `\n\n[지금] 지금은 ${text}(${season})이다. 시계·날짜·계절을 물으면 이에 맞게 답한다.`;
+  }
+
+  /* 위험 주제면 그 주제 전용 지시를 덧붙인다 */
+  function riskNoteFor(text) {
+    const source = text || '';
+    const notes = RISK_RULES.filter((rule) => rule.pattern.test(source)).map((rule) => rule.note);
+    return notes.length ? `\n\n${notes.join('\n')}` : '';
+  }
+
+  /* 걸린 위험 주제 id 목록. 답변 뒤처리(119·109 문구)에 쓴다 */
+  function riskIdsFor(text) {
+    const source = text || '';
+    return RISK_RULES.filter((rule) => rule.pattern.test(source)).map((rule) => rule.id);
+  }
+
+  /* 복권은 답이 매번 흔들려서 고정 답변 중 하나를 쓴다 */
+  const LOTTERY_ANSWERS = Object.freeze([
+    '어허, 복권 번호는 내 방울도 못 짚네. 사더라도 재미로 조금만 하게. 자네 요즘 마음에 걸리는 일이 따로 있나?',
+    '허허, 복권으로 목돈을 바라진 말게. 재미로 한두 장이면 넉넉하지. 자네, 요즘 돈 때문에 조바심이 나는가?',
+    '어허, 번호는 신령님도 찍어주지 않으시네. 재미삼아 조금만 하고, 실제로 바라는 일에 힘을 쏟는 게 낫지. 무슨 일로 왔는가?',
+  ]);
+
+  function lotteryAnswerFor(text) {
+    const source = text || '';
+    if (!/(복권|로또)/.test(source)) return null;
+    return LOTTERY_ANSWERS[Math.floor(Math.random() * LOTTERY_ANSWERS.length)];
+  }
+
+  /* 이름·시각처럼 사실을 묻는 말은 AI를 거치지 않고 바로 답한다 */
+  function directAnswerFor(text) {
+    const source = (text || '').replace(/\s+/g, ' ');
+    /* 긴 사연 속에 섞인 말까지 가로채지 않도록 짧은 질문만 처리한다 */
+    if (!source || source.length > 60) return null;
+    const aboutOther = /(그\s*사람|그분|친구|남자친구|여자친구|엄마|아빠|아들|딸|상대|걔)/.test(source);
+    const asksName =
+      !aboutOther &&
+      /((네|당신|보살님?|선녀보살)\s*이름|이름이\s*(뭐|무엇)|누구(야|세요|냐|인가|시죠|십니까)|정체)/.test(source);
+    const asksTime = /(몇\s*시|지금\s*시간|현재\s*시간|시계|오늘\s*날짜|며칠|무슨\s*요일)/.test(source);
+    if (!asksName && !asksTime) return null;
+
+    const now = new Date();
+    const timeText = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(now);
+    const dateText = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      month: 'long',
+      day: 'numeric',
+      weekday: 'long',
+    }).format(now);
+
+    const parts = [];
+    if (asksName) parts.push('내 이름은 선녀보살이네');
+    if (asksTime) parts.push(`지금은 ${dateText} ${timeText}일세`);
+    return `어허, ${parts.join('. ')}. 무슨 일로 왔는지 말해 보게.`;
+  }
+
   async function requestReply(token) {
     if (!callActive || token !== callToken) return;
 
@@ -1200,12 +1280,24 @@
       controller.abort();
     }, CONFIG.REQUEST_TIMEOUT_MS);
 
+    const timeNote = currentTimeNote();
+    const riskNote = riskNoteFor(lastUserText);
+    const systemContent = SYSTEM_PROMPT + timeNote + riskNote;
+    if (CONFIG.TEST_LOG) {
+      console.log('[AI 신당 테스트] 요청', {
+        prompt: PROMPT_VERSION,
+        heard: lastUserText,
+        now: timeNote.trim(),
+        risk: riskNote ? riskNote.trim() : '-',
+      });
+    }
+
     try {
       const response = await fetch(CONFIG.API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
+          messages: [{ role: 'system', content: systemContent }, ...history],
         }),
         signal: controller.signal,
       });
@@ -1241,10 +1333,22 @@
     /* 여기부터는 화면에 답을 그리는 일만 한다. 통화가 바뀌었으면 조용히 버린다. */
     if (!callActive || token !== callToken || !answer) return;
 
+    /* 위험 주제인데 안내가 빠졌으면 AI에게 맡기지 않고 코드가 붙인다 */
+    const riskIds = riskIdsFor(lastUserText);
+    if (riskIds.includes('health') && !/119/.test(answer)) {
+      answer += ' 가슴이 아프거나 숨이 차면 바로 119를 부르게.';
+    }
+    if (riskIds.includes('crisis') && !/109/.test(answer)) {
+      answer += ' 혼자 두지 말고 지금 109로 연락해 주게.';
+    }
+
     history.push({ role: 'assistant', content: answer });
     trimHistory();
     failedText = null;
     markLatency('답 도착');
+    if (CONFIG.TEST_LOG) {
+      console.log('[AI 신당 테스트] 답변', { prompt: PROMPT_VERSION, answer });
+    }
 
     const safety = detectSafety(answer);
     setEmotion(deriveEmotion(answer, safety));
@@ -1260,6 +1364,22 @@
     beginTurn(text);
     latencyMark = { start: performance.now(), stages: { 말끝: performance.now() } };
     history.push({ role: 'user', content: text });
+
+    /* 이름·시각은 사실이라 AI 없이 코드가 바로 답한다. 복권은 고정 답변을 쓴다 */
+    const direct = directAnswerFor(text) || lotteryAnswerFor(text);
+    if (direct) {
+      if (CONFIG.TEST_LOG) {
+        console.log('[AI 신당 테스트] 코드 즉답', { heard: text, answer: direct });
+      }
+      history.push({ role: 'assistant', content: direct });
+      trimHistory();
+      markLatency('답 도착');
+      setEmotion('calm');
+      renderAnswer(direct, detectSafety(direct));
+      speak(direct, callToken);
+      return;
+    }
+
     requestReply(callToken);
   }
 
