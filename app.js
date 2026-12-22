@@ -2122,8 +2122,12 @@
     const bm25 = bm25Scores(docs, question || '');
     const ranked = classics
       .map((entry, index) => {
-        const tagScore = entry.tags.reduce((sum, tag) => sum + (tags.has(tag) ? 1 : 0), 0);
-        return { entry, index, score: tagScore * 1.5 + bm25[index] };
+        /* 질문 주제가 맞는 고전을 오행 성질보다 먼저 보여 준다 */
+        const tagScore = entry.tags.reduce((sum, tag) => {
+          if (!tags.has(tag)) return sum;
+          return sum + (tag.startsWith('주제:') ? 2.5 : 1);
+        }, 0);
+        return { entry, index, score: tagScore + bm25[index] };
       })
       .filter((item) => item.score > 0.3)
       .sort((a, b) => b.score - a.score || a.index - b.index)
