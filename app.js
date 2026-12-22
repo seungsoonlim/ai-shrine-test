@@ -2031,9 +2031,11 @@
     if (!info || !cards.length) return '';
 
     const tags = new Set([`일간:${info.dayElement}`]);
-    Object.entries(info.counts).forEach(([element, count]) => {
-      if (count) tags.add(`오행:${element}`);
-      else tags.add(`빈오행:${element}`);
+    const byCount = Object.entries(info.counts).sort((a, b) => b[1] - a[1]);
+    byCount.forEach(([element, count], index) => {
+      if (!count) tags.add(`빈오행:${element}`);
+      /* 가장 센 오행은 늘, 나머지는 3개 이상으로 확실히 많을 때만 카드를 붙인다 */
+      else if (index === 0 || count >= 3) tags.add(`오행:${element}`);
     });
     info.tenGods.forEach((name) => tags.add(`십신:${name}`));
     TOPIC_RULES.forEach(([topic, pattern]) => {
