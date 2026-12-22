@@ -48,6 +48,9 @@
   const CONVERSATION_LOG_KEY = 'ai-shrine:conversation-log';
   const CONVERSATION_LOG_MAX = 300;
 
+  /* 손님 정보(생년월일·태어난 시각): 선택 입력. 이 브라우저에만 저장하고 점사에만 쓴다 */
+  const PROFILE_STORAGE_KEY = 'ai-shrine:guest-profile';
+
   /* 선녀보살 시스템 프롬프트 v6 — 12-22: v5가 상담처럼 들린다는 피드백.
      점의 장면을 첫 문장에 강제하고, 확인 질문·조언은 줄임. */
   const PROMPT_VERSION = 'v6';
@@ -227,6 +230,9 @@
   const logExportBtn = $('btn-log-export');
   const logClearBtn = $('btn-log-clear');
   const logHint = $('log-hint');
+  const birthDateInput = $('birth-date');
+  const birthCalendarSelect = $('birth-calendar');
+  const birthTimeInput = $('birth-time');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
 
   /* ───────────── 3. 브라우저 기능 감지 ───────────── */
@@ -1447,7 +1453,7 @@
 
     const timeNote = currentTimeNote();
     const riskNote = riskNoteFor(lastUserText);
-    const systemContent = SYSTEM_PROMPT + timeNote + riskNote;
+    const systemContent = SYSTEM_PROMPT + timeNote + riskNote + guestProfileNote();
     if (CONFIG.TEST_LOG) {
       console.log('[AI 신당 테스트] 요청', {
         prompt: PROMPT_VERSION,
@@ -1902,6 +1908,49 @@
     });
   }
 
+  /* ───────────── 12.4 손님 정보 (생년월일·태어난 시각) ───────────── */
+
+  function readStoredProfile() {
+    try {
+      const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+      const profile = raw ? JSON.parse(raw) : null;
+      return profile && typeof profile === 'object' ? profile : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function saveProfile() {
+    const profile = {
+      date: birthDateInput ? birthDateInput.value : '',
+      calendar: birthCalendarSelect ? birthCalendarSelect.value : '양력',
+      time: birthTimeInput ? birthTimeInput.value : '',
+    };
+    try {
+      window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    } catch (error) {
+      /* 저장이 막혔으면 이번 통화에만 쓰인다 */
+    }
+  }
+
+  function applyStoredProfile() {
+    const profile = readStoredProfile();
+    if (birthDateInput) birthDateInput.value = profile.date || '';
+    if (birthCalendarSelect) birthCalendarSelect.value = profile.calendar === '음력' ? '음력' : '양력';
+    if (birthTimeInput) birthTimeInput.value = profile.time || '';
+  }
+
+  /* 점 요청에 붙는 손님 정보. 비어 있으면 아무것도 붙이지 않는다 */
+  function guestProfileNote() {
+    const profile = readStoredProfile();
+    if (!profile.date) return '';
+    const [year, month, day] = String(profile.date).split('-').map(Number);
+    if (!year || !month || !day) return '';
+    const calendar = profile.calendar === '음력' ? '음력' : '양력';
+    const timeText = profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름';
+    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendar}) 태생. ${timeText}. 점의 장면에만 가볍게 쓰고 매번 되풀이하지 않는다. 만세력·음양 계산은 하지 않는다.`;
+  }
+
   /* ───────────── 12.5 대화록 (분석용 기록) ───────────── */
 
   function readConversationLog() {
@@ -2020,6 +2069,9 @@
 
     if (logExportBtn) logExportBtn.addEventListener('click', () => exportConversationLog());
     if (logClearBtn) logClearBtn.addEventListener('click', clearConversationLog);
+    [birthDateInput, birthCalendarSelect, birthTimeInput].forEach((el) => {
+      if (el) el.addEventListener('change', saveProfile);
+    });
 
     /* 그림 방식 전환: 시작 화면의 두 버튼과 통화 화면의 토글 버튼이 같은 값을 본다 */
     lookToggles.forEach((btn) => {
@@ -2108,6 +2160,7 @@
     /* 사진 초상화: 저장해 둔 그림 방식으로 시작하고, 숨쉬기 주기를 무작위로 정하며,
        깜빡임과 미리 디코딩을 걸어 둔다 */
     applyLook(readStoredLook());
+    applyStoredProfile();
     randomizeBreathing();
     warmPhotoLayers();
     startBlinkLoop();

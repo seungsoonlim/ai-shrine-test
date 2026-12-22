@@ -18,8 +18,8 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&amp;display=swap">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=10">
-  <script src="app.js?v=20" defer></script>
+  <link rel="stylesheet" href="styles.css?v=11">
+  <script src="app.js?v=21" defer></script>
 </head>
 <body>
   <!-- Shared paint recipes for both illustration instances -->
@@ -139,8 +139,28 @@
             </svg>
             <span>통화 시작</span>
           </button>
-          <p class="start-note">통화 내용은 이 브라우저에만 저장돼요 · 언제든 지울 수 있어요</p>
+          <p class="start-note">통화 내용은 이 기기에만 저장돼요 · 언제든 지울 수 있어요</p>
         </div>
+
+        <!-- 손님 정보(선택): 점사에 쓰고 이 브라우저에만 저장한다 -->
+        <div class="guest-profile" role="group" aria-label="손님 정보 (선택)">
+          <label class="profile-field">
+            <span class="profile-label">생년월일</span>
+            <input class="profile-input" id="birth-date" type="date" autocomplete="off">
+          </label>
+          <label class="profile-field">
+            <span class="profile-label">달력</span>
+            <select class="profile-input" id="birth-calendar">
+              <option value="양력">양력</option>
+              <option value="음력">음력</option>
+            </select>
+          </label>
+          <label class="profile-field">
+            <span class="profile-label">태어난 시각</span>
+            <input class="profile-input" id="birth-time" type="time" autocomplete="off">
+          </label>
+        </div>
+        <p class="profile-hint">비워 두면 안 물어봐요 · 입력한 정보는 이 브라우저에 저장되고 점사에만 쓰여요</p>
 
         <div class="start-tools">
           <div class="look-switch" role="group" aria-label="캐릭터 그림 방식">
