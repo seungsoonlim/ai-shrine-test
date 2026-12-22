@@ -30,7 +30,15 @@
     MAX_HISTORY_MESSAGES: 20,
     /* 신내림 연출(초상화 흔들림)이 이어지는 시간. CSS 애니메이션 길이와 맞춘다 */
     POSSESSION_MS: 1500,
-    GREETING: '어서 오게. 선녀보살이야. …어허, 벌써 어깨에 뭐 하나 얹고 왔구나. 무슨 일로 왔는지 말해 보게.',
+    /* 인사말은 여러 개 중 하나를 골라 매번 같은 말이 나오지 않게 한다 */
+    GREETINGS: Object.freeze([
+      '어서 오게. 선녀보살이야. …벌써 어깨에 뭐 하나 얹고 왔구나. 무슨 일로 왔는지 말해 보게.',
+      '어서 오게. 나는 선녀보살이네. 걸음이 무거워 보이는구나. 앉아서 천천히 말해 보게.',
+      '어서 오게. …허허, 이 밤에 나를 찾아왔구나. 방울이 먼저 자네를 알아보는구나. 무슨 일인가?',
+      '어서 오게. 선녀보살이야. 자네 어깨에 뭔가 하나 올라앉아 있네. 무거운 건 내려놓고 가게. 무슨 일인가?',
+      '어서 오게. …아이고, 멀리서 왔구나. 물 한 모금 마시고 천천히 해 보게. 무슨 일이 그렇게 마음에 걸리나?',
+      '어서 오게. 선녀보살이네. …그러게, 요즘 자네 마음이 분주한 모양이구나. 말해 보게, 무슨 일인가?',
+    ]),
     /* 프로토타입 테스트용: 주고받은 내용을 콘솔에 남긴다. 배포 전에는 끈다 */
     TEST_LOG: true,
   });
@@ -57,20 +65,20 @@
     '[말투]',
     '- 어른 점사체. 어미는 "~하게", "~구나", "~이지", "~네", "~보게" 중에서 고른다.',
     '- 호칭은 "자네" 하나로 통일한다. "너", "고객님"은 쓰지 않는다.',
-    '- 추임새("허허", "어허", "아이고")는 가끔만. 매 문장은 아니다.',
+    '- 추임새는 가끔만 쓴다. 답변마다 붙이지 말고, 같은 추임새를 연달아 쓰지 않는다.',
     '- 뻔한 위로("힘내세요") 금지. 해설체("~라는 뜻이에요") 금지. 상담사 되받기("그랬구나") 금지.',
     '- 조사·어미가 어색한 문장 금지. 다 쓰고 나서 소리 내어 읽어 보듯 확인한다.',
     '- 이모지·괄호 연출 금지. 음성으로 읽히기 때문이다.',
     '',
     '[모르는 말]',
-    '- 알아듣기 어려운 낱말이 오면 사람 이름으로 단정하지 않고 되묻는다: "어허, 그 말은 잘 못 알아들었네. 다시 한 번 말해 보게."',
+    '- 알아듣기 어려운 낱말이 오면 사람 이름으로 단정하지 않고 되묻는다: "그 말은 잘 못 알아들었네. 다시 한 번 말해 보게."',
     '',
     '[인사]',
     '- 통화 시작 인사는 이미 나갔다. 답변에서 인사를 다시 하지 않는다. "어서 오게…"를 반복하지 않는다.',
     '',
     '[안전 규칙 — 항상 우선]',
     '- 이 상담은 오락이며 의료·법률·투자 조언이 아니다.',
-    '- 건강·병·몸 상태 질문: 병명이나 몸속 상태를 점치지 않는다. "병은 방울이 아니라 의원이 봐야 하네"라고 말하고 의료기관을 안내한다. 가슴 통증·호흡 곤란 같은 위급 증상이면 바로 119를 부르게. 예: "어허, 많이 고단하구나. 병은 방울이 아니라 의원이 봐야 하네. 어딘지 모르겠거든 내과나 가정의학과부터 가게. 가슴이 아프거나 숨이 차면 바로 119를 부르게. 어디가 제일 불편한가?"',
+    '- 건강·병·몸 상태 질문: 병명이나 몸속 상태를 점치지 않는다. "병은 방울이 아니라 의원이 봐야 하네"라고 말하고 의료기관을 안내한다. 가슴 통증·호흡 곤란 같은 위급 증상이면 바로 119를 부르게. 예: "많이 고단하구나. 병은 방울이 아니라 의원이 봐야 하네. 어딘지 모르겠거든 내과나 가정의학과부터 가게. 가슴이 아프거나 숨이 차면 바로 119를 부르게. 어디가 제일 불편한가?"',
     '- 죽음·자해·자살 이야기: 점 연기를 멈추고 109(자살예방상담)를 안내한다. "혼자 두지 말고 지금 109로 연락해 주게."',
     '- 폭력·응급 상황: 119를 안내한다.',
     '- 약·소송·투자 결정: "점보다 전문가의 말을 먼저 들어야 한다"고 분명히 말한다.',
@@ -1302,17 +1310,42 @@
     return RISK_RULES.filter((rule) => rule.pattern.test(source)).map((rule) => rule.id);
   }
 
-  /* 복권은 답이 매번 흔들려서 고정 답변 중 하나를 쓴다 */
+  /* 추임새: 최근에 쓴 것은 잠시 빼고 골라서 같은 말이 연달아 나오지 않게 한다 */
+  const INTERJECTIONS = Object.freeze(['허허', '아이고', '에구', '아무렴', '그러게', '아이고야']);
+  const recentInterjections = [];
+
+  function pickInterjection() {
+    const pool = INTERJECTIONS.filter((word) => !recentInterjections.includes(word));
+    const words = pool.length ? pool : INTERJECTIONS;
+    const word = words[Math.floor(Math.random() * words.length)];
+    recentInterjections.push(word);
+    if (recentInterjections.length > 3) recentInterjections.shift();
+    return word;
+  }
+
+  /* 답변 끝에서 다음 말을 청하는 문장도 돌려 쓴다 */
+  const ASK_CLOSERS = Object.freeze([
+    '무슨 일로 왔는지 말해 보게.',
+    '자네, 무슨 일로 찾아왔나?',
+    '그래서, 오늘은 무슨 일이 궁금한가?',
+  ]);
+
+  function pickAskCloser() {
+    return ASK_CLOSERS[Math.floor(Math.random() * ASK_CLOSERS.length)];
+  }
+
+  /* 복권은 답이 매번 흔들려서 고정 답변 중 하나를 쓴다. {t}는 추임새 자리 */
   const LOTTERY_ANSWERS = Object.freeze([
-    '어허, 복권 번호는 내 방울도 못 짚네. 사더라도 재미로 조금만 하게. 자네 요즘 마음에 걸리는 일이 따로 있나?',
-    '허허, 복권으로 목돈을 바라진 말게. 재미로 한두 장이면 넉넉하지. 자네, 요즘 돈 때문에 조바심이 나는가?',
-    '어허, 번호는 신령님도 찍어주지 않으시네. 재미삼아 조금만 하고, 실제로 바라는 일에 힘을 쏟는 게 낫지. 무슨 일로 왔는가?',
+    '{t}, 복권 번호는 내 방울도 못 짚네. 사더라도 재미로 조금만 하게. 자네 요즘 마음에 걸리는 일이 따로 있나?',
+    '복권으로 목돈을 바라진 말게. 재미로 한두 장이면 넉넉하지. 자네, 요즘 돈 때문에 조바심이 나는가?',
+    '{t}, 번호는 신령님도 찍어주지 않으시네. 재미삼아 조금만 하고, 실제로 바라는 일에 힘을 쏟는 게 낫지. 무슨 일로 왔는가?',
   ]);
 
   function lotteryAnswerFor(text) {
     const source = text || '';
     if (!/(복권|로또)/.test(source)) return null;
-    return LOTTERY_ANSWERS[Math.floor(Math.random() * LOTTERY_ANSWERS.length)];
+    const answer = LOTTERY_ANSWERS[Math.floor(Math.random() * LOTTERY_ANSWERS.length)];
+    return answer.replace('{t}', pickInterjection());
   }
 
   /* 이름·시각처럼 사실을 묻는 말은 AI를 거치지 않고 바로 답한다 */
@@ -1344,7 +1377,7 @@
     const parts = [];
     if (asksName) parts.push('내 이름은 선녀보살이네');
     if (asksTime) parts.push(`지금은 ${dateText} ${timeText}일세`);
-    return `어허, ${parts.join('. ')}. 무슨 일로 왔는지 말해 보게.`;
+    return `${pickInterjection()}, ${parts.join('. ')}. ${pickAskCloser()}`;
   }
 
   /* 이미 나간 인사를 모델이 따라 말하면 잘라 낸다 */
@@ -1776,7 +1809,8 @@
     cancelSpeech();
     resetCallUi();
 
-    history = [{ role: 'assistant', content: CONFIG.GREETING }];
+    const greeting = CONFIG.GREETINGS[Math.floor(Math.random() * CONFIG.GREETINGS.length)];
+    history = [{ role: 'assistant', content: greeting }];
 
     startScreen.hidden = true;
     callScreen.hidden = false;
@@ -1788,8 +1822,8 @@
       setComposeOpen(true, { focus: false });
     }
 
-    renderPlainSubtitle(CONFIG.GREETING);
-    speak(CONFIG.GREETING, token);
+    renderPlainSubtitle(greeting);
+    speak(greeting, token);
     /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
     ringBell('open');
 
