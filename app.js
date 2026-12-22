@@ -1455,7 +1455,13 @@
 
     const timeNote = currentTimeNote();
     const riskNote = riskNoteFor(lastUserText);
-    const systemContent = SYSTEM_PROMPT + timeNote + riskNote + guestProfileNote() + sajuReferenceNote(lastUserText);
+    const systemContent =
+      SYSTEM_PROMPT +
+      timeNote +
+      riskNote +
+      guestProfileNote() +
+      sajuReferenceNote(lastUserText) +
+      classicsReferenceNote(lastUserText);
     if (CONFIG.TEST_LOG) {
       console.log('[AI 신당 테스트] 요청', {
         prompt: PROMPT_VERSION,
@@ -2058,6 +2064,76 @@
 
     const lines = ranked.map(({ card }) => `- ${card.title}: ${card.text}`).join('\n');
     return `\n\n[참고 자료]\n${lines}\n위 자료는 이 손님의 사주에서 뽑은 해석의 근거다. 그대로 읽지 말고 선녀보살 말투로 1~2개만 골라 풀어라. 자료에 없는 사실은 지어내지 마라.`;
+  }
+
+  /* 아주 작은 BM25: 고전 발췌를 질문과 견줘 순위를 매긴다 (외부 검색 엔진 없이) */
+  function tokenize(text) {
+    return String(text || '')
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+  }
+
+  function bm25Scores(docs, query) {
+    const tokenized = docs.map((doc) => tokenize(doc));
+    const avgLen = tokenized.reduce((sum, tokens) => sum + tokens.length, 0) / (tokenized.length || 1);
+    const docFreq = new Map();
+    tokenized.forEach((tokens) => {
+      new Set(tokens).forEach((token) => docFreq.set(token, (docFreq.get(token) || 0) + 1));
+    });
+    const queryTokens = Array.from(new Set(tokenize(query)));
+    return tokenized.map((tokens) => {
+      const counts = new Map();
+      tokens.forEach((token) => counts.set(token, (counts.get(token) || 0) + 1));
+      let score = 0;
+      queryTokens.forEach((token) => {
+        const tf = counts.get(token) || 0;
+        if (!tf) return;
+        const df = docFreq.get(token) || 0;
+        const idf = Math.log(1 + (tokenized.length - df + 0.5) / (df + 0.5));
+        score += idf * ((tf * 2.2) / (tf + 1.2 * (0.25 + (0.75 * tokens.length) / (avgLen || 1))));
+      });
+      return score;
+    });
+  }
+
+  /* 사주·질문에 맞는 고전 구절을 두 개 이내로 골라 붙인다 */
+  function classicsReferenceNote(question) {
+    const info = computeSajuInfo();
+    const classics = Array.isArray(window.SAJU_CLASSICS) ? window.SAJU_CLASSICS : [];
+    if (!classics.length) return '';
+
+    const tags = new Set();
+    if (info) {
+      tags.add(`일간:${info.dayElement}`);
+      const byCount = Object.entries(info.counts).sort((a, b) => b[1] - a[1]);
+      byCount.forEach(([element, count], index) => {
+        if (!count) tags.add(`빈오행:${element}`);
+        else if (index === 0 || count >= 3) tags.add(`오행:${element}`);
+      });
+    }
+    TOPIC_RULES.forEach(([topic, pattern]) => {
+      if (pattern.test(question || '')) tags.add(`주제:${topic}`);
+    });
+
+    const docs = classics.map(
+      (entry) => `${entry.chapter} ${entry.ko} ${entry.original} ${entry.tags.join(' ')}`,
+    );
+    const bm25 = bm25Scores(docs, question || '');
+    const ranked = classics
+      .map((entry, index) => {
+        const tagScore = entry.tags.reduce((sum, tag) => sum + (tags.has(tag) ? 1 : 0), 0);
+        return { entry, index, score: tagScore * 1.5 + bm25[index] };
+      })
+      .filter((item) => item.score > 0.3)
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .slice(0, 2);
+    if (!ranked.length) return '';
+
+    const lines = ranked
+      .map(({ entry }) => `- 《${entry.source}·${entry.chapter}》 "${entry.original}" → 요지: ${entry.ko}`)
+      .join('\n');
+    return `\n\n[고전 발췌]\n${lines}\n위 고전은 해석의 뿌리다. 그대로 외우듯 인용하지 말고 뜻만 선녀보살 말투로 풀어라. 원문에 없는 사실은 지어내지 마라.`;
   }
 
   /* ───────────── 12.5 대화록 (분석용 기록) ───────────── */
