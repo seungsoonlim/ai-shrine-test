@@ -1963,7 +1963,7 @@
   function exportConversationLog() {
     const list = readConversationLog();
     if (!list.length) {
-      if (logHint) logHint.textContent = '내려받을 대화가 아직 없어요';
+      if (logHint) logHint.textContent = '내려받을 대화가 아직 없어요. 통화를 한 번 한 뒤 다시 눌러 보세요';
       return;
     }
     const blob = new Blob([formatConversationLog(list)], { type: 'text/plain;charset=utf-8' });
@@ -1974,7 +1974,11 @@
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    /* 모바일 브라우저는 download를 무시하고 아무 반응이 없을 수 있다: 새 탭에 글로 보여 준다 */
+    if (!('download' in link)) window.open(url, '_blank');
+    /* 바로 지우면 다운로드가 취소되는 브라우저가 있어 10초 뒤에 정리한다 */
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    if (logHint) logHint.textContent = `대화록 ${list.length}개를 내려받았어요`;
   }
 
   /* 지우기는 되돌릴 수 없으니 두 번 눌러야 지운다 (3초 안에 다시 누르기) */
