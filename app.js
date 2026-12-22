@@ -1455,7 +1455,7 @@
 
     const timeNote = currentTimeNote();
     const riskNote = riskNoteFor(lastUserText);
-    const systemContent = SYSTEM_PROMPT + timeNote + riskNote + guestProfileNote();
+    const systemContent = SYSTEM_PROMPT + timeNote + riskNote + guestProfileNote() + sajuReferenceNote(lastUserText);
     if (CONFIG.TEST_LOG) {
       console.log('[AI 신당 테스트] 요청', {
         prompt: PROMPT_VERSION,
@@ -1942,6 +1942,62 @@
     if (birthTimeInput) birthTimeInput.value = profile.time || '';
   }
 
+  /* 손님 사주를 계산해 둔다. 라이브러리가 없거나 입력이 이상하면 null */
+  function computeSajuInfo() {
+    const profile = readStoredProfile();
+    if (!profile.date || !sajuLib) return null;
+    const [year, month, day] = String(profile.date).split('-').map(Number);
+    if (!year || !month || !day) return null;
+    const calendar = profile.calendar === '음력' ? '음력' : '양력';
+    const timeParts = profile.time ? profile.time.split(':').map(Number) : null;
+
+    try {
+      /* 시각을 모르면 정오로 계산해 연·월·일주만 쓰고 시주는 뺀다 */
+      const result = sajuLib.calculateFourPillars({
+        year,
+        month,
+        day,
+        hour: timeParts ? timeParts[0] : 12,
+        minute: timeParts ? timeParts[1] || 0 : 0,
+        isLunar: calendar === '음력',
+      });
+      let pillars = result.toString();
+      if (!timeParts) pillars = pillars.replace(/, [^,]+시주$/, '') + ', 시주는 모름';
+
+      const pairs = [result.yearElement, result.monthElement, result.dayElement];
+      if (timeParts) pairs.push(result.hourElement);
+      const counts = { 목: 0, 화: 0, 토: 0, 금: 0, 수: 0 };
+      pairs.forEach((pair) => {
+        counts[pair.stem] += 1;
+        counts[pair.branch] += 1;
+      });
+
+      const tenGodGroups = [result.tenGods.year, result.tenGods.month, result.tenGods.day];
+      if (timeParts) tenGodGroups.push(result.tenGods.hour);
+      const tenGods = Array.from(
+        new Set(
+          tenGodGroups
+            .flatMap((group) => [group.stem, group.branch])
+            .filter((name) => name && name !== '일간'),
+        ),
+      );
+
+      return {
+        year,
+        month,
+        day,
+        calendar,
+        timeText: profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름',
+        pillars,
+        dayElement: result.dayElement.stem,
+        counts,
+        tenGods,
+      };
+    } catch (error) {
+      return null;
+    }
+  }
+
   /* 점 요청에 붙는 손님 정보. 비어 있으면 아무것도 붙이지 않는다 */
   function guestProfileNote() {
     const profile = readStoredProfile();
@@ -1949,30 +2005,57 @@
     const [year, month, day] = String(profile.date).split('-').map(Number);
     if (!year || !month || !day) return '';
     const calendar = profile.calendar === '음력' ? '음력' : '양력';
-    const timeParts = profile.time ? profile.time.split(':').map(Number) : null;
     const timeText = profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름';
 
-    /* 만세력 계산: 시각을 모르면 정오로 계산해 연·월·일주만 쓰고 시주는 뺀다 */
-    let sajuText = '';
-    if (sajuLib) {
-      try {
-        const result = sajuLib.calculateFourPillars({
-          year,
-          month,
-          day,
-          hour: timeParts ? timeParts[0] : 12,
-          minute: timeParts ? timeParts[1] || 0 : 0,
-          isLunar: calendar === '음력',
-        });
-        let pillars = result.toString();
-        if (!timeParts) pillars = pillars.replace(/, [^,]+시주$/, '') + ', 시주는 모름';
-        sajuText = ` 사주: ${pillars}. 일간 오행은 ${result.dayElement.stem}.`;
-      } catch (error) {
-        sajuText = '';
-      }
-    }
+    const info = computeSajuInfo();
+    const sajuText = info ? ` 사주: ${info.pillars}. 일간 오행은 ${info.dayElement}.` : '';
 
     return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendar}) 태생. ${timeText}.${sajuText} 점의 장면에만 가볍게 쓰고 매번 되풀이하지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않고, 대운·신살처럼 주어지지 않은 것은 지어내지 않는다.`;
+  }
+
+  /* 질문 낱말 → 해석 카드 주제 */
+  const TOPIC_RULES = Object.freeze([
+    ['연애', /(연애|이별|남자|여자|남친|여친|남편|아내|짝사랑|재회|결혼|배우자|소개팅|썸)/],
+    ['돈', /(돈|재물|월급|빚|대출|투자|복권|사업|창업|수입|지출)/],
+    ['일', /(직장|회사|취업|이직|업무|사장|진로|면접|동료|상사)/],
+    ['건강', /(건강|아프|아픈|병원|몸이|수술|약|잠을|불면)/],
+    ['가족', /(엄마|아빠|부모|가족|형제|자식|아들|딸|아이)/],
+    ['공부', /(공부|시험|자격증|학업|대학|입시)/],
+    ['마음', /(힘들|불안|우울|외롭|무섭|막막|스트레스|마음)/],
+  ]);
+
+  /* 계산된 사주에서 해석 카드를 골라 참고 자료로 붙인다 (경량 RAG: 벡터 없이 태그 점수) */
+  function sajuReferenceNote(question) {
+    const info = computeSajuInfo();
+    const cards = Array.isArray(window.SAJU_CARDS) ? window.SAJU_CARDS : [];
+    if (!info || !cards.length) return '';
+
+    const tags = new Set([`일간:${info.dayElement}`]);
+    Object.entries(info.counts).forEach(([element, count]) => {
+      if (count) tags.add(`오행:${element}`);
+      else tags.add(`빈오행:${element}`);
+    });
+    info.tenGods.forEach((name) => tags.add(`십신:${name}`));
+    TOPIC_RULES.forEach(([topic, pattern]) => {
+      if (pattern.test(question || '')) tags.add(`주제:${topic}`);
+    });
+
+    const ranked = cards
+      .map((card, order) => {
+        const score = card.tags.reduce((sum, tag) => {
+          if (!tags.has(tag)) return sum;
+          /* 질문 주제와 일간이 가장 세게 끌리고, 오행·십신은 옆에서 보탠다 */
+          return sum + (tag.startsWith('주제:') || tag.startsWith('일간:') ? 2 : 1);
+        }, 0);
+        return { card, order, score };
+      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .slice(0, 4);
+    if (!ranked.length) return '';
+
+    const lines = ranked.map(({ card }) => `- ${card.title}: ${card.text}`).join('\n');
+    return `\n\n[참고 자료]\n${lines}\n위 자료는 이 손님의 사주에서 뽑은 해석의 근거다. 그대로 읽지 말고 선녀보살 말투로 1~2개만 골라 풀어라. 자료에 없는 사실은 지어내지 마라.`;
   }
 
   /* ───────────── 12.5 대화록 (분석용 기록) ───────────── */
