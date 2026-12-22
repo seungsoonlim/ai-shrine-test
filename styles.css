@@ -252,20 +252,22 @@ h2 {
 .photo-portrait {
   --photo-ratio: 756 / 1344;
 
-  /* 입: 원본은 살짝 벌린 미소 → 말할 때 다문 입과 크게 벌린 입을 번갈아 */
-  --mouth-cx: 53%;
-  --mouth-cy: 46.5%;
-  --mouth-rx: 8%;
-  --mouth-ry: 5.5%;
+  /* 입: 원본은 살짝 벌린 미소 → 말할 때 다문 입과 크게 벌린 입을 번갈아.
+     실제 입은 가로가 훨씬 길어서(약 170px) 가로로 넓고 세로로 얇은 타원을 쓴다.
+     좁은 타원이면 입꼬리가 잘려 입이 찌그러져 보인다 */
+  --mouth-cx: 53.3%;
+  --mouth-cy: 45.8%;
+  --mouth-rx: 13.2%;
+  --mouth-ry: 3.4%;
+  --mouth-solid: 74%;
 
-  /* 눈: 두 눈을 한 번에 덮는 가로로 긴 타원 */
-  --eye-cx: 52.5%;
-  --eye-cy: 37%;
-  --eye-rx: 16%;
-  --eye-ry: 5%;
-
-  /* mask 안쪽을 이만큼은 완전히 불투명하게 두고 바깥으로 부드럽게 지운다 */
-  --mask-solid: 62%;
+  /* 눈: 두 눈을 한 번에 덮는 가로로 긴 타원.
+     깜빡임 그림이 원본과 달라지는 부위는 x 266~494, y 455~493 (756x1344 기준) */
+  --eye-cx: 50.3%;
+  --eye-cy: 35.3%;
+  --eye-rx: 19%;
+  --eye-ry: 4%;
+  --eye-solid: 75%;
 
   --breathe-duration: 5s;
   --breathe-delay: 0s;
@@ -318,18 +320,19 @@ h2 {
   -webkit-user-drag: none;
 }
 
-/* 변형 레이어는 필요할 때만 켠다 */
+/* 변형 레이어는 필요할 때만 켠다. 입·눈은 빠르게 바뀌므로 겹침 없이 즉시 전환한다 */
 .photo-mouth,
 .photo-blink {
   opacity: 0;
-  transition: opacity 80ms linear;
+  transition: none;
 }
 
-/* 표정·소품 레이어: 조건에 맞는 그림 하나만 부드럽게 켠다 */
+/* 표정·소품 레이어: 조건에 맞는 그림 하나만 부드럽게 켠다.
+   표정 그림은 얼굴 전체라 두 표정이 오래 겹치면 눈·입이 이중으로 보이므로 짧게 바꾼다 */
 .photo-expr,
 .photo-prop {
   opacity: 0;
-  transition: opacity 420ms ease;
+  transition: opacity 180ms ease;
 }
 
 .photo-portrait[data-emotion="laugh"] .photo-expr[data-expr-layer="laugh"],
@@ -403,40 +406,29 @@ h2 {
   }
 }
 
-/* 부채는 나타난 동안 손목처럼 천천히 좌우로 흔들린다 */
-.photo-portrait[data-prop="fan"] .photo-prop[data-prop-layer="fan"] {
-  animation: fanSway 2.8s ease-in-out infinite alternate;
-  transform-origin: 50% 80%;
-}
+/* 부채 그림 자체가 이미 기울어져 있으므로 레이어를 통째로 흔들지 않는다.
+   (전체 얼굴 그림을 회전시키면 얼굴이 좌우로 흔들려 보인다) */
 
-@keyframes fanSway {
-  from {
-    transform: rotate(-1.4deg);
-  }
-  to {
-    transform: rotate(1.4deg);
-  }
-}
-
-/* 움직임 줄이기를 원하면 흔들림을 끈다 */
+/* 움직임 줄이기를 원하면 촛불 흔들림을 끈다 */
 @media (prefers-reduced-motion: reduce) {
-  .candle-glow,
-  .photo-portrait[data-prop="fan"] .photo-prop[data-prop-layer="fan"] {
+  .candle-glow {
     animation: none;
   }
 }
 
 .photo-mouth {
+  /* 입은 프레임이 빠르게 바뀌므로 겹침(번짐) 없이 즉시 바꾼다 */
+  transition: none;
   -webkit-mask-image: radial-gradient(
     ellipse var(--mouth-rx) var(--mouth-ry) at var(--mouth-cx) var(--mouth-cy),
     #000 0%,
-    #000 var(--mask-solid),
+    #000 var(--mouth-solid),
     rgba(0, 0, 0, 0) 100%
   );
   mask-image: radial-gradient(
     ellipse var(--mouth-rx) var(--mouth-ry) at var(--mouth-cx) var(--mouth-cy),
     #000 0%,
-    #000 var(--mask-solid),
+    #000 var(--mouth-solid),
     rgba(0, 0, 0, 0) 100%
   );
 }
@@ -445,13 +437,13 @@ h2 {
   -webkit-mask-image: radial-gradient(
     ellipse var(--eye-rx) var(--eye-ry) at var(--eye-cx) var(--eye-cy),
     #000 0%,
-    #000 var(--mask-solid),
+    #000 var(--eye-solid),
     rgba(0, 0, 0, 0) 100%
   );
   mask-image: radial-gradient(
     ellipse var(--eye-rx) var(--eye-ry) at var(--eye-cx) var(--eye-cy),
     #000 0%,
-    #000 var(--mask-solid),
+    #000 var(--eye-solid),
     rgba(0, 0, 0, 0) 100%
   );
 }
