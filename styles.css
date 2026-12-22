@@ -735,6 +735,24 @@ h2 {
   transform: scale(0.97);
 }
 
+/* 대화록 내보내기·지우기: 그림 방식 전환과 같은 모양을 재사용한다 */
+.log-tools {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  animation: fadeUp 0.7s var(--ease-out) 0.4s both;
+}
+
+.log-hint {
+  font-size: 11px;
+  color: var(--mist-400);
+  opacity: 0.85;
+}
+
 .disclaimer {
   position: relative;
   z-index: 2;

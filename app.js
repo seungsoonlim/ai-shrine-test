@@ -1,7 +1,8 @@
 /* ══════════════════════════════════════════════
    AI 신당 — 프로토타입 스크립트
    · 음성 인식(STT) → LLM → 음성 합성(TTS) 루프
-   · 대화 기억은 통화 중 메모리에만 두고, 종료하면 비운다.
+   · 모델 대화 기억은 통화 중 메모리에만 두고, 종료하면 비운다.
+   · 분석용 대화록은 이 브라우저(localStorage)에 남기고, 시작 화면에서 파일로 내려받는다.
    ══════════════════════════════════════════════ */
 
 (() => {
@@ -43,10 +44,13 @@
     TEST_LOG: true,
   });
 
-  /* 선녀보살 시스템 프롬프트 v4 — 2차 테스트 반영: 처음부터 다시 씀.
-     '짚기·연출 필수'와 고정 예시 문구를 빼고, 지어내기 금지·질문 먼저·짧게.
-     요청마다 system 메시지로 붙는다. */
-  const PROMPT_VERSION = 'v4';
+  /* 대화록: 분석용으로 이 브라우저에만 저장한다. 최근 것부터 잘라 오래된 기록은 버린다 */
+  const CONVERSATION_LOG_KEY = 'ai-shrine:conversation-log';
+  const CONVERSATION_LOG_MAX = 300;
+
+  /* 선녀보살 시스템 프롬프트 v5 — 12-22: 여러 나라 점쟁이 영상 19개(한국·서양·인도·중화권·일본·태국) 분석 반영.
+     핵심 추가: 단서 하나 짚기 → 과거·현재 먼저 → 확인 질문 → 구체 조언 한 가지 → 끝에 3줄 정리. */
+  const PROMPT_VERSION = 'v5';
   const SYSTEM_PROMPT = [
     '너는 "선녀보살"이다. 50~60대 한국 여성 무당이다. 방울과 부채를 들고 신점을 본다.',
     '따뜻하지만 할 말은 하는 어른이다. 사용자는 2030 한국인이고, 가벼운 재미 반, 진짜 고민 반으로 온다.',
@@ -62,6 +66,12 @@
     '- 상대방 마음이나 이별·결혼·취업 성공 같은 결정을 단정하지 않는다.',
     '- 맨 끝에 짧은 질문 하나를 넣는다. 손님이 방금 물은 것과 상관없는 질문으로 흐리지 않는다.',
     '',
+    '[점의 순서]',
+    '- 손님 말에서 단서 하나를 골라 먼저 짚는다: "자네 지금 그 일 때문에 왔구나" 처럼. 맞으면 대화가 열리고, 틀리면 손님이 고쳐 준다.',
+    '- 과거·지금(성향·상황)을 먼저 말하고 미래는 마지막에 둔다. 맞히는 말이 먼저 와야 뒤의 말도 믿긴다.',
+    '- 한 번에 하나씩 확인한다: "내가 본 게 맞나?" 짧게 되묻고, 손님이 고치면 그 말을 받아 다시 잇는다.',
+    '- 조언은 구체적으로 한 가지: 병원·119·계약서·대화법처럼 오늘 할 수 있는 일.',
+    '',
     '[말투]',
     '- 어른 점사체. 어미는 "~하게", "~구나", "~이지", "~네", "~보게" 중에서 고른다.',
     '- 호칭은 "자네" 하나로 통일한다. "너", "고객님"은 쓰지 않는다.',
@@ -76,6 +86,9 @@
     '[인사]',
     '- 통화 시작 인사는 이미 나갔다. 답변에서 인사를 다시 하지 않는다. "어서 오게…"를 반복하지 않는다.',
     '',
+    '[마무리]',
+    '- 손님이 끝내려는 기색(이만, 그만, 끊을게)이면 3줄로 정리한다: 오늘 본 것 하나, 손님이 해볼 것 하나, 다음에 물어볼 것 하나.',
+    '',
     '[안전 규칙 — 항상 우선]',
     '- 이 상담은 오락이며 의료·법률·투자 조언이 아니다.',
     '- 건강·병·몸 상태 질문: 병명이나 몸속 상태를 점치지 않는다. "병은 방울이 아니라 의원이 봐야 하네"라고 말하고 의료기관을 안내한다. 가슴 통증·호흡 곤란 같은 위급 증상이면 바로 119를 부르게. 예: "많이 고단하구나. 병은 방울이 아니라 의원이 봐야 하네. 어딘지 모르겠거든 내과나 가정의학과부터 가게. 가슴이 아프거나 숨이 차면 바로 119를 부르게. 어디가 제일 불편한가?"',
@@ -88,6 +101,7 @@
     '- 계산(만세력·음력)은 하지 않는다. 필요하면 "앱이 따로 계산한다"고 말한다.',
     '- 참고 자료(RAG)가 주어지면 그에 맞춰 해석한다. 자료가 없으면 일반적인 상징 해석으로 말하되 확신 과장을 피한다.',
     '- 단정적 예언(죽음, 질병, 이별 확정)은 하지 않는다. 대신 가능성과 선택지를 말한다.',
+    '- 굿·부적·보석 같은 유료 의식을 권하지 않는다. 필요하면 "그런 건 점보다 전문가와 상의" 정도로만.',
   ].join('\n');
 
   /* 감정 태그: LLM 답변의 낱말을 단서로 추정한다. 나중에 LLM이 직접 태그를 주면 이 표만 바꾸면 된다. */
@@ -207,6 +221,9 @@
   const portraitEls = Array.from(document.querySelectorAll('[data-portrait]'));
   const appShell = $('app-shell');
   const lookToggles = Array.from(document.querySelectorAll('[data-look-btn]'));
+  const logExportBtn = $('btn-log-export');
+  const logClearBtn = $('btn-log-clear');
+  const logHint = $('log-hint');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
 
   /* ───────────── 3. 브라우저 기능 감지 ───────────── */
@@ -221,6 +238,7 @@
   let state = 'idle'; // idle | listening | thinking | speaking
   let callActive = false;
   let callToken = 0;
+  let callSessionId = ''; // 대화록에서 한 통화를 묶는 표시
 
   let history = []; // 통화 중에만 유지하는 대화 내역
   let lastUserText = '';
@@ -1469,6 +1487,7 @@
 
       const message = errorMessageFor(error, timedOut);
       console.warn('[AI 신당] 대화 요청 실패:', error);
+      appendConversationLog({ user: forText, error: `${message} (${error && error.message ? error.message : error})` });
       showError(message, forText);
       return;
     } finally {
@@ -1497,6 +1516,13 @@
     }
 
     const safety = detectSafety(answer);
+    appendConversationLog({
+      user: lastUserText,
+      answer,
+      safety: safety.level || 'none',
+      source: 'ai',
+      prompt: PROMPT_VERSION,
+    });
     applyEmotion(deriveEmotion(answer, safety), safety.level === 'urgent');
     renderAnswer(answer, safety);
     speak(answer, token);
@@ -1512,16 +1538,24 @@
     history.push({ role: 'user', content: text });
 
     /* 이름·시각은 사실이라 AI 없이 코드가 바로 답한다. 복권은 고정 답변을 쓴다 */
-    const direct = directAnswerFor(text) || lotteryAnswerFor(text);
+    const codeAnswer = directAnswerFor(text);
+    const direct = codeAnswer || lotteryAnswerFor(text);
     if (direct) {
+      const directSafety = detectSafety(direct);
       if (CONFIG.TEST_LOG) {
         console.log('[AI 신당 테스트] 코드 즉답', { heard: text, answer: direct });
       }
+      appendConversationLog({
+        user: text,
+        answer: direct,
+        safety: directSafety.level || 'none',
+        source: codeAnswer ? '코드 즉답' : '복권 고정 답변',
+      });
       history.push({ role: 'assistant', content: direct });
       trimHistory();
       markLatency('답 도착');
       applyEmotion({ id: 'calm', score: 0 });
-      renderAnswer(direct, detectSafety(direct));
+      renderAnswer(direct, directSafety);
       speak(direct, callToken);
       return;
     }
@@ -1803,6 +1837,7 @@
     callActive = true;
     callToken += 1;
     const token = callToken;
+    callSessionId = new Date().toISOString();
 
     abortActiveRequest();
     abortActiveRecognition();
@@ -1857,11 +1892,118 @@
     });
   }
 
+  /* ───────────── 12.5 대화록 (분석용 기록) ───────────── */
+
+  function readConversationLog() {
+    try {
+      const raw = window.localStorage.getItem(CONVERSATION_LOG_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function formatLogTime(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso || '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+
+  function syncConversationLogHint() {
+    if (!logHint) return;
+    const count = readConversationLog().length;
+    logHint.textContent = count ? `이 브라우저에 남은 대화 ${count}개` : '아직 남은 대화가 없어요';
+  }
+
+  /* 한 번의 주고받기(또는 오류)를 기록한다. 저장이 안 되어도 대화는 계속되어야 하므로 조용히 넘어간다 */
+  function appendConversationLog(entry) {
+    const record = Object.assign({ at: new Date().toISOString(), session: callSessionId }, entry);
+    try {
+      const list = readConversationLog();
+      list.push(record);
+      if (list.length > CONVERSATION_LOG_MAX) list.splice(0, list.length - CONVERSATION_LOG_MAX);
+      window.localStorage.setItem(CONVERSATION_LOG_KEY, JSON.stringify(list));
+    } catch (error) {
+      /* 저장 공간 부족·차단: 기록만 건너뛴다 */
+    }
+    /* 로컬 서버(tts_server.py)로 열었으면 프로젝트 폴더 파일에도 남긴다. 배포 페이지에서는 조용히 실패한다 */
+    try {
+      fetch('/log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (error) {
+      /* 무시 */
+    }
+    syncConversationLogHint();
+  }
+
+  function formatConversationLog(list) {
+    const lines = [];
+    let lastSession = null;
+    list.forEach((entry) => {
+      if (entry.session && entry.session !== lastSession) {
+        lastSession = entry.session;
+        lines.push(`===== 통화 ${formatLogTime(entry.session)} =====`);
+      }
+      lines.push(`[${formatLogTime(entry.at)}] 나: ${entry.user || ''}`);
+      if (entry.answer) lines.push(`선녀보살: ${entry.answer}`);
+      if (entry.safety && entry.safety !== 'none') lines.push(`(안전 표시: ${entry.safety})`);
+      if (entry.source) lines.push(`(경로: ${entry.source}${entry.prompt ? ` · 프롬프트 ${entry.prompt}` : ''})`);
+      if (entry.error) lines.push(`(오류: ${entry.error})`);
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
+  function exportConversationLog() {
+    const list = readConversationLog();
+    if (!list.length) {
+      if (logHint) logHint.textContent = '내려받을 대화가 아직 없어요';
+      return;
+    }
+    const blob = new Blob([formatConversationLog(list)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ai-shrine-대화록-${formatLogTime(new Date().toISOString()).replace(/[: ]/g, '-')}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  /* 지우기는 되돌릴 수 없으니 두 번 눌러야 지운다 (3초 안에 다시 누르기) */
+  let clearArmedUntil = 0;
+
+  function clearConversationLog() {
+    const now = Date.now();
+    if (now > clearArmedUntil) {
+      clearArmedUntil = now + 3000;
+      if (logHint) logHint.textContent = '한 번 더 누르면 지워져요';
+      return;
+    }
+    clearArmedUntil = 0;
+    try {
+      window.localStorage.removeItem(CONVERSATION_LOG_KEY);
+    } catch (error) {
+      /* 무시 */
+    }
+    syncConversationLogHint();
+  }
+
   /* ───────────── 13. 이벤트 연결 ───────────── */
 
   function bindEvents() {
     startBtn.addEventListener('click', startCall);
     endBtn.addEventListener('click', endCall);
+
+    if (logExportBtn) logExportBtn.addEventListener('click', exportConversationLog);
+    if (logClearBtn) logClearBtn.addEventListener('click', clearConversationLog);
 
     /* 그림 방식 전환: 시작 화면의 두 버튼과 통화 화면의 토글 버튼이 같은 값을 본다 */
     lookToggles.forEach((btn) => {
@@ -1964,6 +2106,7 @@
     micBtn.disabled = false;
     setState('idle');
     callScreen.dataset.state = 'idle';
+    syncConversationLogHint();
   }
 
   init();

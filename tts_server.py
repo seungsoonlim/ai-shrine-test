@@ -8,6 +8,7 @@
 실행:  python tts_server.py [포트]     (기본 8137)
   GET  /tts?text=...   음성을 흘려보낸다 (audio/mpeg, 재생하며 받기 좋음)
   POST /tts {text}     음성을 한 번에 돌려준다 (audio/mpeg)
+  POST /log {entry}    대화 기록 한 줄을 conversation-log.jsonl에 덧붙인다 (분석용)
 """
 
 import asyncio
@@ -64,6 +65,11 @@ class Handler(SimpleHTTPRequestHandler):
             self.save_file()
             return
 
+        # 개발용: 대화 기록을 프로젝트 폴더 파일에 남긴다
+        if parsed.path == "/log":
+            self.save_log()
+            return
+
         if parsed.path != "/tts":
             self.send_error(404, "not found")
             return
@@ -97,6 +103,26 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(audio)))
         self.end_headers()
         self.wfile.write(audio)
+
+    def save_log(self):
+        """개발용: 대화 기록 한 줄(JSON)을 conversation-log.jsonl에 덧붙인다."""
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            entry = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError as error:
+            self.send_error(400, "bad payload: %s" % error)
+            return
+
+        target = os.path.join(ROOT, "conversation-log.jsonl")
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+        body = b'{"saved": true}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def save_file(self):
         """개발용: {"name": "seonnyeo.jpg", "data": "<base64>"} 를 assets/에 저장한다."""
