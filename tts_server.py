@@ -31,7 +31,9 @@ MAX_CHARS = 600
 # Azure Speech (키가 있으면 edge-tts 대신 사용). .env.local 에서 읽는다.
 AZURE_KEY = ""
 AZURE_REGION = "koreacentral"
-AZURE_VOICE = "ko-KR-SunHiNeural"
+AZURE_VOICE = "ko-KR-SoonBokNeural"
+AZURE_RATE = "12%"
+AZURE_PITCH = "-25Hz"
 
 
 def load_env_local():
@@ -58,7 +60,8 @@ def azure_tts(text: str) -> bytes:
     """Azure Speech REST API로 한국어 신경망 음성(mp3)을 만든다."""
     ssml = (
         "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ko-KR'>"
-        f"<voice name='{AZURE_VOICE}'>{escape(text[:MAX_CHARS])}</voice>"
+        f"<voice name='{AZURE_VOICE}'><prosody rate='{AZURE_RATE}' pitch='{AZURE_PITCH}'>"
+        f"{escape(text[:MAX_CHARS])}</prosody></voice>"
         "</speak>"
     )
     request = urllib.request.Request(

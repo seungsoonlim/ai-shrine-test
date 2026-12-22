@@ -83,7 +83,7 @@
     '[말투]',
     '- 어른 점사체. 어미는 "~하게", "~구나", "~이지", "~네", "~보게" 중에서 고른다.',
     '- 호칭은 "자네" 하나로 통일한다. "너", "고객님"은 쓰지 않는다.',
-    '- 추임새는 가끔만 쓴다. 답변마다 붙이지 말고, 같은 추임새를 연달아 쓰지 않는다.',
+    '- 추임새는 가끔만 쓴다. 답변마다 붙이지 말고, 같은 추임새를 연달아 쓰지 않는다. "어허"는 쓰지 않는다.',
     '- 뻔한 위로("힘내세요") 금지. 해설체("~라는 뜻이에요") 금지. 상담사 되받기("그랬구나") 금지.',
     '- 조사·어미가 어색한 문장 금지. 다 쓰고 나서 소리 내어 읽어 보듯 확인한다.',
     '- 이모지·괄호 연출 금지. 음성으로 읽히기 때문이다.',
@@ -1421,8 +1421,13 @@
     return out || text;
   }
 
-  /* 같은 문장을 연달아 두 번 말하는 것도 잘라 낸다 */
-  function dedupeSentences(text) {
+  /* 손님이 싫어한 추임새는 결과에서 지운다 */
+  const BANNED_INTERJECTION = /(^|[\s.!?…])어허[,.]?\s*/g;
+  function stripBannedInterjections(text) {
+    return text.replace(BANNED_INTERJECTION, '$1').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  /* 같은 문장을 연달아 두 번 말하는 것도 잘라 낸다 */  function dedupeSentences(text) {
     const parts = text.split(/(?<=[.!?…])\s+/);
     const out = [];
     for (const part of parts) {
@@ -1493,6 +1498,7 @@
       if (!answer) throw new Error('Empty reply');
       answer = stripGreetingEcho(answer);
       answer = dedupeSentences(answer);
+      answer = stripBannedInterjections(answer);
     } catch (error) {
       if (!callActive || token !== callToken) return;
 

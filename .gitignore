@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 conversation-log.jsonl
 .env.local
+voice-samples/
