@@ -1461,7 +1461,8 @@
       riskNote +
       guestProfileNote() +
       sajuReferenceNote(lastUserText) +
-      classicsReferenceNote(lastUserText);
+      classicsReferenceNote(lastUserText) +
+      colorNote();
     if (CONFIG.TEST_LOG) {
       console.log('[AI 신당 테스트] 요청', {
         prompt: PROMPT_VERSION,
@@ -2138,6 +2139,62 @@
       .map(({ entry }) => `- 《${entry.source}·${entry.chapter}》 "${entry.original}" → 요지: ${entry.ko}`)
       .join('\n');
     return `\n\n[고전 발췌]\n${lines}\n위 고전은 해석의 뿌리다. 그대로 외우듯 인용하지 말고 뜻만 선녀보살 말투로 풀어라. 원문에 없는 사실은 지어내지 마라.`;
+  }
+
+  /* 오행 색: 전통 오방색 계열. 색 배속은 학파와 거의 상관없이 같다 */
+  const COLOR_BY_ELEMENT = Object.freeze({
+    목: { name: '청록색', examples: '청색·연두·초록' },
+    화: { name: '붉은색', examples: '빨강·분홍·자주' },
+    토: { name: '누런색', examples: '노랑·베이지·갈색' },
+    금: { name: '흰색', examples: '흰색·은색·금색' },
+    수: { name: '검푸른색', examples: '검정·남색·파랑' },
+  });
+  const ELEMENT_ORDER = '수목화토금';
+  /* 상생: 목→화→토→금→수→목 · 상극: 목→토→수→화→금→목 */
+  const ELEMENT_NEXT = Object.freeze({ 목: '화', 화: '토', 토: '금', 금: '수', 수: '목' });
+  const ELEMENT_OVERCOMES = Object.freeze({ 목: '토', 토: '수', 수: '화', 화: '금', 금: '목' });
+
+  /* 오늘 일진과 손님 사주를 견줘 입을 색을 정한다 (용신 단정 대신 '부족한 오행 보완') */
+  function colorNote() {
+    const info = computeSajuInfo();
+    if (!info || !sajuLib) return '';
+
+    const needed = Object.entries(info.counts).sort(
+      (a, b) => a[1] - b[1] || ELEMENT_ORDER.indexOf(a[0]) - ELEMENT_ORDER.indexOf(b[0]),
+    )[0][0];
+
+    const now = new Date();
+    let todayElement = '';
+    try {
+      const today = sajuLib.calculateFourPillars(todayInput());
+      todayElement = today.dayElement.stem;
+    } catch (error) {
+      return '';
+    }
+
+    const good = COLOR_BY_ELEMENT[needed];
+    /* 피할 색: 오늘 기운이 필요 오행을 극하면 오늘 기운의 색, 아니면 필요 오행을 극하는 오행의 색 */
+    const avoidElement =
+      ELEMENT_OVERCOMES[todayElement] === needed
+        ? todayElement
+        : Object.keys(ELEMENT_OVERCOMES).find((element) => ELEMENT_OVERCOMES[element] === needed);
+    const bad = COLOR_BY_ELEMENT[avoidElement] || null;
+
+    let line = `[오늘의 색] 손님에게 필요한 오행은 ${needed}(부족). 입기 좋은 색: ${good.name}(${good.examples}).`;
+    if (bad) line += ` 피할 색: ${bad.name}(${bad.examples}).`;
+    if (ELEMENT_NEXT[todayElement] === needed) {
+      line += ` 오늘 일진(${todayElement})이 그 기운을 북돋우니 특히 좋다.`;
+    } else if (ELEMENT_OVERCOMES[todayElement] === needed) {
+      line += ` 오늘 일진(${todayElement})이 그 기운을 누르니 오늘은 피하고 내일 입는 게 낫다.`;
+    } else {
+      line += ` 오늘 일진은 ${todayElement}.`;
+    }
+    return `\n\n${line}\n색은 옷차림·행운·하루를 여는 말에서만 한 줄로 가볍게 쓴다. 매 답변에 붙이지 않는다.`;
+  }
+
+  function todayInput() {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate(), hour: 12, minute: 0 };
   }
 
   /* ───────────── 12.5 대화록 (분석용 기록) ───────────── */
