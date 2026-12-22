@@ -50,6 +50,8 @@
 
   /* 손님 정보(생년월일·태어난 시각): 선택 입력. 이 브라우저에만 저장하고 점사에만 쓴다 */
   const PROFILE_STORAGE_KEY = 'ai-shrine:guest-profile';
+  /* 사주 계산은 만세력 라이브러리(한국천문연구원 데이터)가 맡는다. 기획 원칙: 계산은 코드, 해석은 자료 */
+  const SAJU_LIB_URL = 'https://cdn.jsdelivr.net/npm/manseryeok@2.0.0/+esm';
 
   /* 선녀보살 시스템 프롬프트 v6 — 12-22: v5가 상담처럼 들린다는 피드백.
      점의 장면을 첫 문장에 강제하고, 확인 질문·조언은 줄임. */
@@ -1947,8 +1949,30 @@
     const [year, month, day] = String(profile.date).split('-').map(Number);
     if (!year || !month || !day) return '';
     const calendar = profile.calendar === '음력' ? '음력' : '양력';
+    const timeParts = profile.time ? profile.time.split(':').map(Number) : null;
     const timeText = profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름';
-    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendar}) 태생. ${timeText}. 점의 장면에만 가볍게 쓰고 매번 되풀이하지 않는다. 만세력·음양 계산은 하지 않는다.`;
+
+    /* 만세력 계산: 시각을 모르면 정오로 계산해 연·월·일주만 쓰고 시주는 뺀다 */
+    let sajuText = '';
+    if (sajuLib) {
+      try {
+        const result = sajuLib.calculateFourPillars({
+          year,
+          month,
+          day,
+          hour: timeParts ? timeParts[0] : 12,
+          minute: timeParts ? timeParts[1] || 0 : 0,
+          isLunar: calendar === '음력',
+        });
+        let pillars = result.toString();
+        if (!timeParts) pillars = pillars.replace(/, [^,]+시주$/, '') + ', 시주는 모름';
+        sajuText = ` 사주: ${pillars}. 일간 오행은 ${result.dayElement.stem}.`;
+      } catch (error) {
+        sajuText = '';
+      }
+    }
+
+    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendar}) 태생. ${timeText}.${sajuText} 점의 장면에만 가볍게 쓰고 매번 되풀이하지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않고, 대운·신살처럼 주어지지 않은 것은 지어내지 않는다.`;
   }
 
   /* ───────────── 12.5 대화록 (분석용 기록) ───────────── */
@@ -2044,6 +2068,18 @@
 
   /* 지우기는 되돌릴 수 없으니 두 번 눌러야 지운다 (3초 안에 다시 누르기) */
   let clearArmedUntil = 0;
+
+  /* 만세력 라이브러리는 인터넷에서 한 번 불러온다. 실패하면 사주 계산 없이 날짜만 넘긴다 */
+  let sajuLib = null;
+  function loadSajuLib() {
+    import(SAJU_LIB_URL)
+      .then((mod) => {
+        sajuLib = mod;
+      })
+      .catch(() => {
+        sajuLib = null;
+      });
+  }
 
   function clearConversationLog() {
     const now = Date.now();
@@ -2161,6 +2197,7 @@
        깜빡임과 미리 디코딩을 걸어 둔다 */
     applyLook(readStoredLook());
     applyStoredProfile();
+    loadSajuLib();
     randomizeBreathing();
     warmPhotoLayers();
     startBlinkLoop();
