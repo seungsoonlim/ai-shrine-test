@@ -15,7 +15,7 @@
       font-family: Pretendard, "Malgun Gothic", system-ui, sans-serif;
       line-height: 1.6;
     }
-    main { max-width: 720px; margin: 0 auto; }
+    main { max-width: 760px; margin: 0 auto; }
     h1 { font-size: 22px; margin: 0 0 4px; }
     h2 { font-size: 15px; margin: 28px 0 8px; color: #ffcb87; }
     p.lead { margin: 0 0 18px; color: #c9c3b6; font-size: 13.5px; }
@@ -41,11 +41,11 @@
       border: 1px solid rgba(255, 224, 176, 0.12);
       display: grid;
       place-items: center;
-      min-height: 200px;
+      min-height: 120px;
     }
     canvas { display: block; max-width: 100%; height: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(255, 224, 176, 0.1); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 5px 7px; border-bottom: 1px solid rgba(255, 224, 176, 0.1); white-space: nowrap; }
     th { color: #c9c3b6; font-weight: 600; }
     td.num { font-variant-numeric: tabular-nums; color: #ffcb87; }
     .card {
@@ -58,7 +58,9 @@
     .card h3 { margin: 0 0 4px; font-size: 14px; color: #ffcb87; }
     .card blockquote { margin: 6px 0; padding-left: 10px; border-left: 2px solid rgba(255, 178, 74, 0.35); color: #bfb7a6; font-size: 12.5px; }
     .card p { margin: 4px 0 0; font-size: 13px; }
-    .note { font-size: 12px; color: #9d978a; }
+    .note { font-size: 12px; color: #9d978a; white-space: normal; }
+    pre { overflow: auto; background: #070c1e; padding: 12px; border-radius: 10px; font-size: 11.5px; max-height: 320px; }
+    .scroll { overflow-x: auto; }
   </style>
 </head>
 <body>
@@ -67,27 +69,41 @@
   <p class="lead">사진은 이 기기 안에서만 처리합니다. 서버로 보내지 않아요. 비율만 재고, 좋고 나쁨은 아직 단정하지 않습니다.</p>
 
   <div class="controls">
-    <input type="file" id="photo" accept="image/*" capture="user" aria-label="얼굴 사진 고르기">
+    <input type="file" id="photo" accept="image/*" capture="user" multiple aria-label="얼굴 사진 고르기">
     <button id="reset" type="button" disabled>지우기</button>
   </div>
   <p id="status">사진을 고르면 얼굴 점을 찾습니다.</p>
 
   <div class="stage"><canvas id="canvas" width="640" height="480" hidden></canvas></div>
 
-  <h2>잰 비율</h2>
-  <table>
-    <thead><tr><th>항목</th><th>값</th><th>비고</th></tr></thead>
-    <tbody id="ratios">
-      <tr><td colspan="3" class="note">아직 잰 것이 없습니다.</td></tr>
-    </tbody>
-  </table>
-  <p class="note">구간(좋다/나쁘다)은 실제 얼굴을 여러 개 재서 정합니다. 지금은 숫자만 보여줍니다.</p>
+  <h2>사진별 비율</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>사진</th><th>이마%</th><th>중안%</th><th>아래%</th><th>세로/가로</th><th>눈간격</th><th>눈길이</th><th>코</th><th>입</th><th>턱</th><th>눈썹높이</th></tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="11" class="note">아직 잰 것이 없습니다.</td></tr></tbody>
+    </table>
+  </div>
+
+  <h2>표본 분포 (평균·표준편차·사분위)</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>항목</th><th>평균</th><th>표준편차</th><th>25%</th><th>50%</th><th>75%</th><th>n</th></tr></thead>
+      <tbody id="stats"><tr><td colspan="7" class="note">표본이 쌓이면 여기에 나옵니다.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="note">구간(낮음/보통/높음)은 공개 초상화 표본의 사분위로 정합니다 (아래 `gwansang-norms.js`). 표본이 초상화라서 실제 사람 얼굴과 조금 다를 수 있습니다. 귀 모양은 얼굴 점이 윤곽 일부만 잡아서 아직 재지 않습니다 (해석 카드만 있음).</p>
+
+  <h2>JSON (복사용)</h2>
+  <pre id="json">[]</pre>
 
   <h2>이 얼굴에서 걸리는 옛 해석</h2>
   <div id="cards"><p class="note">사진을 고르면 잰 부위에 맞는 카드만 보여줍니다.</p></div>
   <p class="note">관상은 변할 수 있습니다: 「有心無相，相逐心生；有相無心，相隨心滅。」</p>
 </main>
 
+<script src="gwansang-norms.js"></script>
 <script src="gwansang-data.js"></script>
 <script type="module">
   import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -100,18 +116,22 @@
   const statusEl = document.getElementById('status');
   const canvas = document.getElementById('canvas');
   const ctx = canvas.getContext('2d');
-  const ratiosEl = document.getElementById('ratios');
+  const rowsEl = document.getElementById('rows');
+  const statsEl = document.getElementById('stats');
+  const jsonEl = document.getElementById('json');
   const cardsEl = document.getElementById('cards');
 
-  /* 얼굴 점 번호: MediaPipe FaceMesh 표준 모델에서 널리 쓰이는 점만 쓴다 */
+  /* 얼굴 점 번호: MediaPipe FaceMesh 공개 문서·표준 연결도에서 확인한 것만 쓴다 */
   const P = {
     forehead: 10,
     glabella: 168,
-    noseTip: 1,
+    noseTip: 4,
     subnasale: 2,
     chin: 152,
     cheekL: 234,
     cheekR: 454,
+    jawL: 172,
+    jawR: 397,
     eyeOuterL: 33,
     eyeInnerL: 133,
     eyeInnerR: 362,
@@ -119,8 +139,26 @@
     mouthL: 61,
     mouthR: 291,
   };
+  /* 눈썹 위쪽 윤곽 (왼/오른쪽) */
+  const BROW_L = [70, 63, 105, 66, 107];
+  const BROW_R = [300, 293, 334, 296, 336];
+  const EYE_CENTER = [33, 133, 362, 263];
+
+  const METRICS = [
+    ['삼정:이마', '%'],
+    ['삼정:중안', '%'],
+    ['삼정:아래', '%'],
+    ['얼굴 세로/가로', ''],
+    ['눈 간격/얼굴 폭', ''],
+    ['눈 길이/얼굴 폭', ''],
+    ['코 길이/얼굴 세로', ''],
+    ['입 폭/얼굴 폭', ''],
+    ['턱 폭/얼굴 폭', ''],
+    ['눈썹 높이/얼굴 세로', ''],
+  ];
 
   let landmarker = null;
+  const samples = [];
 
   async function getLandmarker() {
     if (landmarker) return landmarker;
@@ -136,6 +174,7 @@
 
   const px = (point, width, height) => ({ x: point.x * width, y: point.y * height });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const meanY = (points) => points.reduce((sum, point) => sum + point.y, 0) / points.length;
 
   function draw(bitmap, landmarks) {
     const width = Math.min(bitmap.width, 640);
@@ -144,8 +183,6 @@
     canvas.height = height;
     canvas.hidden = false;
     ctx.drawImage(bitmap, 0, 0, width, height);
-
-    /* 모든 점을 작게, 핵심 점은 크게 찍는다 */
     ctx.fillStyle = 'rgba(255, 178, 74, 0.35)';
     landmarks.forEach((point) => {
       ctx.beginPath();
@@ -173,73 +210,118 @@
     const lower = dist(p.subnasale, p.chin);
     const total = upper + middle + lower;
     const eyeLength = (dist(p.eyeOuterL, p.eyeInnerL) + dist(p.eyeOuterR, p.eyeInnerR)) / 2;
+    const eyeCenterY = meanY(EYE_CENTER.map((index) => px(landmarks[index], width, height)));
+    const browY = meanY([...BROW_L, ...BROW_R].map((index) => px(landmarks[index], width, height)));
     return {
-      '삼정: 이마': (upper / total) * 100,
-      '삼정: 중안': (middle / total) * 100,
-      '삼정: 아래': (lower / total) * 100,
+      '삼정:이마': (upper / total) * 100,
+      '삼정:중안': (middle / total) * 100,
+      '삼정:아래': (lower / total) * 100,
       '얼굴 세로/가로': faceHeight / faceWidth,
-      '눈 간격 / 얼굴 폭': dist(p.eyeInnerL, p.eyeInnerR) / faceWidth,
-      '눈 길이 / 얼굴 폭': eyeLength / faceWidth,
-      '코 길이 / 얼굴 세로': dist(p.glabella, p.noseTip) / faceHeight,
-      '입 폭 / 얼굴 폭': dist(p.mouthL, p.mouthR) / faceWidth,
+      '눈 간격/얼굴 폭': dist(p.eyeInnerL, p.eyeInnerR) / faceWidth,
+      '눈 길이/얼굴 폭': eyeLength / faceWidth,
+      '코 길이/얼굴 세로': dist(p.glabella, p.noseTip) / faceHeight,
+      '입 폭/얼굴 폭': dist(p.mouthL, p.mouthR) / faceWidth,
+      '턱 폭/얼굴 폭': dist(p.jawL, p.jawR) / faceWidth,
+      '눈썹 높이/얼굴 세로': Math.abs(eyeCenterY - browY) / faceHeight,
+      faceHeightPx: faceHeight,
     };
   }
 
-  function renderRatios(values) {
-    const rows = Object.entries(values).map(([label, value]) => {
-      const shown = label.startsWith('삼정') ? `${value.toFixed(1)} %` : value.toFixed(3);
-      return `<tr><td>${label}</td><td class="num">${shown}</td><td class="note">구간 미정</td></tr>`;
-    });
-    ratiosEl.innerHTML = rows.join('') + '<tr><td>턱 폭 / 이마 폭</td><td class="num">—</td><td class="note">점 번호 확인 후 추가</td></tr><tr><td>눈썹 높이</td><td class="num">—</td><td class="note">점 번호 확인 후 추가</td></tr>';
+  function quantile(sorted, q) {
+    if (!sorted.length) return NaN;
+    const pos = (sorted.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    return sorted[base + 1] === undefined ? sorted[base] : sorted[base] + rest * (sorted[base + 1] - sorted[base]);
+  }
+
+  function bandFor(metric, value) {
+    const norm = window.GWANSANG_NORMS && window.GWANSANG_NORMS.metrics[metric];
+    if (!norm) return '';
+    if (value < norm.p25) return '낮음';
+    if (value > norm.p75) return '높음';
+    return '보통';
+  }
+
+  function render() {
+    rowsEl.innerHTML = samples
+      .map((sample) => {
+        const cells = METRICS.map(([label]) => {
+          const value = sample.ratios[label];
+          const shown = label.startsWith('삼정') ? value.toFixed(1) : value.toFixed(3);
+          return `<td class="num">${shown} <span class="note">${bandFor(label, value)}</span></td>`;
+        }).join('');
+        return `<tr><td class="note">${sample.name}</td>${cells}</tr>`;
+      })
+      .join('') || '<tr><td colspan="11" class="note">아직 잰 것이 없습니다.</td></tr>';
+
+    statsEl.innerHTML = METRICS.map(([label]) => {
+      const values = samples.map((sample) => sample.ratios[label]).filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+      if (values.length < 3) return `<tr><td>${label}</td><td colspan="6" class="note">표본 부족</td></tr>`;
+      const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+      const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1));
+      const fmt = (value) => (label.startsWith('삼정') ? value.toFixed(1) : value.toFixed(3));
+      return `<tr><td>${label}</td><td class="num">${fmt(mean)}</td><td class="num">${fmt(sd)}</td><td class="num">${fmt(quantile(values, 0.25))}</td><td class="num">${fmt(quantile(values, 0.5))}</td><td class="num">${fmt(quantile(values, 0.75))}</td><td class="num">${values.length}</td></tr>`;
+    }).join('');
+
+    jsonEl.textContent = JSON.stringify(samples, null, 1);
   }
 
   function renderCards() {
     const cards = window.GWANSANG_CARDS || [];
-    const wanted = new Set(['기본', '12궁', '오관', '기색', '심상']);
+    const wanted = ['기본', '12궁', '오관', '기색', '심상'];
     const picked = [];
-    for (const card of cards) {
-      if (!wanted.has(card.category)) continue;
-      if (picked.some((other) => other.category === card.category)) continue;
-      picked.push(card);
+    for (const category of wanted) {
+      const card = cards.find((item) => item.category === category);
+      if (card) picked.push(card);
     }
     const mind = cards.find((card) => card.id === 'mind-first');
     if (mind && !picked.includes(mind)) picked.push(mind);
     cardsEl.innerHTML = picked
-      .map(
-        (card) => `<article class="card"><h3>${card.title}</h3><blockquote>${card.quote}</blockquote><p>${card.ko}</p></article>`,
-      )
+      .map((card) => `<article class="card"><h3>${card.title}</h3><blockquote>${card.quote}</blockquote><p>${card.ko}</p></article>`)
       .join('');
   }
 
-  async function handleFile(file) {
-    if (!file) return;
+  async function handleFiles(fileList) {
+    if (!fileList || !fileList.length) return;
     resetBtn.disabled = false;
-    try {
-      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      const detector = await getLandmarker();
-      statusEl.textContent = '얼굴을 찾는 중…';
-      const result = detector.detect(bitmap);
-      const landmarks = result.faceLandmarks && result.faceLandmarks[0];
-      if (!landmarks) {
-        canvas.hidden = true;
-        statusEl.textContent = '얼굴을 찾지 못했습니다. 정면에서 찍은 사진으로 다시 해보세요.';
-        return;
+    const detector = await getLandmarker();
+    for (const file of fileList) {
+      try {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const result = detector.detect(bitmap);
+        const landmarks = result.faceLandmarks && result.faceLandmarks[0];
+        if (!landmarks) {
+          statusEl.textContent = `${file.name}: 얼굴을 찾지 못했습니다.`;
+          continue;
+        }
+        const ratios = measure(landmarks, bitmap.width, bitmap.height);
+        /* 작은 얼굴(단체 사진·동상)은 버린다 */
+        if (ratios.faceHeightPx < bitmap.height * 0.15) {
+          statusEl.textContent = `${file.name}: 얼굴이 너무 작아서 건너뜁니다.`;
+          continue;
+        }
+        delete ratios.faceHeightPx;
+        samples.push({ name: file.name.replace(/\.[^.]+$/, ''), ratios });
+        draw(bitmap, landmarks);
+        render();
+        statusEl.textContent = `${file.name} 처리 완료 (${samples.length}개)`;
+        renderCards();
+      } catch (error) {
+        statusEl.textContent = `${file.name}: ${error.message || error}`;
       }
-      draw(bitmap, landmarks);
-      const values = measure(landmarks, bitmap.width, bitmap.height);
-      renderRatios(values);
-      renderCards();
-      statusEl.textContent = '얼굴 점을 찾았습니다. 아래 숫자는 얼굴에서 잰 비율입니다.';
-    } catch (error) {
-      statusEl.textContent = `문제가 생겼습니다: ${error.message || error}`;
     }
+    statusEl.textContent = `끝났습니다: ${samples.length}개를 쟀습니다.`;
   }
 
-  photoInput.addEventListener('change', (event) => handleFile(event.target.files[0]));
+  photoInput.addEventListener('change', (event) => {
+    handleFiles(Array.from(event.target.files));
+    event.target.value = '';
+  });
   resetBtn.addEventListener('click', () => {
-    photoInput.value = '';
+    samples.length = 0;
     canvas.hidden = true;
-    ratiosEl.innerHTML = '<tr><td colspan="3" class="note">아직 잰 것이 없습니다.</td></tr>';
+    render();
     cardsEl.innerHTML = '<p class="note">사진을 고르면 잰 부위에 맞는 카드만 보여줍니다.</p>';
     statusEl.textContent = '사진을 고르면 얼굴 점을 찾습니다.';
     resetBtn.disabled = true;
