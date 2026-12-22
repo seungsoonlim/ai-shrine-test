@@ -15,8 +15,10 @@ import asyncio
 import json
 import os
 import sys
+import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from xml.sax.saxutils import escape
 
 import edge_tts
 
@@ -25,6 +27,52 @@ VOICE = "ko-KR-SunHiNeural"  # 한국어 여성 신경망 목소리
 RATE = "-10%"               # 할머니 느낌은 조금 느리게
 PITCH = "-3Hz"              # 조금 낮게
 MAX_CHARS = 600
+
+# Azure Speech (키가 있으면 edge-tts 대신 사용). .env.local 에서 읽는다.
+AZURE_KEY = ""
+AZURE_REGION = "koreacentral"
+AZURE_VOICE = "ko-KR-SunHiNeural"
+
+
+def load_env_local():
+    """로컬 .env.local 의 Azure 키를 읽는다 (커밋 금지 파일)."""
+    global AZURE_KEY, AZURE_REGION
+    AZURE_KEY = os.environ.get("AZURE_SPEECH_KEY", "")
+    AZURE_REGION = os.environ.get("AZURE_SPEECH_REGION", "koreacentral")
+    path = os.path.join(ROOT, ".env.local")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            name, value = line.split("=", 1)
+            if name.strip() == "AZURE_SPEECH_KEY" and not AZURE_KEY:
+                AZURE_KEY = value.strip()
+            elif name.strip() == "AZURE_SPEECH_REGION":
+                AZURE_REGION = value.strip()
+
+
+def azure_tts(text: str) -> bytes:
+    """Azure Speech REST API로 한국어 신경망 음성(mp3)을 만든다."""
+    ssml = (
+        "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ko-KR'>"
+        f"<voice name='{AZURE_VOICE}'>{escape(text[:MAX_CHARS])}</voice>"
+        "</speak>"
+    )
+    request = urllib.request.Request(
+        f"https://{AZURE_REGION}.tts.speech.microsoft.com/cognitiveservices/v1",
+        data=ssml.encode("utf-8"),
+        headers={
+            "Ocp-Apim-Subscription-Key": AZURE_KEY,
+            "Content-Type": "application/ssml+xml",
+            "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+            "User-Agent": "ai-shrine-local",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read()
 
 
 async def iter_audio(text: str):
@@ -89,7 +137,7 @@ class Handler(SimpleHTTPRequestHandler):
             return b"".join([chunk async for chunk in iter_audio(text[:MAX_CHARS])])
 
         try:
-            audio = asyncio.run(collect())
+            audio = azure_tts(text) if AZURE_KEY else asyncio.run(collect())
         except Exception as error:  # noqa: BLE001 - 서버는 살아 있어야 한다
             self.send_error(502, "tts failed: %s" % error)
             return
@@ -160,6 +208,20 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_error(400, "text required")
             return
 
+        # Azure 키가 있으면 한 번에 받아 길이를 붙여 보낸다
+        if AZURE_KEY:
+            try:
+                audio = azure_tts(text)
+            except Exception as error:  # noqa: BLE001
+                self.send_error(502, "azure tts failed: %s" % error)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/mpeg")
+            self.send_header("Content-Length", str(len(audio)))
+            self.end_headers()
+            self.wfile.write(audio)
+            return
+
         self.send_response(200)
         self.send_header("Content-Type", "audio/mpeg")
         self.end_headers()  # 길이 없이 흘려보낸다: 다 되면 연결이 닫힌다
@@ -179,9 +241,11 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
+    load_env_local()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8137
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"AI 신당 서버: http://localhost:{port}/  (TTS: {VOICE})")
+    voice = f"Azure {AZURE_VOICE} ({AZURE_REGION})" if AZURE_KEY else VOICE
+    print(f"AI 신당 서버: http://localhost:{port}/  (TTS: {voice})")
     server.serve_forever()
 
 
