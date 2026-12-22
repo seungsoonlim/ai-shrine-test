@@ -1868,6 +1868,13 @@
   function endCall() {
     if (!callActive) return;
 
+    /* 공개 페이지에는 기록을 맡길 서버가 없다: 통화를 마치면 이번 통화 대화록을 자동으로 내려받는다.
+       로컬 서버(localhost)는 매 답변을 프로젝트 폴더 파일에 저장하므로 중복으로 받지 않는다 */
+    const host = window.location.hostname;
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      exportConversationLog(callSessionId, { auto: true });
+    }
+
     callActive = false;
     callToken += 1;
     abortActiveRequest();
@@ -1960,10 +1967,12 @@
     return lines.join('\n');
   }
 
-  function exportConversationLog() {
-    const list = readConversationLog();
+  function exportConversationLog(sessionId, options = {}) {
+    const all = readConversationLog();
+    /* 통화를 마칠 때 자동으로 부를 때는 이번 통화 것만, 버튼으로 부를 때는 전체를 내보낸다 */
+    const list = sessionId ? all.filter((entry) => entry.session === sessionId) : all;
     if (!list.length) {
-      if (logHint) logHint.textContent = '내려받을 대화가 아직 없어요. 통화를 한 번 한 뒤 다시 눌러 보세요';
+      if (logHint && !options.auto) logHint.textContent = '내려받을 대화가 아직 없어요. 통화를 한 번 한 뒤 다시 눌러 보세요';
       return;
     }
     const blob = new Blob([formatConversationLog(list)], { type: 'text/plain;charset=utf-8' });
@@ -1978,7 +1987,7 @@
     if (!('download' in link)) window.open(url, '_blank');
     /* 바로 지우면 다운로드가 취소되는 브라우저가 있어 10초 뒤에 정리한다 */
     window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-    if (logHint) logHint.textContent = `대화록 ${list.length}개를 내려받았어요`;
+    if (logHint && !options.auto) logHint.textContent = `대화록 ${list.length}개를 내려받았어요`;
   }
 
   /* 지우기는 되돌릴 수 없으니 두 번 눌러야 지운다 (3초 안에 다시 누르기) */
@@ -2006,7 +2015,7 @@
     startBtn.addEventListener('click', startCall);
     endBtn.addEventListener('click', endCall);
 
-    if (logExportBtn) logExportBtn.addEventListener('click', exportConversationLog);
+    if (logExportBtn) logExportBtn.addEventListener('click', () => exportConversationLog());
     if (logClearBtn) logClearBtn.addEventListener('click', clearConversationLog);
 
     /* 그림 방식 전환: 시작 화면의 두 버튼과 통화 화면의 토글 버튼이 같은 값을 본다 */
