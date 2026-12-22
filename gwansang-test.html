@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>관상 측정 테스트 · AI 신당</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 64px;
+      background: #0a1128;
+      color: #f3ead9;
+      font-family: Pretendard, "Malgun Gothic", system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 15px; margin: 28px 0 8px; color: #ffcb87; }
+    p.lead { margin: 0 0 18px; color: #c9c3b6; font-size: 13.5px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input[type="file"] { color: #f3ead9; font-size: 13px; }
+    button {
+      border: 1px solid rgba(255, 224, 176, 0.2);
+      background: rgba(255, 178, 74, 0.14);
+      color: #ffcb87;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: default; }
+    #status { font-size: 12.5px; color: #c9c3b6; min-height: 1.4em; }
+    .stage {
+      margin-top: 14px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #070c1e;
+      border: 1px solid rgba(255, 224, 176, 0.12);
+      display: grid;
+      place-items: center;
+      min-height: 200px;
+    }
+    canvas { display: block; max-width: 100%; height: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(255, 224, 176, 0.1); }
+    th { color: #c9c3b6; font-weight: 600; }
+    td.num { font-variant-numeric: tabular-nums; color: #ffcb87; }
+    .card {
+      border: 1px solid rgba(255, 224, 176, 0.12);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: rgba(8, 14, 32, 0.6);
+    }
+    .card h3 { margin: 0 0 4px; font-size: 14px; color: #ffcb87; }
+    .card blockquote { margin: 6px 0; padding-left: 10px; border-left: 2px solid rgba(255, 178, 74, 0.35); color: #bfb7a6; font-size: 12.5px; }
+    .card p { margin: 4px 0 0; font-size: 13px; }
+    .note { font-size: 12px; color: #9d978a; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>관상 측정 테스트</h1>
+  <p class="lead">사진은 이 기기 안에서만 처리합니다. 서버로 보내지 않아요. 비율만 재고, 좋고 나쁨은 아직 단정하지 않습니다.</p>
+
+  <div class="controls">
+    <input type="file" id="photo" accept="image/*" capture="user" aria-label="얼굴 사진 고르기">
+    <button id="reset" type="button" disabled>지우기</button>
+  </div>
+  <p id="status">사진을 고르면 얼굴 점을 찾습니다.</p>
+
+  <div class="stage"><canvas id="canvas" width="640" height="480" hidden></canvas></div>
+
+  <h2>잰 비율</h2>
+  <table>
+    <thead><tr><th>항목</th><th>값</th><th>비고</th></tr></thead>
+    <tbody id="ratios">
+      <tr><td colspan="3" class="note">아직 잰 것이 없습니다.</td></tr>
+    </tbody>
+  </table>
+  <p class="note">구간(좋다/나쁘다)은 실제 얼굴을 여러 개 재서 정합니다. 지금은 숫자만 보여줍니다.</p>
+
+  <h2>이 얼굴에서 걸리는 옛 해석</h2>
+  <div id="cards"><p class="note">사진을 고르면 잰 부위에 맞는 카드만 보여줍니다.</p></div>
+  <p class="note">관상은 변할 수 있습니다: 「有心無相，相逐心生；有相無心，相隨心滅。」</p>
+</main>
+
+<script src="gwansang-data.js"></script>
+<script type="module">
+  import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+
+  const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+
+  const photoInput = document.getElementById('photo');
+  const resetBtn = document.getElementById('reset');
+  const statusEl = document.getElementById('status');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const ratiosEl = document.getElementById('ratios');
+  const cardsEl = document.getElementById('cards');
+
+  /* 얼굴 점 번호: MediaPipe FaceMesh 표준 모델에서 널리 쓰이는 점만 쓴다 */
+  const P = {
+    forehead: 10,
+    glabella: 168,
+    noseTip: 1,
+    subnasale: 2,
+    chin: 152,
+    cheekL: 234,
+    cheekR: 454,
+    eyeOuterL: 33,
+    eyeInnerL: 133,
+    eyeInnerR: 362,
+    eyeOuterR: 263,
+    mouthL: 61,
+    mouthR: 291,
+  };
+
+  let landmarker = null;
+
+  async function getLandmarker() {
+    if (landmarker) return landmarker;
+    statusEl.textContent = '얼굴 인식 모델을 불러오는 중…';
+    const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
+    landmarker = await FaceLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
+      runningMode: 'IMAGE',
+      numFaces: 1,
+    });
+    return landmarker;
+  }
+
+  const px = (point, width, height) => ({ x: point.x * width, y: point.y * height });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function draw(bitmap, landmarks) {
+    const width = Math.min(bitmap.width, 640);
+    const height = Math.round((bitmap.height / bitmap.width) * width);
+    canvas.width = width;
+    canvas.height = height;
+    canvas.hidden = false;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+
+    /* 모든 점을 작게, 핵심 점은 크게 찍는다 */
+    ctx.fillStyle = 'rgba(255, 178, 74, 0.35)';
+    landmarks.forEach((point) => {
+      ctx.beginPath();
+      ctx.arc(point.x * width, point.y * height, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = '#ff4d6d';
+    Object.values(P).forEach((index) => {
+      const point = landmarks[index];
+      ctx.beginPath();
+      ctx.arc(point.x * width, point.y * height, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function measure(landmarks, width, height) {
+    const p = {};
+    Object.entries(P).forEach(([key, index]) => {
+      p[key] = px(landmarks[index], width, height);
+    });
+    const faceWidth = dist(p.cheekL, p.cheekR);
+    const faceHeight = dist(p.forehead, p.chin);
+    const upper = dist(p.forehead, p.glabella);
+    const middle = dist(p.glabella, p.subnasale);
+    const lower = dist(p.subnasale, p.chin);
+    const total = upper + middle + lower;
+    const eyeLength = (dist(p.eyeOuterL, p.eyeInnerL) + dist(p.eyeOuterR, p.eyeInnerR)) / 2;
+    return {
+      '삼정: 이마': (upper / total) * 100,
+      '삼정: 중안': (middle / total) * 100,
+      '삼정: 아래': (lower / total) * 100,
+      '얼굴 세로/가로': faceHeight / faceWidth,
+      '눈 간격 / 얼굴 폭': dist(p.eyeInnerL, p.eyeInnerR) / faceWidth,
+      '눈 길이 / 얼굴 폭': eyeLength / faceWidth,
+      '코 길이 / 얼굴 세로': dist(p.glabella, p.noseTip) / faceHeight,
+      '입 폭 / 얼굴 폭': dist(p.mouthL, p.mouthR) / faceWidth,
+    };
+  }
+
+  function renderRatios(values) {
+    const rows = Object.entries(values).map(([label, value]) => {
+      const shown = label.startsWith('삼정') ? `${value.toFixed(1)} %` : value.toFixed(3);
+      return `<tr><td>${label}</td><td class="num">${shown}</td><td class="note">구간 미정</td></tr>`;
+    });
+    ratiosEl.innerHTML = rows.join('') + '<tr><td>턱 폭 / 이마 폭</td><td class="num">—</td><td class="note">점 번호 확인 후 추가</td></tr><tr><td>눈썹 높이</td><td class="num">—</td><td class="note">점 번호 확인 후 추가</td></tr>';
+  }
+
+  function renderCards() {
+    const cards = window.GWANSANG_CARDS || [];
+    const wanted = new Set(['기본', '12궁', '오관', '기색', '심상']);
+    const picked = [];
+    for (const card of cards) {
+      if (!wanted.has(card.category)) continue;
+      if (picked.some((other) => other.category === card.category)) continue;
+      picked.push(card);
+    }
+    const mind = cards.find((card) => card.id === 'mind-first');
+    if (mind && !picked.includes(mind)) picked.push(mind);
+    cardsEl.innerHTML = picked
+      .map(
+        (card) => `<article class="card"><h3>${card.title}</h3><blockquote>${card.quote}</blockquote><p>${card.ko}</p></article>`,
+      )
+      .join('');
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    resetBtn.disabled = false;
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const detector = await getLandmarker();
+      statusEl.textContent = '얼굴을 찾는 중…';
+      const result = detector.detect(bitmap);
+      const landmarks = result.faceLandmarks && result.faceLandmarks[0];
+      if (!landmarks) {
+        canvas.hidden = true;
+        statusEl.textContent = '얼굴을 찾지 못했습니다. 정면에서 찍은 사진으로 다시 해보세요.';
+        return;
+      }
+      draw(bitmap, landmarks);
+      const values = measure(landmarks, bitmap.width, bitmap.height);
+      renderRatios(values);
+      renderCards();
+      statusEl.textContent = '얼굴 점을 찾았습니다. 아래 숫자는 얼굴에서 잰 비율입니다.';
+    } catch (error) {
+      statusEl.textContent = `문제가 생겼습니다: ${error.message || error}`;
+    }
+  }
+
+  photoInput.addEventListener('change', (event) => handleFile(event.target.files[0]));
+  resetBtn.addEventListener('click', () => {
+    photoInput.value = '';
+    canvas.hidden = true;
+    ratiosEl.innerHTML = '<tr><td colspan="3" class="note">아직 잰 것이 없습니다.</td></tr>';
+    cardsEl.innerHTML = '<p class="note">사진을 고르면 잰 부위에 맞는 카드만 보여줍니다.</p>';
+    statusEl.textContent = '사진을 고르면 얼굴 점을 찾습니다.';
+    resetBtn.disabled = true;
+  });
+</script>
+</body>
+</html>
