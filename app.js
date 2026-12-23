@@ -32,13 +32,12 @@
     /* 신내림 연출(초상화 흔들림)이 이어지는 시간. CSS 애니메이션 길이와 맞춘다 */
     POSSESSION_MS: 1500,
     /* 인사말은 여러 개 중 하나를 골라 매번 같은 말이 나오지 않게 한다 */
-    GREETINGS: Object.freeze([
-      '아따, 어서 오게. 선녀보살이여. …벌써 어깨에 뭐 하나 얹고 왔구만. 무슨 일로 왔는지 말해 보게.',
-      '어서 오게. 나는 선녀보살이네. 걸음이 무거워 보이는구만. 앉아서 천천히 말해 보게.',
-      '아따, 어서 오게. …허허, 이 밤에 나를 찾아왔구나. 방울이 먼저 자네를 알아보는구만. 무슨 일이고?',
-      '어서 오게. 선녀보살이여. 자네 어깨에 뭔가 하나 올라앉았구만. 무거운 건 내려놓고 가게. 무슨 일인가?',
-      '어서 오게. …아이고, 멀리서 왔구만. 물 한 모금 마시고 천천히 해 보게. 무슨 일이 그렇게 마음에 걸리나?',
-      '어서 오게. 선녀보살이네. …그려, 요즘 자네 마음이 분주한 모양이구만. 말해 보게, 무슨 일이여?',
+    /* 통화가 열릴 때 바로 들려주는 첫 마디. 이어지는 말은 AI가 만든다 */
+    OPENERS: Object.freeze([
+      '아따, 어서 오게.',
+      '어서 오게.',
+      '아이고, 이 밤에 왔구만.',
+      '허허, 방울이 먼저 울리는구만.',
     ]),
     /* 프로토타입 테스트용: 주고받은 내용을 콘솔에 남긴다. 배포 전에는 끈다 */
     TEST_LOG: true,
@@ -1562,6 +1561,69 @@
     speak(answer, token);
   }
 
+  /* 인사는 첫 마디만 고정으로 바로 들려주고, 이어지는 말은 AI가 만든다 */
+  async function requestGreetingContinuation(token, opener) {
+    if (!callActive || token !== callToken) return;
+
+    const controller = new AbortController();
+    activeController = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), CONFIG.REQUEST_TIMEOUT_MS);
+    const note = `\n\n[지금] 통화가 막 열렸다. 방금 "${opener}"라고 인사했다. 이어서 손님을 맞는 1~2문장을 말하고, 짧은 질문 하나로 끝내라. 인사말을 다시 반복하지 마라.`;
+    const systemContent =
+      SYSTEM_PROMPT +
+      currentTimeNote() +
+      guestProfileNote() +
+      sajuReferenceNote('') +
+      classicsReferenceNote('') +
+      colorNote() +
+      note;
+
+    try {
+      const response = await fetch(CONFIG.API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          /* 마지막이 assistant면 모델이 빈 답을 주는 경우가 있어, 저장하지 않는 짧은 지시를 붙인다 */
+          messages: [
+            { role: 'system', content: systemContent },
+            ...history,
+            { role: 'user', content: '(통화 시작) 이어서 손님을 맞아 주게.' },
+          ],
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      const rawContent =
+        data && data.choices && data.choices[0] && data.choices[0].message
+          ? data.choices[0].message.content
+          : null;
+      let answer = typeof rawContent === 'string' ? rawContent.trim() : '';
+      if (!answer) throw new Error('Empty reply');
+      answer = stripBannedInterjections(dedupeSentences(stripGreetingEcho(answer)));
+      if (!callActive || token !== callToken || !answer) return;
+
+      const safety = detectSafety(answer);
+      history.push({ role: 'assistant', content: answer });
+      trimHistory();
+      appendConversationLog({
+        user: '(통화 시작)',
+        answer,
+        safety: safety.level || 'none',
+        source: '인사',
+        prompt: PROMPT_VERSION,
+      });
+      applyEmotion(deriveEmotion(answer, safety), safety.level === 'urgent');
+      renderAnswer(answer, safety);
+      speak(answer, token);
+    } catch (error) {
+      /* 이어말이 실패해도 첫 마디는 이미 들려줬다: 조용히 넘어간다 */
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (activeController === controller) activeController = null;
+    }
+  }
+
   function startUserTurn(text) {
     captions.classList.remove('is-interim');
     hideErrorBox();
@@ -1878,7 +1940,7 @@
     cancelSpeech();
     resetCallUi();
 
-    const greeting = CONFIG.GREETINGS[Math.floor(Math.random() * CONFIG.GREETINGS.length)];
+    const greeting = CONFIG.OPENERS[Math.floor(Math.random() * CONFIG.OPENERS.length)];
     history = [{ role: 'assistant', content: greeting }];
 
     startScreen.hidden = true;
@@ -1895,6 +1957,7 @@
     speak(greeting, token);
     /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
     ringBell('open');
+    requestGreetingContinuation(token, greeting);
 
     callScreen.focus({ preventScroll: true });
   }
