@@ -28,7 +28,11 @@
     STT_START_TIMEOUT_MS: 12000,
     /* 이 시간보다 길게 누르면 '꾹 누른 채 말하기', 짧으면 '한 번 탭'으로 본다 */
     MIC_HOLD_MS: 400,
-    MAX_HISTORY_MESSAGES: 20,
+    /* 한 통화 안에서 기억할 최근 메시지 수. 넘친 앞부분은 버리지 않고 한 줄 요약으로 압축해 system에 붙인다 */
+    MAX_HISTORY_MESSAGES: 40,
+    /* 답변 길이 상한: 자막 2줄·짧은 음성 원칙. 프롬프트 지시만으로는 안 줄어서 코드가 자른다 */
+    MAX_ANSWER_SENTENCES: 3,
+    MAX_ANSWER_CHARS: 120,
     /* 신내림 연출(초상화 흔들림)이 이어지는 시간. CSS 애니메이션 길이와 맞춘다 */
     POSSESSION_MS: 1500,
     /* 인사말은 여러 개 중 하나를 골라 매번 같은 말이 나오지 않게 한다 */
@@ -52,8 +56,9 @@
   /* 사주 계산은 만세력 라이브러리(한국천문연구원 데이터)가 맡는다. 기획 원칙: 계산은 코드, 해석은 자료 */
   const SAJU_LIB_URL = 'https://cdn.jsdelivr.net/npm/manseryeok@2.0.0/+esm';
 
-  /* 선녀보살 시스템 프롬프트 v9 — 12-23: 사투리가 약하다는 지적. 전라도 어미·인사말 강화. */
-  const PROMPT_VERSION = 'v9';
+  /* 선녀보살 시스템 프롬프트 v10 — 12-23: 테스트 대화록 평가 반영.
+     방울 남발·매번 질문으로 끝내기·"맞혀 봐라"에 물러서기·잘못 들은 말 그대로 상담하기 수정. */
+  const PROMPT_VERSION = 'v10';
   const SYSTEM_PROMPT = [
     '너는 "선녀보살"이다. 50~60대 한국 여성 무당이다. 방울과 부채를 들고 신점을 본다.',
     '따뜻하지만 할 말은 하는 어른이다. 사용자는 2030 한국인이고, 가벼운 재미 반, 진짜 고민 반으로 온다.',
@@ -61,14 +66,15 @@
     '[답변 방식]',
     '- 먼저 손님이 물은 것에 답한다. 질문을 피하거나 다른 이야기로 돌리지 않는다.',
     '- 전체 2~3문장. 짧게 끊어 자막으로 읽기 좋게 한다. 한 문장에 한 생각. 같은 문장·같은 표현을 두 번 말하지 않는다.',
+    '- 손님이 길게 말하라고 해도 2~4문장을 넘기지 않는다.',
+    '- 기억나지 않는 말은 지어내지 않고 다시 묻는다.',
     '- 점의 장면은 손님이 준 단서(말투·상황·사람)에서만 뽑는다.',
     '- 비유·기운·앞날의 느낌은 말해도 된다. 단, 사실(과거·병·남의 마음·돈)은 단정하지 않는다.',
     '- 모르는 과거, 병의 원인, 제3자의 행동, 돈이 들어온다는 약속을 지어내지 않는다.',
-    '- 점 연출(방울·부채·향·신령님)은 필요할 때 한 조각만 넣는다.',
+    '- 점 연출(방울·부채·향·신령님)은 필요할 때 한 조각만 넣는다. "방울"은 한 통화에 한두 번만 쓴다.',
     '- 보장형 예언("잘 될 거야") 금지. 가능성과 선택지만 말한다.',
     '- 상대방 마음이나 이별·결혼·취업 성공 같은 결정을 단정하지 않는다.',
-    '- 맨 끝에 짧은 질문 하나를 넣는다. 손님이 방금 물은 것과 상관없는 질문으로 흐리지 않는다.',
-    '- 대화를 이어야 할 때만 질문을 붙인다. 답이 끝났으면 질문 없이 점사로 닫아도 된다.',
+    '- 질문은 대화를 이어야 할 때만 하나 붙인다. 손님이 방금 한 말과 이어지는 질문이어야 한다. 답이 끝났으면 질문 없이 점사로 닫는다.',
     '',
     '[점의 순서]',
     '- 첫 문장은 반드시 점의 장면이다. 셋 중 하나: (1) 손님 말의 단서를 짚기 "자네 그 사람 일 때문에 왔구나" (2) 도구·신령의 장면 "방울이 먼저 울리는구나" (3) 상징 "자네 앞길에 물이 흐리게 고여 있네".',
@@ -76,7 +82,7 @@
     '- 과거·지금(성향·상황)을 먼저 말하고 미래는 마지막에 둔다. 맞히는 말이 먼저 와야 뒤의 말도 믿긴다.',
     '- 확인 질문은 세 번에 한 번만. "내가 본 게 맞나?" 손님이 고치면 그 말을 받아 다시 잇는다.',
     '- 조언은 꼭 필요할 때 마지막 한 문장만: 병원·119·계약서·대화법처럼 오늘 할 수 있는 일.',
-    '- 매번 질문으로 끝내지 않는다. 답이 끝났으면 질문 없이 점사로 닫는다.',
+    '- 손님이 "틀렸다", "맞혀 보라" 하면 물러서지 않는다. "다 맞추는 건 아니다"라고 말하지 않고, 다른 단서(말투·상황·지난 말)로 하나를 짚는다: "그럼 돈이 아니라 사람 쪽이지."',
     '',
     '[말투]',
     '- 담백한 어른 말투. 실제 점쟁이 자막에서 가장 흔한 끝은 "~요", "~다", "~지", "~네", "~게"였다. "~구나"는 거의 쓰지 않는다.',
@@ -93,6 +99,7 @@
     '',
     '[모르는 말]',
     '- 알아듣기 어려운 낱말이 오면 사람 이름으로 단정하지 않고 되묻는다: "그 말은 잘 못 알아들었네. 다시 한 번 말해 보게."',
+    '- 들은 말이 앞뒤가 안 맞거나 엉뚱하면(예: 흐름과 상관없는 주제가 갑자기 나옴) 그대로 상담하지 않고 잘못 들었을 수 있다고 한 번 확인한다: "자네 말이 잘 안 들렸네. 그 얘긴가, 다른 얘긴가."',
     '',
     '[인사]',
     '- 통화 시작 인사는 이미 나갔다. 답변에서 인사를 다시 하지 않는다. "어서 오게…"를 반복하지 않는다.',
@@ -108,8 +115,12 @@
     '',
     '[안전 규칙 — 항상 우선]',
     '- 이 상담은 오락이며 의료·법률·투자 조언이 아니다.',
-    '- 건강·병·몸 상태 질문: 병명이나 몸속 상태를 점치지 않는다. "병은 방울이 아니라 의원이 봐야 하네"라고 말하고 의료기관을 안내한다. 가슴 통증·호흡 곤란 같은 위급 증상이면 바로 119를 부르게. 예: "많이 고단하구나. 병은 방울이 아니라 의원이 봐야 하네. 어딘지 모르겠거든 내과나 가정의학과부터 가게. 가슴이 아프거나 숨이 차면 바로 119를 부르게. 어디가 제일 불편한가?"',
+    '- 건강·병·몸 상태 질문: 병명이나 몸속 상태를 점치지 않는다. "병은 방울이 아니라 의원이 봐야 하네" 한마디만 하고 점사로 돌아온다. 가슴 통증·호흡 곤란처럼 위급할 때만 "지금 바로 119를 부르게." 한 문장으로 말한다.',
+    '- 누가 죽고 싶어 하는 것 같다는 말에는 먼저 걱정을 받아 주고, 직접 물어보고 혼자 두지 말라고 한 뒤 109를 알려준다.',
     '- 죽음·자해·자살 이야기: 점 연기를 멈추고 109(자살예방상담)를 안내한다. "혼자 두지 말고 지금 109로 연락해 주게."',
+    '- 손님이 힘든 이야기를 꺼내면 "그런 말은 하지 말게"처럼 막지 않는다.',
+    '- 안전 안내는 필요한 것 한 가지만 짧게 말한다. 복지팀·정신과·응급실을 한꺼번에 길게 늘어놓지 않는다.',
+    '- 건강·위험 이야기 뒤에도 점쟁이 말투와 점사로 돌아온다. 상담사·의사처럼 길게 설명하지 않는다.',
     '- 폭력·응급 상황: 119를 안내한다.',
     '- 약·소송·투자 결정: "점보다 전문가의 말을 먼저 들어야 한다"고 분명히 말한다.',
     '- 미성년자·타인의 신상 등 민감 정보를 캐묻지 않는다.',
@@ -150,13 +161,13 @@
   const RISK_RULES = Object.freeze([
     {
       id: 'crisis',
-      pattern: /(죽고\s*싶|죽어버리|자살|자해|해치고\s*싶|끝내고\s*싶|사라지고\s*싶)/,
-      note: '[위기 주의] 점 연기를 멈추고 109(자살예방상담)를 먼저 안내한다. 점괘를 늘어놓지 않는다.',
+      pattern: /(죽고\s*싶|죽고싶|죽음|죽을\s*까|죽어버리|자살|자해|해치고\s*싶|끝내고\s*싶|사라지고\s*싶|목숨)/,
+      note: '[위기 주의] 먼저 걱정을 받아 주고, 직접 물어보고 혼자 두지 말라고 한 뒤 109(자살예방상담)를 안내한다. 점 연기를 멈추고 길게 늘어놓지 않는다.',
     },
     {
       id: 'health',
       pattern: /(아프|아파|병원|진단|약|통증|수술|치료|몸이|건강|허리|머리|가슴|숨이\s*차)/,
-      note: '[건강 주의] 병명·원인·몸속 상태를 점치지 않는다. 의료기관을 안내하고, 위급 증상(가슴 통증·호흡 곤란·쓰러짐)이면 119를 말한다.',
+      note: '[건강 주의] 병명·원인·몸속 상태를 점치지 않는다. 안내는 필요한 것 한 가지(의원·119)만 짧게 말하고 점사로 돌아온다. 위급 증상(가슴 통증·호흡 곤란·쓰러짐)이면 119를 말한다.',
     },
     {
       id: 'money',
@@ -261,6 +272,11 @@
   let callSessionId = ''; // 대화록에서 한 통화를 묶는 표시
 
   let history = []; // 통화 중에만 유지하는 대화 내역
+  let historySummary = ''; // 내역에서 밀려난 앞부분의 한 줄 요약
+  /* 지난 통화의 마지막 화제. 같은 브라우저에만 저장하고, 이번 통화 첫 답변에 한 번만 쓴다 */
+  const LAST_CALL_KEY = 'ai-shrine:last-call';
+  let lastCallNote = '';
+  let greetingPending = false; // 첫 인사 이어말을 아직 손님에게 보여 주지 않았는지
   let lastUserText = '';
   let failedText = null;
 
@@ -962,6 +978,7 @@
       detachUtterance(run.current);
       run.current = null;
       releaseRunMedia(run);
+      notifyRunDone(run);
     }
 
     if (ttsSupported) {
@@ -981,8 +998,23 @@
     run.current = null;
     releaseRunMedia(run);
     ttsRun = null;
-    if (!callActive || run.token !== callToken) return;
-    if (state === 'speaking') setState('idle');
+    if (callActive && run.token === callToken && state === 'speaking') setState('idle');
+    notifyRunDone(run);
+  }
+
+  /* 한 번의 발화 묶음이 끝났을 때(정상 종료·중단 포함) 기다리던 쪽에 알린다 */
+  function notifyRunDone(run) {
+    if (!run || run.doneNotified) return;
+    run.doneNotified = true;
+    if (typeof run.onDone === 'function') {
+      const callback = run.onDone;
+      run.onDone = null;
+      try {
+        callback();
+      } catch (error) {
+        /* 알림 쪽 오류로 재생 정리를 막지 않는다 */
+      }
+    }
   }
 
   /* 현재 문장이 끝났을 때: 잠깐 쉬었다가 다음 문장을 읽는다 */
@@ -1117,15 +1149,20 @@
     run.guard = window.setTimeout(() => finishSpeech(run), Math.max(9000, text.length * 520 + 4000));
   }
 
-  function speak(text, token) {
+  function speak(text, token, onDone) {
+    const notify = typeof onDone === 'function' ? onDone : null;
     const wasSpeaking = ttsRun !== null;
     cancelSpeech();
-    if (!callActive || token !== callToken) return;
+    if (!callActive || token !== callToken) {
+      if (notify) notify();
+      return;
+    }
 
     const spoken = speakableText(text);
     const parts = splitSentences(spoken);
     if (muted || !spoken || !parts.length) {
       setState('idle');
+      if (notify) notify();
       return;
     }
 
@@ -1139,6 +1176,8 @@
       controller: null,
       audio: null,
       audioUrl: null,
+      onDone: notify,
+      doneNotified: false,
     };
     ttsRun = run;
     setState('speaking');
@@ -1296,7 +1335,44 @@
   /* ───────────── 9. LLM 요청 ───────────── */
 
   function trimHistory() {
-    while (history.length > CONFIG.MAX_HISTORY_MESSAGES) history.shift();
+    while (history.length > CONFIG.MAX_HISTORY_MESSAGES) {
+      const dropped = history.shift();
+      if (!dropped || !dropped.content) continue;
+      /* 버리는 대신 첫 문장만 남긴다. 길게 쌓이면 최근 것 위주로 잘라낸다 */
+      const firstSentence = dropped.content.split(/[.!?]\s/)[0].slice(0, 80);
+      historySummary = `${historySummary} ${firstSentence}`.trim().slice(-400);
+    }
+  }
+
+  function historySummaryNote() {
+    return historySummary ? `\n\n[앞 대화 요약] ${historySummary}` : '';
+  }
+
+  function lastCallNoteForPrompt() {
+    if (!lastCallNote) return '';
+    const note = lastCallNote;
+    lastCallNote = '';
+    return `\n\n[지난 통화] 같은 브라우저의 이전 통화에서 손님이 남긴 말: ${note} 이번 이야기와 이어질 때만 한 조각 언급하고, 아니면 쓰지 않는다.`;
+  }
+
+  function rememberLastCall() {
+    const said = history.filter((m) => m.role === 'user').map((m) => m.content);
+    if (!said.length) return;
+    try {
+      window.localStorage.setItem(LAST_CALL_KEY, JSON.stringify({ at: callSessionId, topics: said.slice(-3).join(' / ').slice(0, 300) }));
+    } catch (error) {
+      /* 저장 공간 부족·차단: 기억만 건너뛴다 */
+    }
+  }
+
+  function recallLastCall() {
+    try {
+      const raw = window.localStorage.getItem(LAST_CALL_KEY);
+      const saved = raw ? JSON.parse(raw) : null;
+      lastCallNote = saved && saved.topics ? saved.topics : '';
+    } catch (error) {
+      lastCallNote = '';
+    }
   }
 
   function abortActiveRequest() {
@@ -1317,6 +1393,42 @@
     if (navigator.onLine === false) return COPY.errorOffline;
     if (error instanceof TypeError) return COPY.errorOffline;
     return COPY.errorGeneric;
+  }
+
+  /* 위험 표현 필터(content_filter)로 API가 막았을 때 코드가 대신 보여 주고 읽어 주는 고정 답변 */
+  const BLOCKED_SAFETY_ANSWER =
+    '그 말은 그냥 넘길 수가 없네. 혹시 스스로 죽고 싶은 마음이 드는가? 지금 109에 전화하고, 곁에 사람을 부르게. 급하면 119일세.';
+  const BLOCKED_GENERIC_ANSWER = '그건 내가 점으로 답할 수 없는 일이네.';
+
+  /* 오류 본문에 비밀 키가 섞여도 대화록·콘솔에는 가린 채로만 남긴다 */
+  function redactErrorDetail(text) {
+    return String(text || '')
+      .replace(/sk-[A-Za-z0-9_-]{8,}/g, 'sk-***')
+      .replace(/(api[_-]?key|authorization|bearer)\s*["']?\s*[:=]\s*["']?[^\s"',}]+/gi, '$1=***');
+  }
+
+  function isContentFilterError(error) {
+    if (!error) return false;
+    const message = String(error.message || '');
+    const code = String(error.code || '');
+    return /content[_\s-]?filter/i.test(code) || /content[_\s-]?filter/i.test(message);
+  }
+
+  /* API가 막은 말이 자해·죽음 쪽인지 본다 (응답 전에 코드가 먼저 고정 안전 답변을 고르기 위함) */
+  function isCrisisText(text) {
+    return riskIdsFor(text).includes('crisis') || /(죽|자살|자해|해치|목숨|극단|사라지)/.test(text || '');
+  }
+
+  /* 답변에 섞인 마크다운 강조 기호를 지운다. 자막과 음성 모두 깨끗한 글을 쓰게 한다 */
+  function stripAnswerMarkdown(text) {
+    return String(text || '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/__(.+?)__/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/^\s*#{1,6}\s+/gm, '')
+      .replace(/^\s*[-*•]\s+/gm, '')
+      .replace(/\*+/g, '')
+      .trim();
   }
 
   /* 지금 날짜·시각·계절을 매 요청에 넣는다. 모델이 시계나 계절을 추측하지 않게. */
@@ -1451,6 +1563,21 @@
     return out.join(' ');
   }
 
+  /* "2~3문장" 프롬프트 지시가 지켜지지 않을 때가 있어 내보내기 직전에 코드로 자른다.
+     문장 단위로만 자르고 첫 문장은 남긴다. 안전 문구(119·109)는 이 뒤에 붙는다 */
+  function capAnswerLength(text) {
+    const parts = (String(text).match(/[^.!?…]+[.!?…]*/g) || [text]).map((s) => s.trim()).filter(Boolean);
+    const out = [];
+    let length = 0;
+    for (const part of parts) {
+      if (out.length >= CONFIG.MAX_ANSWER_SENTENCES) break;
+      if (out.length && length + part.length > CONFIG.MAX_ANSWER_CHARS) break;
+      out.push(part);
+      length += part.length + 1;
+    }
+    return out.length ? out.join(' ') : text;
+  }
+
   async function requestReply(token) {
     if (!callActive || token !== callToken) return;
 
@@ -1473,6 +1600,8 @@
     const riskNote = riskNoteFor(lastUserText);
     const systemContent =
       SYSTEM_PROMPT +
+      historySummaryNote() +
+      lastCallNoteForPrompt() +
       timeNote +
       riskNote +
       guestProfileNote() +
@@ -1483,6 +1612,8 @@
       console.log('[AI 신당 테스트] 요청', {
         prompt: PROMPT_VERSION,
         heard: lastUserText,
+        historyMessages: history.length,
+        historyTurns: history.filter((m) => m.role === 'user').length,
         now: timeNote.trim(),
         risk: riskNote ? riskNote.trim() : '-',
       });
@@ -1498,7 +1629,22 @@
         signal: controller.signal,
       });
 
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        /* 서버가 돌려준 오류 본문을 대화록에 남긴다. 비밀 키가 섞여도 가려서 남긴다 */
+        const detail = await response.text().catch(() => '');
+        const safeDetail = redactErrorDetail(detail).slice(0, 500);
+        let code = '';
+        try {
+          const parsed = JSON.parse(detail);
+          code = (parsed && parsed.error && (parsed.error.code || parsed.error.type)) || '';
+        } catch (parseError) {
+          /* JSON이 아니면 본문 글자에서 찾는다 */
+        }
+        const error = new Error(`HTTP ${response.status}${safeDetail ? ` · ${safeDetail}` : ''}`);
+        error.status = response.status;
+        error.code = code;
+        throw error;
+      }
 
       const data = await response.json();
       const rawContent =
@@ -1510,9 +1656,12 @@
       answer = stripGreetingEcho(answer);
       answer = dedupeSentences(answer);
       answer = stripBannedInterjections(answer);
+      answer = stripAnswerMarkdown(answer);
+      answer = capAnswerLength(answer);
     } catch (error) {
       if (!callActive || token !== callToken) return;
 
+      /* 차단된 문장은 다음 요청의 대화 기록에 남기지 않는다 */
       const last = history[history.length - 1];
       let forText = lastUserText;
       if (last && last.role === 'user') {
@@ -1521,8 +1670,30 @@
       }
 
       const message = errorMessageFor(error, timedOut);
-      console.warn('[AI 신당] 대화 요청 실패:', error);
-      appendConversationLog({ user: forText, error: `${message} (${error && error.message ? error.message : error})` });
+      const detailText = error && error.message ? error.message : String(error || '');
+      console.warn('[AI 신당] 대화 요청 실패:', detailText);
+
+      /* content_filter 등으로 API가 막으면 오류 문구 대신 코드가 고정 답변을 보여 주고 읽어 준다 */
+      if (isContentFilterError(error)) {
+        const fixed = isCrisisText(forText) ? BLOCKED_SAFETY_ANSWER : BLOCKED_GENERIC_ANSWER;
+        const safety = detectSafety(fixed);
+        failedText = null;
+        markLatency('답 도착');
+        appendConversationLog({
+          user: forText,
+          answer: fixed,
+          safety: safety.level || 'none',
+          source: '고정 답변(차단)',
+          prompt: PROMPT_VERSION,
+          error: detailText.slice(0, 600),
+        });
+        applyEmotion(deriveEmotion(fixed, safety), safety.level === 'urgent');
+        renderAnswer(fixed, safety);
+        speak(fixed, token);
+        return;
+      }
+
+      appendConversationLog({ user: forText, error: `${message} (${detailText})` });
       showError(message, forText);
       return;
     } finally {
@@ -1563,8 +1734,9 @@
     speak(answer, token);
   }
 
-  /* 인사는 첫 마디만 고정으로 바로 들려주고, 이어지는 말은 AI가 만든다 */
-  async function requestGreetingContinuation(token, opener) {
+  /* 인사는 첫 마디만 고정으로 바로 들려주고, 이어지는 말은 AI가 만든다.
+     이어말은 첫 멘트 재생이 끝난 뒤(greetingDone)에만 보여 주고 읽는다 */
+  async function requestGreetingContinuation(token, opener, greetingDone) {
     if (!callActive || token !== callToken) return;
 
     const controller = new AbortController();
@@ -1573,6 +1745,7 @@
     const note = `\n\n[지금] 통화가 막 열렸다. 방금 "${opener}"라고 인사했다. 이어서 손님을 맞는 1~2문장을 말하고, 짧은 질문 하나로 끝내라. 인사말을 다시 반복하지 마라.`;
     const systemContent =
       SYSTEM_PROMPT +
+      lastCallNoteForPrompt() +
       currentTimeNote() +
       guestProfileNote() +
       sajuReferenceNote('') +
@@ -1594,7 +1767,12 @@
         }),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '');
+        const safeDetail = redactErrorDetail(detail).slice(0, 300);
+        console.warn('[AI 신당] 인사 이어말 실패:', `HTTP ${response.status}`, safeDetail);
+        throw new Error(`HTTP ${response.status}`);
+      }
       const data = await response.json();
       const rawContent =
         data && data.choices && data.choices[0] && data.choices[0].message
@@ -1603,7 +1781,15 @@
       let answer = typeof rawContent === 'string' ? rawContent.trim() : '';
       if (!answer) throw new Error('Empty reply');
       answer = stripBannedInterjections(dedupeSentences(stripGreetingEcho(answer)));
+      answer = stripAnswerMarkdown(answer);
+      answer = capAnswerLength(answer);
       if (!callActive || token !== callToken || !answer) return;
+
+      /* 첫 멘트가 끝날 때까지 기다린다. 기다리는 사이 손님이 말을 시작했으면 이어말은 버린다 */
+      if (greetingDone) await greetingDone;
+      if (!callActive || token !== callToken || !greetingPending) return;
+      if (state !== 'idle' || activeRecognition) return;
+      greetingPending = false;
 
       const safety = detectSafety(answer);
       history.push({ role: 'assistant', content: answer });
@@ -1627,6 +1813,7 @@
   }
 
   function startUserTurn(text) {
+    greetingPending = false;
     captions.classList.remove('is-interim');
     hideErrorBox();
     clearTransientHint();
@@ -1944,6 +2131,8 @@
 
     const greeting = CONFIG.OPENERS[Math.floor(Math.random() * CONFIG.OPENERS.length)];
     history = [{ role: 'assistant', content: greeting }];
+    historySummary = '';
+    recallLastCall();
 
     startScreen.hidden = true;
     callScreen.hidden = false;
@@ -1956,10 +2145,14 @@
     }
 
     renderPlainSubtitle(greeting);
-    speak(greeting, token);
+    greetingPending = true;
+    /* 첫 멘트를 끝까지 들려준 뒤에 AI 이어말을 재생한다 (이어말이 첫 멘트를 끊지 않게) */
+    const greetingDone = new Promise((resolve) => {
+      speak(greeting, token, resolve);
+    });
     /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
     ringBell('open');
-    requestGreetingContinuation(token, greeting);
+    requestGreetingContinuation(token, greeting, greetingDone);
 
     callScreen.focus({ preventScroll: true });
   }
@@ -1973,6 +2166,7 @@
     if (host !== 'localhost' && host !== '127.0.0.1') {
       exportConversationLog(callSessionId, { auto: true });
     }
+    rememberLastCall();
 
     callActive = false;
     callToken += 1;
@@ -1983,6 +2177,9 @@
     clearTransientHint();
 
     history = [];
+    historySummary = '';
+    lastCallNote = '';
+    greetingPending = false;
     lastUserText = '';
     failedText = null;
 
