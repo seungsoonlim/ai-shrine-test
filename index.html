@@ -18,10 +18,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&amp;display=swap">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=13">
   <script src="saju-classics.js?v=1" defer></script>
   <script src="saju-cards.js?v=1" defer></script>
-  <script src="app.js?v=33" defer></script>
+  <script src="app.js?v=35" defer></script>
 </head>
 <body>
   <!-- Shared paint recipes for both illustration instances -->
@@ -144,12 +144,14 @@
           <p class="start-note">통화 내용은 이 기기에만 저장돼요 · 언제든 지울 수 있어요</p>
         </div>
 
-        <!-- 손님 정보(선택): 점사에 쓰고 이 브라우저에만 저장한다 -->
-        <div class="guest-profile" role="group" aria-label="손님 정보 (선택)">
-          <label class="profile-field">
+        <!-- 손님 정보(사주 기반): 생년월일을 넣으면 사주를 근거로 점을 본다. 이 브라우저에만 저장한다 -->
+        <div class="guest-profile" role="group" aria-label="손님 정보 (사주)">
+          <div class="profile-field profile-date" role="group" aria-label="생년월일">
             <span class="profile-label">생년월일</span>
-            <input class="profile-input" id="birth-date" type="date" autocomplete="off">
-          </label>
+            <select class="profile-input" id="birth-year" aria-label="태어난 해"><option value="">년</option></select>
+            <select class="profile-input" id="birth-month" aria-label="태어난 달"><option value="">월</option></select>
+            <select class="profile-input" id="birth-day" aria-label="태어난 날"><option value="">일</option></select>
+          </div>
           <label class="profile-field">
             <span class="profile-label">달력</span>
             <select class="profile-input" id="birth-calendar">
@@ -157,12 +159,21 @@
               <option value="음력">음력</option>
             </select>
           </label>
-          <label class="profile-field">
+          <div class="profile-field profile-time" role="group" aria-label="태어난 시각 (24시간)">
             <span class="profile-label">태어난 시각</span>
-            <input class="profile-input" id="birth-time" type="time" autocomplete="off">
+            <select class="profile-input" id="birth-hour" aria-label="태어난 시 (0~23시)"><option value="">시</option></select>
+            <select class="profile-input" id="birth-minute" aria-label="태어난 분"><option value="">분</option></select>
+          </div>
+          <label class="profile-field">
+            <span class="profile-label">성별(대운)</span>
+            <select class="profile-input" id="birth-gender">
+              <option value="">모름</option>
+              <option value="female">여자</option>
+              <option value="male">남자</option>
+            </select>
           </label>
         </div>
-        <p class="profile-hint">비워 두면 안 물어봐요 · 입력한 정보는 이 브라우저에 저장되고 점사에만 쓰여요</p>
+        <p class="profile-hint">생년월일을 넣으면 사주(일간·오행·대운)를 근거로 점을 봐요 · 시각·성별은 몰라도 돼요 · 입력한 정보는 이 브라우저에 저장돼요</p>
 
         <div class="start-tools">
           <div class="look-switch" role="group" aria-label="캐릭터 그림 방식">

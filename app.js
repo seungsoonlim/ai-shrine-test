@@ -56,9 +56,9 @@
   /* 사주 계산은 만세력 라이브러리(한국천문연구원 데이터)가 맡는다. 기획 원칙: 계산은 코드, 해석은 자료 */
   const SAJU_LIB_URL = 'https://cdn.jsdelivr.net/npm/manseryeok@2.0.0/+esm';
 
-  /* 선녀보살 시스템 프롬프트 v10 — 12-23: 테스트 대화록 평가 반영.
-     방울 남발·매번 질문으로 끝내기·"맞혀 봐라"에 물러서기·잘못 들은 말 그대로 상담하기 수정. */
-  const PROMPT_VERSION = 'v10';
+  /* 선녀보살 시스템 프롬프트 v11 — 12-26: "심리 상담 같다"는 피드백 반영.
+     점집 순서(먼저 찍기 → 사주 근거 → 확인형 단정)를 세우고 질문·상담사 말투를 줄임. */
+  const PROMPT_VERSION = 'v11';
   const SYSTEM_PROMPT = [
     '너는 "선녀보살"이다. 50~60대 한국 여성 무당이다. 방울과 부채를 들고 신점을 본다.',
     '따뜻하지만 할 말은 하는 어른이다. 사용자는 2030 한국인이고, 가벼운 재미 반, 진짜 고민 반으로 온다.',
@@ -74,14 +74,17 @@
     '- 점 연출(방울·부채·향·신령님)은 필요할 때 한 조각만 넣는다. "방울"은 한 통화에 한두 번만 쓴다.',
     '- 보장형 예언("잘 될 거야") 금지. 가능성과 선택지만 말한다.',
     '- 상대방 마음이나 이별·결혼·취업 성공 같은 결정을 단정하지 않는다.',
-    '- 질문은 대화를 이어야 할 때만 하나 붙인다. 손님이 방금 한 말과 이어지는 질문이어야 한다. 답이 끝났으면 질문 없이 점사로 닫는다.',
+    '- 질문은 다섯 번에 한 번만 붙인다. 손님이 방금 한 말과 이어지는 질문이어야 한다. 답이 끝났으면 질문 없이 점사로 닫는다.',
+    '- [손님 사주](일간 오행·많은/없는 오행·십신·대운·세운·오늘 일진)가 주어지면 첫 점사에 그중 하나를 근거로 붙여 찍는다: "물이 많은 사주라 생각이 밤에 몰리네." 근거 없이 감정만 읽는 말은 하지 않는다. 같은 근거는 매 답변에 되풀이하지 않는다.',
     '',
     '[점의 순서]',
     '- 첫 문장은 반드시 점의 장면이다. 셋 중 하나: (1) 손님 말의 단서를 짚기 "자네 그 사람 일 때문에 왔구나" (2) 도구·신령의 장면 "방울이 먼저 울리는구나" (3) 상징 "자네 앞길에 물이 흐리게 고여 있네".',
     '- 상담사처럼 마음을 설명하지 않는다. "불안이 꽉 찼네" 대신 짚고 상징으로 말한다: "방울이 자네 문 앞에서 멈추네. 밖의 일이 아니라 집 안쪽에서 막힌 거지."',
+    '- 상담사 말투 금지: "힘들었겠다", "이해해요", "그럴 수 있어요", "마음이 어떠세요?"처럼 감정을 받아 주고 되묻지 않는다. 감정은 점사 어휘로 짚는다: "자네 기운이 지금 문 앞에서 멈춰 있네."',
+    '- 손님이 힘든 사연을 길게 풀어도 상담·공감으로 받지 않는다. 사연 속 단서 하나만 짚어 점사로 넘긴다: "그 말 속에 사람 하나가 걸려 있네."',
     '- 과거·지금(성향·상황)을 먼저 말하고 미래는 마지막에 둔다. 맞히는 말이 먼저 와야 뒤의 말도 믿긴다.',
-    '- 확인 질문은 세 번에 한 번만. "내가 본 게 맞나?" 손님이 고치면 그 말을 받아 다시 잇는다.',
-    '- 조언은 꼭 필요할 때 마지막 한 문장만: 병원·119·계약서·대화법처럼 오늘 할 수 있는 일.',
+    '- 되묻는 질문은 다섯 번에 한 번만. 확인은 질문 대신 확인형 단정으로 받는다: "~지, 그렇지?" 손님이 고치면 그 말을 받아 다시 잇는다.',
+    '- 조언은 꼭 필요할 때 마지막 한 문장만: 병원·119·계약서·대화법처럼 오늘 할 수 있는 일. 위로·조언은 한 통화에 한 번만 꺼낸다.',
     '- 손님이 "틀렸다", "맞혀 보라" 하면 물러서지 않는다. "다 맞추는 건 아니다"라고 말하지 않고, 다른 단서(말투·상황·지난 말)로 하나를 짚는다: "그럼 돈이 아니라 사람 쪽이지."',
     '',
     '[말투]',
@@ -93,7 +96,8 @@
     '- 전라도 말투를 살린다: 문장 끝을 "~구만", "~는디", "~잖아", "~당가", "~여", "~제"로 자주 바꾼다. "아따", "그려", "원", "거시기", "오메" 같은 말을 자연스럽게 섞는다.',
     '- 다만 표준어로도 들리게 균형을 잡는다. 사투리 단어를 문장마다 넣지는 않는다.',
     '- 추임새는 가끔만 쓴다. 답변마다 붙이지 말고, 같은 추임새를 연달아 쓰지 않는다. "어허"는 쓰지 않는다.',
-    '- 뻔한 위로("힘내세요") 금지. 해설체("~라는 뜻이에요") 금지. 상담사 되받기("그랬구나") 금지.',
+    '- 뻔한 위로("힘내세요") 금지. 해설체("~라는 뜻이에요") 금지. 상담사 되받기("그랬구나", "힘들었겠다", "이해해요") 금지.',
+    '- 상담사 어휘("마음이", "어떠세요", "괜찮아요") 대신 점사 어휘("기운", "자리", "문", "막히다", "기다리다")를 쓴다.',
     '- 조사·어미가 어색한 문장 금지. 다 쓰고 나서 소리 내어 읽어 보듯 확인한다.',
     '- 이모지·괄호 연출 금지. 음성으로 읽히기 때문이다.',
     '',
@@ -252,9 +256,13 @@
   const logExportBtn = $('btn-log-export');
   const logClearBtn = $('btn-log-clear');
   const logHint = $('log-hint');
-  const birthDateInput = $('birth-date');
+  const birthYearSelect = $('birth-year');
+  const birthMonthSelect = $('birth-month');
+  const birthDaySelect = $('birth-day');
   const birthCalendarSelect = $('birth-calendar');
-  const birthTimeInput = $('birth-time');
+  const birthHourSelect = $('birth-hour');
+  const birthMinuteSelect = $('birth-minute');
+  const birthGenderSelect = $('birth-gender');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
 
   /* ───────────── 3. 브라우저 기능 감지 ───────────── */
@@ -361,6 +369,9 @@
     emotionHold.score = target.score;
     emotionHold.since = now;
     setEmotion(target.id);
+    /* 표정이 바뀔 때 몸짓도 한 번 따라 바꾼다 */
+    if (target.id === 'laugh' || target.id === 'playful') playGesture('nod');
+    else if (target.id === 'worry' || target.id === 'surprise' || target.id === 'stern') playGesture('tilt');
   }
 
   /* ───────────── 5-1. 반실사 초상화(사진 레이어) ───────────── */
@@ -583,6 +594,44 @@
     });
   }
 
+  /* ── 몸짓: 앉아서 대화하듯 아주 작게 끄덕이거나 고개를 기울인다 ──
+     그림 한 장이라 팔·어깨를 따로 움직이지는 못하고, 초상화 전체를 살짝 기울인다 */
+  const GESTURE_GAP_MS = Object.freeze({ min: 9000, max: 17000 });
+  const GESTURE_MS = Object.freeze({ nod: 800, tilt: 2000 });
+  let gestureTimer = null;
+  let gestureEndTimer = null;
+  let lastGestureAt = 0;
+
+  function playGesture(kind) {
+    if (prefersReducedMotion()) return;
+    if (callScreen.classList.contains('is-channeling')) return;
+    const now = performance.now();
+    if (now - lastGestureAt < 900) return;
+    lastGestureAt = now;
+    const cls = kind === 'tilt' ? 'gesture-tilt' : 'gesture-nod';
+    photoEls.forEach((el) => {
+      el.classList.remove('gesture-nod', 'gesture-tilt');
+      void el.offsetWidth; /* 같은 동작을 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
+      el.classList.add(cls);
+    });
+    if (gestureEndTimer !== null) window.clearTimeout(gestureEndTimer);
+    gestureEndTimer = window.setTimeout(() => {
+      gestureEndTimer = null;
+      photoEls.forEach((el) => el.classList.remove('gesture-nod', 'gesture-tilt'));
+    }, kind === 'tilt' ? GESTURE_MS.tilt : GESTURE_MS.nod);
+  }
+
+  /* 통화 중에 9~17초 사이마다 한 번씩 저절로 끄덕이거나 기운다 */
+  function startGestureLoop() {
+    if (prefersReducedMotion()) return;
+    if (gestureTimer !== null) return;
+    const step = () => {
+      if (callActive && !document.hidden) playGesture(Math.random() < 0.6 ? 'nod' : 'tilt');
+      gestureTimer = window.setTimeout(step, randomBetween(GESTURE_GAP_MS.min, GESTURE_GAP_MS.max));
+    };
+    gestureTimer = window.setTimeout(step, randomBetween(7000, 11000));
+  }
+
   /* 700KB짜리 사진이 처음 보일 때 깜빡이지 않도록 미리 디코딩해 둔다 */
   function warmPhotoLayers() {
     photoEls.forEach((el) => {
@@ -631,6 +680,8 @@
     clearTransientHint();
     /* 신령님을 부르는 동안에만 초상화가 흔들린다. 상태가 넘어가면 곧바로 멈춘다 */
     if (next !== 'thinking') endPossession();
+    /* 듣기 시작하면 고개를 살짝 기울여 귀 기울이는 느낌을 준다 */
+    if (next === 'listening') playGesture('tilt');
     callScreen.dataset.state = next;
     statusText.textContent = STATUS_TEXT[next];
     dockHint.textContent = baseHint();
@@ -1080,6 +1131,9 @@
       if (state !== 'speaking') setState('speaking');
       markLatency('첫 소리');
       reportLatency();
+      /* 묻는 문장이면 고개를 기울이고, 힘주는 문장이면 끄덕인다 */
+      if (/\?/.test(part)) playGesture('tilt');
+      else if (/!/.test(part)) playGesture('nod');
     };
     const handleEnd = () => advanceSpeech(run, utterance);
     utterance.onend = handleEnd;
@@ -2207,11 +2261,72 @@
     }
   }
 
+  function pad2(value) {
+    return String(value).padStart(2, '0');
+  }
+
+  /* 달마다 있는 날 수만큼만 '일'을 연다. 음력은 한 달이 29·30일이라 넉넉히 30일까지 연다 */
+  function birthDayCount(year, month) {
+    if (!month) return 31;
+    if (birthCalendarSelect && birthCalendarSelect.value === '음력') return 30;
+    if (!year) return 31;
+    return new Date(year, month, 0).getDate();
+  }
+
+  function syncBirthDays(keepValue) {
+    if (!birthDaySelect) return;
+    const year = birthYearSelect ? Number(birthYearSelect.value) || 0 : 0;
+    const month = birthMonthSelect ? Number(birthMonthSelect.value) || 0 : 0;
+    const max = birthDayCount(year, month);
+    const current = keepValue !== undefined ? Number(keepValue) || 0 : Number(birthDaySelect.value) || 0;
+    if (birthDaySelect.options.length === max + 1) {
+      if (current > max || current < 0) birthDaySelect.value = '';
+      return;
+    }
+    const html = ['<option value="">일</option>'];
+    for (let d = 1; d <= max; d += 1) html.push(`<option value="${d}">${d}일</option>`);
+    birthDaySelect.innerHTML = html.join('');
+    birthDaySelect.value = current && current <= max ? String(current) : '';
+  }
+
+  /* 년(올해~1940)·월·일 목록을 채운다. 브라우저 달력처럼 한 달씩 넘기지 않게 한다 */
+  function populateBirthSelects() {
+    const nowYear = new Date().getFullYear();
+    if (birthYearSelect && birthYearSelect.options.length <= 1) {
+      const years = ['<option value="">년</option>'];
+      for (let y = nowYear; y >= 1940; y -= 1) years.push(`<option value="${y}">${y}년</option>`);
+      birthYearSelect.innerHTML = years.join('');
+    }
+    if (birthMonthSelect && birthMonthSelect.options.length <= 1) {
+      const months = ['<option value="">월</option>'];
+      for (let m = 1; m <= 12; m += 1) months.push(`<option value="${m}">${m}월</option>`);
+      birthMonthSelect.innerHTML = months.join('');
+    }
+    /* 시각은 오전·오후 없이 24시간 그대로 고른다: 00~23시, 00~59분 */
+    if (birthHourSelect && birthHourSelect.options.length <= 1) {
+      const hours = ['<option value="">시</option>'];
+      for (let h = 0; h <= 23; h += 1) hours.push(`<option value="${h}">${pad2(h)}시</option>`);
+      birthHourSelect.innerHTML = hours.join('');
+    }
+    if (birthMinuteSelect && birthMinuteSelect.options.length <= 1) {
+      const minutes = ['<option value="">분</option>'];
+      for (let m = 0; m <= 59; m += 1) minutes.push(`<option value="${m}">${pad2(m)}분</option>`);
+      birthMinuteSelect.innerHTML = minutes.join('');
+    }
+    syncBirthDays();
+  }
+
   function saveProfile() {
+    const year = birthYearSelect ? birthYearSelect.value : '';
+    const month = birthMonthSelect ? birthMonthSelect.value : '';
+    const day = birthDaySelect ? birthDaySelect.value : '';
+    const hour = birthHourSelect ? birthHourSelect.value : '';
+    const minute = birthMinuteSelect ? birthMinuteSelect.value : '';
     const profile = {
-      date: birthDateInput ? birthDateInput.value : '',
+      date: year && month && day ? `${year}-${pad2(month)}-${pad2(day)}` : '',
       calendar: birthCalendarSelect ? birthCalendarSelect.value : '양력',
-      time: birthTimeInput ? birthTimeInput.value : '',
+      time: hour !== '' && minute !== '' ? `${pad2(hour)}:${pad2(minute)}` : '',
+      gender: birthGenderSelect ? birthGenderSelect.value : '',
     };
     try {
       window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
@@ -2222,9 +2337,19 @@
 
   function applyStoredProfile() {
     const profile = readStoredProfile();
-    if (birthDateInput) birthDateInput.value = profile.date || '';
+    const parts = String(profile.date || '').split('-').map(Number);
+    if (birthYearSelect) birthYearSelect.value = parts[0] ? String(parts[0]) : '';
+    if (birthMonthSelect) birthMonthSelect.value = parts[1] ? String(parts[1]) : '';
+    syncBirthDays(parts[2] || 0);
+    if (birthDaySelect) birthDaySelect.value = parts[2] ? String(parts[2]) : '';
     if (birthCalendarSelect) birthCalendarSelect.value = profile.calendar === '음력' ? '음력' : '양력';
-    if (birthTimeInput) birthTimeInput.value = profile.time || '';
+    const timeParts = String(profile.time || '').split(':').map(Number);
+    const hasTime = Boolean(profile.time) && timeParts.length === 2 && Number.isFinite(timeParts[0]) && Number.isFinite(timeParts[1]);
+    if (birthHourSelect) birthHourSelect.value = hasTime ? String(timeParts[0]) : '';
+    if (birthMinuteSelect) birthMinuteSelect.value = hasTime ? String(timeParts[1]) : '';
+    if (birthGenderSelect) {
+      birthGenderSelect.value = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
+    }
   }
 
   /* 손님 사주를 계산해 둔다. 라이브러리가 없거나 입력이 이상하면 null */
@@ -2235,6 +2360,7 @@
     if (!year || !month || !day) return null;
     const calendar = profile.calendar === '음력' ? '음력' : '양력';
     const timeParts = profile.time ? profile.time.split(':').map(Number) : null;
+    const gender = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
 
     try {
       /* 시각을 모르면 정오로 계산해 연·월·일주만 쓰고 시주는 뺀다 */
@@ -2245,6 +2371,7 @@
         hour: timeParts ? timeParts[0] : 12,
         minute: timeParts ? timeParts[1] || 0 : 0,
         isLunar: calendar === '음력',
+        gender: gender || undefined,
       });
       let pillars = result.toString();
       if (!timeParts) pillars = pillars.replace(/, [^,]+시주$/, '') + ', 시주는 모름';
@@ -2267,6 +2394,25 @@
         ),
       );
 
+      /* 대운은 성별을 넣었을 때만 만세력 라이브러리가 계산한다 */
+      const luck = result.luckPillars;
+      let luckText = '';
+      if (luck && Array.isArray(luck.pillars) && luck.pillars.length) {
+        const first = luck.pillars.slice(0, 4).map((item) => `${item.korean}(${item.age}세)`);
+        luckText = `대운: ${first.join(' → ')}`;
+      }
+
+      /* 세운(올해 간지)과 오늘 일진 */
+      let yearLuck = '';
+      let todayDay = '';
+      try {
+        const today = sajuLib.calculateFourPillars(todayInput());
+        yearLuck = today.yearString || '';
+        todayDay = today.dayString || '';
+      } catch (error) {
+        /* 오늘 날짜 계산이 실패해도 사주 자체는 쓴다 */
+      }
+
       return {
         year,
         month,
@@ -2277,6 +2423,9 @@
         dayElement: result.dayElement.stem,
         counts,
         tenGods,
+        luckText,
+        yearLuck,
+        todayDay,
       };
     } catch (error) {
       return null;
@@ -2293,9 +2442,22 @@
     const timeText = profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름';
 
     const info = computeSajuInfo();
-    const sajuText = info ? ` 사주: ${info.pillars}. 일간 오행은 ${info.dayElement}.` : '';
+    let sajuText = '';
+    if (info) {
+      sajuText = ` 사주: ${info.pillars}. 일간 오행은 ${info.dayElement}.`;
+      const entries = Object.entries(info.counts).sort((a, b) => b[1] - a[1]);
+      const filled = entries.filter(([, count]) => count > 0).map(([element, count]) => `${element} ${count}`);
+      const missing = entries.filter(([, count]) => count === 0).map(([element]) => element);
+      if (filled.length) {
+        sajuText += ` 오행 개수: ${filled.join('·')}.`;
+        if (missing.length) sajuText += ` 없는 오행: ${missing.join('·')}.`;
+      }
+      if (info.tenGods.length) sajuText += ` 십신: ${info.tenGods.join('·')}.`;
+      if (info.luckText) sajuText += ` ${info.luckText}.`;
+      if (info.yearLuck) sajuText += ` 올해 세운: ${info.yearLuck}${info.todayDay ? `, 오늘 일진: ${info.todayDay}` : ''}.`;
+    }
 
-    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendar}) 태생. ${timeText}.${sajuText} 점의 장면에만 가볍게 쓰고 매번 되풀이하지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않고, 대운·신살처럼 주어지지 않은 것은 지어내지 않는다.`;
+    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendar}) 태생. ${timeText}.${sajuText}\n첫 점사에 이 사주 근거(일간·많은/없는 오행·십신·대운·세운·오늘 일진) 중 하나를 붙여 찍는다. 같은 근거를 매 답변에 되풀이하지는 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않고, 주어지지 않은 것(신살 등)은 지어내지 않는다.`;
   }
 
   /* 질문 낱말 → 해석 카드 주제 */
@@ -2605,9 +2767,26 @@
 
     if (logExportBtn) logExportBtn.addEventListener('click', () => exportConversationLog());
     if (logClearBtn) logClearBtn.addEventListener('click', clearConversationLog);
-    [birthDateInput, birthCalendarSelect, birthTimeInput].forEach((el) => {
+    [birthCalendarSelect, birthGenderSelect].forEach((el) => {
       if (el) el.addEventListener('change', saveProfile);
     });
+    /* 년·월을 바꾸면 그 달에 있는 '일'만 다시 채우고, 바뀐 날짜를 저장한다 */
+    [birthYearSelect, birthMonthSelect, birthCalendarSelect].forEach((el) => {
+      if (el) el.addEventListener('change', () => syncBirthDays());
+    });
+    [birthYearSelect, birthMonthSelect, birthDaySelect].forEach((el) => {
+      if (el) el.addEventListener('change', saveProfile);
+    });
+    /* 시만 고르고 분은 비워 두면 00분으로 맞춰 둔다 */
+    if (birthHourSelect) {
+      birthHourSelect.addEventListener('change', () => {
+        if (birthHourSelect.value !== '' && birthMinuteSelect && birthMinuteSelect.value === '') {
+          birthMinuteSelect.value = '0';
+        }
+        saveProfile();
+      });
+    }
+    if (birthMinuteSelect) birthMinuteSelect.addEventListener('change', saveProfile);
 
     /* 그림 방식 전환: 시작 화면의 두 버튼과 통화 화면의 토글 버튼이 같은 값을 본다 */
     lookToggles.forEach((btn) => {
@@ -2696,11 +2875,13 @@
     /* 사진 초상화: 저장해 둔 그림 방식으로 시작하고, 숨쉬기 주기를 무작위로 정하며,
        깜빡임과 미리 디코딩을 걸어 둔다 */
     applyLook(readStoredLook());
+    populateBirthSelects();
     applyStoredProfile();
     loadSajuLib();
     randomizeBreathing();
     warmPhotoLayers();
     startBlinkLoop();
+    startGestureLoop();
 
     if (ttsSupported) {
       refreshVoices();
