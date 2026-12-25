@@ -268,6 +268,39 @@
   const birthLeapSelect = $('birth-leap');
   const birthGenderSelect = $('birth-gender');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
+  const tabButtons = Array.from(document.querySelectorAll('[data-tab]'));
+  const tabPanels = {
+    home: $('view-home'),
+    consult: $('view-consult'),
+    record: $('view-record'),
+    saju: $('view-saju'),
+  };
+  const profileChip = $('profile-chip');
+  const profileChipText = $('profile-chip-text');
+  const profileSheet = $('profile-sheet');
+  const profileSheetBackdrop = $('profile-sheet-backdrop');
+  const profileCloseBtn = $('btn-profile-close');
+  const profileOpeners = Array.from(document.querySelectorAll('[data-open-profile]'));
+  const profileClosers = Array.from(document.querySelectorAll('[data-close-profile]'));
+  const tabGotoButtons = Array.from(document.querySelectorAll('[data-goto-tab]'));
+  const callStartButtons = Array.from(document.querySelectorAll('[data-start-call]'));
+  const todayHeadline = $('today-headline');
+  const todayLine = $('today-line');
+  const todayLuck = $('today-luck');
+  const todayEmpty = $('today-empty');
+  const homeSajuLine = $('home-saju-line');
+  const homeSajuEmpty = $('home-saju-empty');
+  const recordList = $('record-list');
+  const sajuEmpty = $('saju-empty');
+  const sajuEmptyText = $('saju-empty-text');
+  const sajuContent = $('saju-content');
+  const sajuPillars = $('saju-pillars');
+  const sajuDay = $('saju-day');
+  const sajuElements = $('saju-elements');
+  const sajuTenGods = $('saju-ten-gods');
+  const sajuLuck = $('saju-luck');
+  const sajuYear = $('saju-year');
+  const sajuSolar = $('saju-solar');
 
   /* ───────────── 3. 브라우저 기능 감지 ───────────── */
 
@@ -2177,6 +2210,8 @@
   function startCall() {
     if (callActive) return;
 
+    callReturnTab = activeTab;
+    if (profileSheet && !profileSheet.hidden) closeProfileSheet();
     callActive = true;
     callToken += 1;
     const token = callToken;
@@ -2247,9 +2282,16 @@
     setEmotion('calm');
     callScreen.hidden = true;
     startScreen.hidden = false;
+    /* 통화를 시작했던 탭(상담)으로 돌아가고, 상담 탭이면 바로 전화 버튼으로 초점을 옮긴다 */
+    setTab(callReturnTab || 'consult', { keepScroll: true });
 
     window.requestAnimationFrame(() => {
-      startBtn.focus({ preventScroll: true });
+      if (activeTab === 'consult' && startBtn) {
+        startBtn.focus({ preventScroll: true });
+        return;
+      }
+      const currentTab = tabButtons.find((btn) => btn.dataset.tab === activeTab);
+      if (currentTab) currentTab.focus({ preventScroll: true });
     });
   }
 
@@ -2380,6 +2422,7 @@
     } catch (error) {
       /* 저장이 막혔으면 이번 통화에만 쓰인다 */
     }
+    renderProfileViews();
   }
 
   function applyStoredProfile() {
@@ -2399,6 +2442,7 @@
     if (birthGenderSelect) {
       birthGenderSelect.value = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
     }
+    renderProfileViews();
   }
 
   /* 손님 사주를 계산해 둔다. 라이브러리가 없거나 입력이 이상하면 null */
@@ -2672,21 +2716,19 @@
   const ELEMENT_OVERCOMES = Object.freeze({ 목: '토', 토: '수', 수: '화', 화: '금', 금: '목' });
 
   /* 오늘 일진과 손님 사주를 견줘 입을 색을 정한다 (용신 단정 대신 '부족한 오행 보완') */
-  function colorNote() {
-    const info = computeSajuInfo();
-    if (!info || !sajuLib) return '';
+  function todayColorInfo(info) {
+    if (!info || !sajuLib) return null;
 
     const needed = Object.entries(info.counts).sort(
       (a, b) => a[1] - b[1] || ELEMENT_ORDER.indexOf(a[0]) - ELEMENT_ORDER.indexOf(b[0]),
     )[0][0];
 
-    const now = new Date();
     let todayElement = '';
     try {
       const today = sajuLib.calculateFourPillars(todayInput());
       todayElement = today.dayElement.stem;
     } catch (error) {
-      return '';
+      return null;
     }
 
     const good = COLOR_BY_ELEMENT[needed];
@@ -2696,15 +2738,25 @@
         ? todayElement
         : Object.keys(ELEMENT_OVERCOMES).find((element) => ELEMENT_OVERCOMES[element] === needed);
     const bad = COLOR_BY_ELEMENT[avoidElement] || null;
+    let relation = 'neutral';
+    if (ELEMENT_NEXT[todayElement] === needed) relation = 'boost';
+    else if (ELEMENT_OVERCOMES[todayElement] === needed) relation = 'clash';
+    return { needed, todayElement, good, bad, avoidElement: bad ? avoidElement : '', relation };
+  }
 
-    let line = `[오늘의 색] 손님에게 필요한 오행은 ${needed}(부족). 입기 좋은 색: ${good.name}(${good.examples}).`;
-    if (bad) line += ` 피할 색: ${bad.name}(${bad.examples}).`;
-    if (ELEMENT_NEXT[todayElement] === needed) {
-      line += ` 오늘 일진(${todayElement})이 그 기운을 북돋우니 특히 좋다.`;
-    } else if (ELEMENT_OVERCOMES[todayElement] === needed) {
-      line += ` 오늘 일진(${todayElement})이 그 기운을 누르니 오늘은 피하고 내일 입는 게 낫다.`;
+  function colorNote() {
+    const info = computeSajuInfo();
+    const better = todayColorInfo(info);
+    if (!better) return '';
+
+    let line = `[오늘의 색] 손님에게 필요한 오행은 ${better.needed}(부족). 입기 좋은 색: ${better.good.name}(${better.good.examples}).`;
+    if (better.bad) line += ` 피할 색: ${better.bad.name}(${better.bad.examples}).`;
+    if (better.relation === 'boost') {
+      line += ` 오늘 일진(${better.todayElement})이 그 기운을 북돋우니 특히 좋다.`;
+    } else if (better.relation === 'clash') {
+      line += ` 오늘 일진(${better.todayElement})이 그 기운을 누르니 오늘은 피하고 내일 입는 게 낫다.`;
     } else {
-      line += ` 오늘 일진은 ${todayElement}.`;
+      line += ` 오늘 일진은 ${better.todayElement}.`;
     }
     return `\n\n${line}\n색은 옷차림·행운·하루를 여는 말에서만 한 줄로 가볍게 쓴다. 매 답변에 붙이지 않는다.`;
   }
@@ -2737,6 +2789,7 @@
     if (!logHint) return;
     const count = readConversationLog().length;
     logHint.textContent = count ? `이 브라우저에 남은 대화 ${count}개` : '아직 남은 대화가 없어요';
+    renderRecordList();
   }
 
   /* 한 번의 주고받기(또는 오류)를 기록한다. 저장이 안 되어도 대화는 계속되어야 하므로 조용히 넘어간다 */
@@ -2817,6 +2870,10 @@
       })
       .catch(() => {
         sajuLib = null;
+      })
+      .then(() => {
+        /* 사주 라이브러리가 늦게 와도 홈·내 사주·손님 정보 칩을 그때 다시 그린다 */
+        renderProfileViews();
       });
   }
 
@@ -2833,6 +2890,7 @@
       .then(() => {
         /* 음력 라이브러리가 늦게 와서 윤달 칸을 그때 보여 줄 수 있다: 저장된 값에서 다시 채운다 */
         if (birthYearSelect) applyStoredProfile();
+        else renderProfileViews();
       });
   }
 
@@ -2852,11 +2910,524 @@
     syncConversationLogHint();
   }
 
+  /* ───────────── 12.6 탭 셸(홈·상담·기록·내 사주)과 손님 정보 시트 ───────────── */
+
+  const TAB_NAMES = ['home', 'consult', 'record', 'saju'];
+  let activeTab = 'home';
+  let callReturnTab = 'consult';
+  let sheetReturnFocus = null;
+
+  /* 오행별 짧은 뜻과 색 견본 (오늘의 색 점 표시에 쓴다) */
+  const ELEMENT_META = Object.freeze({
+    목: { label: '나무', desc: '뻗어 나가는 성장과 시작', dot: '#43b581' },
+    화: { label: '불', desc: '환하게 피어나는 열정과 표현', dot: '#ff6b5e' },
+    토: { label: '땅', desc: '묵묵히 쌓이는 중심과 포용', dot: '#e0b25a' },
+    금: { label: '쇠', desc: '단단하게 다듬는 결단과 수확', dot: '#e8e4d8' },
+    수: { label: '물', desc: '흘러 스며드는 지혜와 흐름', dot: '#5b8def' },
+  });
+
+  function makeEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function hasBirthDate() {
+    const profile = readStoredProfile();
+    const parts = String(profile.date || '').split('-').map(Number);
+    return Boolean(parts[0] && parts[1] && parts[2]);
+  }
+
+  /* 사주명식 문자열("계묘연주, 을묘월주, 계미일주, 시주는 모름")을 네 칸으로 나눈다 */
+  function parsePillars(info) {
+    const slots = [
+      { key: 'year', label: '연주' },
+      { key: 'month', label: '월주' },
+      { key: 'day', label: '일주' },
+      { key: 'time', label: '시주' },
+    ];
+    const found = {};
+    String(info.pillars || '')
+      .split(',')
+      .map((part) => part.trim())
+      .forEach((part) => {
+        const match = part.match(/^(\S{2})(연주|월주|일주|시주)/);
+        if (!match) return;
+        if (match[2] === '연주') found.year = match[1];
+        else if (match[2] === '월주') found.month = match[1];
+        else if (match[2] === '일주') found.day = match[1];
+        else if (match[2] === '시주') found.time = match[1];
+      });
+    return slots.map((slot) => ({
+      key: slot.key,
+      label: slot.label,
+      text: found[slot.key] || '모름',
+      missing: !found[slot.key],
+    }));
+  }
+
+  function setTab(name, options = {}) {
+    const next = TAB_NAMES.includes(name) ? name : 'home';
+    activeTab = next;
+    tabButtons.forEach((btn) => {
+      const selected = btn.dataset.tab === next;
+      btn.setAttribute('aria-selected', String(selected));
+      btn.tabIndex = selected ? 0 : -1;
+      if (selected && options.focus) btn.focus({ preventScroll: true });
+    });
+    Object.entries(tabPanels).forEach(([key, panel]) => {
+      if (!panel) return;
+      const selected = key === next;
+      panel.hidden = !selected;
+      if (selected && !options.keepScroll) panel.scrollTop = 0;
+    });
+    if (next === 'home' || next === 'saju') renderProfileViews();
+    if (next === 'record') renderRecordList();
+  }
+
+  function openProfileSheet(opener) {
+    if (!profileSheet || !profileSheetBackdrop || !profileSheet.hidden) return;
+    sheetReturnFocus = opener || profileChip || null;
+    profileSheetBackdrop.hidden = false;
+    profileSheet.hidden = false;
+    profileSheetBackdrop.setAttribute('aria-hidden', 'false');
+    if (profileChip) profileChip.setAttribute('aria-expanded', 'true');
+    window.requestAnimationFrame(() => {
+      if (birthYearSelect) birthYearSelect.focus({ preventScroll: true });
+      else if (profileCloseBtn) profileCloseBtn.focus({ preventScroll: true });
+    });
+  }
+
+  function closeProfileSheet() {
+    if (!profileSheet || profileSheet.hidden) return;
+    profileSheet.hidden = true;
+    if (profileSheetBackdrop) {
+      profileSheetBackdrop.hidden = true;
+      profileSheetBackdrop.setAttribute('aria-hidden', 'true');
+    }
+    if (profileChip) profileChip.setAttribute('aria-expanded', 'false');
+    const opener = sheetReturnFocus;
+    sheetReturnFocus = null;
+    const target = opener && document.contains(opener) && opener.offsetParent !== null ? opener : profileChip;
+    if (target && typeof target.focus === 'function') {
+      window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    }
+  }
+
+  function renderProfileChip() {
+    if (!profileChip || !profileChipText) return;
+    const profile = readStoredProfile();
+    const parts = String(profile.date || '').split('-').map(Number);
+    if (!(parts[0] && parts[1] && parts[2])) {
+      profileChip.classList.remove('has-profile');
+      profileChipText.textContent = '생년월일 넣기';
+      return;
+    }
+    const isLunar = profile.calendar === '음력';
+    const leapText = isLunar && profile.leap === true ? ' 윤달' : '';
+    profileChip.classList.add('has-profile');
+    profileChipText.textContent = `${isLunar ? '음 ' : ''}${parts[0]}.${parts[1]}.${parts[2]}${leapText}`;
+  }
+
+  /* 홈 첫 카드: 오늘 일진과 (손님 정보가 있으면) 오늘 입기 좋은 색 */
+  function renderToday() {
+    if (!todayHeadline || !todayLine || !todayLuck || !todayEmpty) return;
+    const hasDate = hasBirthDate();
+    const info = hasDate ? computeSajuInfo() : null;
+
+    let today = null;
+    if (sajuLib) {
+      try {
+        today = sajuLib.calculateFourPillars(todayInput());
+      } catch (error) {
+        today = null;
+      }
+    }
+
+    if (!today) {
+      todayHeadline.textContent = '오늘의 기운을 보는 중';
+      todayLine.textContent = hasDate ? '오늘 일진과 입기 좋은 색을 불러오고 있어요.' : '오늘 일진을 불러오고 있어요.';
+      todayLuck.hidden = true;
+      todayEmpty.hidden = hasDate;
+      return;
+    }
+
+    const todayDay = today.dayString || '오늘';
+    const todayElement = today.dayElement && today.dayElement.stem ? today.dayElement.stem : '';
+    const meta = ELEMENT_META[todayElement];
+    const elementText = meta ? `${todayElement}(${meta.label})` : todayElement;
+
+    if (hasDate && info) {
+      todayHeadline.textContent = `${todayDay}일, ${todayElement} 기운이 도는 오늘`;
+      todayLine.textContent = meta
+        ? `오늘 일진의 기운(${meta.desc})과 손님 사주를 견줘 오늘의 색을 골랐어요.`
+        : `오늘 일진 ${todayDay}을 손님 사주와 견줘 봤어요.`;
+    } else {
+      todayHeadline.textContent = `오늘은 ${todayDay}일, ${elementText} 기운이 도는 날`;
+      todayLine.textContent = meta
+        ? `${meta.label}처럼 ${meta.desc}의 기운이 흐르는 날이에요.`
+        : '오늘의 일진을 불러왔어요.';
+    }
+
+    todayEmpty.hidden = hasDate;
+    todayLuck.replaceChildren();
+
+    const better = hasDate ? todayColorInfo(info) : null;
+    if (!better) {
+      todayLuck.hidden = true;
+      return;
+    }
+
+    let relationText = `손님에게 필요한 오행은 ${better.needed}예요.`;
+    if (better.relation === 'boost') {
+      relationText += ` 오늘 ${better.todayElement} 기운이 그 기운을 북돋아요.`;
+    } else if (better.relation === 'clash') {
+      relationText += ` 오늘 ${better.todayElement} 기운이 그 기운을 누르니, 색은 내일 입는 게 나아요.`;
+    } else {
+      relationText += ` 오늘 일진은 ${better.todayElement} 기운이에요.`;
+    }
+    todayLuck.append(makeEl('p', 'luck-relation', relationText));
+
+    const colorList = makeEl('ul', 'luck-colors');
+    const colorItems = [
+      {
+        label: '입기 좋은 색',
+        color: better.good,
+        element: better.needed,
+        avoid: false,
+        note: '옷·소품·가방처럼 눈에 띄는 곳에 하나면 충분해요.',
+      },
+      {
+        label: '피할 색',
+        color: better.bad,
+        element: better.avoidElement,
+        avoid: true,
+        note: '오늘은 한두 가지 소품부터 빼 보세요.',
+      },
+    ];
+    colorItems.forEach((item) => {
+      if (!item.color) return;
+      const li = makeEl('li');
+      const dot = makeEl('span', `luck-dot${item.avoid ? ' is-avoid' : ''}`);
+      const dotMeta = ELEMENT_META[item.element];
+      if (dotMeta) dot.style.setProperty('--dot-color', dotMeta.dot);
+      dot.setAttribute('aria-hidden', 'true');
+      const copy = makeEl('span', 'luck-copy');
+      copy.append(
+        makeEl('b', '', `${item.label} ${item.color.name}`),
+        document.createTextNode(item.color.examples),
+        makeEl('small', '', item.note),
+      );
+      li.append(dot, copy);
+      colorList.append(li);
+    });
+    todayLuck.append(colorList);
+    todayLuck.hidden = false;
+  }
+
+  /* 홈: 내 사주 요약 (4주·일간·많은/없는 오행·대운·세운) */
+  function renderHomeSaju(info) {
+    if (!homeSajuLine || !homeSajuEmpty) return;
+    if (!info) {
+      homeSajuLine.hidden = true;
+      homeSajuLine.replaceChildren();
+      homeSajuEmpty.hidden = false;
+      return;
+    }
+    homeSajuEmpty.hidden = true;
+    homeSajuLine.hidden = false;
+    homeSajuLine.replaceChildren();
+
+    const pillarsRow = makeEl('div', 'brief-pillars');
+    parsePillars(info).forEach((pillar) => {
+      let cls = 'brief-pillar';
+      if (pillar.key === 'day') cls += ' is-day';
+      if (pillar.missing) cls += ' is-missing';
+      const chip = makeEl('span', cls);
+      if (pillar.missing) {
+        chip.textContent = pillar.key === 'time' ? '시주 모름' : `${pillar.label} 모름`;
+      } else {
+        chip.append(makeEl('small', '', pillar.label), document.createTextNode(pillar.text));
+      }
+      pillarsRow.append(chip);
+    });
+    homeSajuLine.append(pillarsRow);
+
+    const lines = makeEl('div', 'brief-lines');
+    const dayMeta = ELEMENT_META[info.dayElement];
+    const dayLine = makeEl('p', 'brief-line');
+    dayLine.append(
+      document.createTextNode('일간 오행은 '),
+      makeEl('b', '', `${info.dayElement}${dayMeta ? `(${dayMeta.label})` : ''}`),
+      document.createTextNode(dayMeta ? ` · ${dayMeta.desc}` : ''),
+    );
+    lines.append(dayLine);
+
+    const counts = Object.entries(info.counts).sort((a, b) => b[1] - a[1]);
+    const many = counts.filter(([, count]) => count > 0);
+    const missing = counts.filter(([, count]) => count === 0).map(([name]) => name);
+    const countLine = makeEl('p', 'brief-line');
+    countLine.append(
+      document.createTextNode('많은 오행 '),
+      makeEl('b', '', many.map(([name, count]) => `${name} ${count}`).join(' · ')),
+    );
+    if (missing.length) {
+      countLine.append(document.createTextNode(' · 없는 오행 '), makeEl('b', '', missing.join(' · ')));
+    }
+    lines.append(countLine);
+
+    if (info.luckText) {
+      const terms = info.luckText.replace(/^대운:\s*/, '').split(' → ');
+      const shown = terms.slice(0, 3).join(' → ') + (terms.length > 3 ? ' …' : '');
+      const luckLine = makeEl('p', 'brief-line');
+      luckLine.append(document.createTextNode('대운 '), makeEl('b', '', shown));
+      lines.append(luckLine);
+    }
+    if (info.yearLuck) {
+      const yearLine = makeEl('p', 'brief-line');
+      yearLine.append(
+        document.createTextNode('올해 세운 '),
+        makeEl('b', '', info.yearLuck),
+        document.createTextNode(info.todayDay ? ` · 오늘 일진 ${info.todayDay}` : ''),
+      );
+      lines.append(yearLine);
+    }
+    homeSajuLine.append(lines);
+  }
+
+  /* 내 사주 탭: 명식·일간·오행 막대·십신·대운·세운 */
+  function renderSajuTab(info) {
+    if (!sajuEmpty || !sajuContent) return;
+    if (!info) {
+      sajuEmpty.hidden = false;
+      sajuContent.hidden = true;
+      if (sajuEmptyText) {
+        if (!hasBirthDate()) {
+          sajuEmptyText.textContent = '생년월일을 넣으면 사주명식을 여기 펼쳐 보여 드려요.';
+        } else if (!sajuLib) {
+          sajuEmptyText.textContent = '사주명식을 펼치는 중이에요. 잠시만 기다려 주세요.';
+        } else {
+          sajuEmptyText.textContent = '사주명식을 계산하지 못했어요. 손님 정보를 한 번 더 확인해 주세요.';
+        }
+      }
+      return;
+    }
+    sajuEmpty.hidden = true;
+    sajuContent.hidden = false;
+
+    if (sajuSolar) {
+      const isLunar = info.calendar === '음력';
+      const showSolar = isLunar && Boolean(info.solarText);
+      sajuSolar.hidden = !showSolar;
+      sajuSolar.textContent = showSolar
+        ? `음력 ${info.year}년 ${info.month}월 ${info.day}일${info.leap ? '(윤달)' : ''} → ${info.solarText}으로 풀었어요.`
+        : '';
+    }
+
+    if (sajuPillars) {
+      sajuPillars.replaceChildren();
+      parsePillars(info).forEach((pillar) => {
+        let cls = 'pillar';
+        if (pillar.key === 'day') cls += ' is-day';
+        if (pillar.missing) cls += ' is-missing';
+        const cell = makeEl('div', cls);
+        cell.append(makeEl('small', '', pillar.label), makeEl('b', '', pillar.text));
+        sajuPillars.append(cell);
+      });
+    }
+
+    if (sajuDay) {
+      sajuDay.replaceChildren();
+      const meta = ELEMENT_META[info.dayElement];
+      sajuDay.append(makeEl('span', 'saju-day-char', info.dayElement));
+      const text = makeEl('p', 'saju-day-text');
+      text.append(makeEl('b', '', '일간 오행'), document.createTextNode(meta ? `${meta.label} · ${meta.desc}` : info.dayElement));
+      sajuDay.append(text);
+    }
+
+    if (sajuElements) {
+      sajuElements.replaceChildren();
+      const order = ELEMENT_ORDER.split('');
+      const max = Math.max(1, ...order.map((name) => info.counts[name] || 0));
+      order.forEach((name) => {
+        const count = info.counts[name] || 0;
+        const row = makeEl('div', `el-row${count === 0 ? ' is-empty' : ''}`);
+        const track = makeEl('span', 'el-track');
+        const fill = makeEl('span', 'el-fill');
+        fill.style.width = `${Math.round((count / max) * 100)}%`;
+        if (ELEMENT_META[name]) fill.style.setProperty('--el-color', ELEMENT_META[name].dot);
+        track.append(fill);
+        row.append(
+          makeEl('span', 'el-name', name),
+          track,
+          makeEl('span', 'el-count', `${count}개`),
+        );
+        sajuElements.append(row);
+      });
+      const top = [...order].sort((a, b) => (info.counts[b] || 0) - (info.counts[a] || 0))[0];
+      const empty = order.filter((name) => !info.counts[name]);
+      sajuElements.append(
+        makeEl(
+          'p',
+          'saju-elements-note',
+          empty.length
+            ? `가장 많은 오행은 ${top}(${info.counts[top] || 0}개), 비어 있는 오행은 ${empty.join('·')}이에요.`
+            : `가장 많은 오행은 ${top}(${info.counts[top] || 0}개)이고, 다섯 오행이 고루 들어 있어요.`,
+        ),
+      );
+    }
+
+    if (sajuTenGods) {
+      sajuTenGods.replaceChildren();
+      if (info.tenGods.length) {
+        info.tenGods.forEach((name) => sajuTenGods.append(makeEl('span', 'chip', name)));
+      } else {
+        sajuTenGods.append(makeEl('span', 'chips-empty', '뽑아낼 십신이 없어요.'));
+      }
+    }
+
+    if (sajuLuck) {
+      sajuLuck.replaceChildren();
+      const terms = [...String(info.luckText || '').matchAll(/([^\s()]+)\((\d+)세\)/g)].map((match) => ({
+        korean: match[1],
+        age: Number(match[2]),
+      }));
+      if (!terms.length) {
+        sajuLuck.append(
+          makeEl('p', 'luck-empty', '성별을 넣으면 대운을 계산해 드려요. 대운은 10년마다 바뀌는 큰 흐름이에요.'),
+        );
+      } else {
+        const profile = readStoredProfile();
+        const birthYear = Number(String(profile.date || '').split('-')[0]) || 0;
+        const age = birthYear ? new Date().getFullYear() - birthYear + 1 : 0;
+        const started = age ? terms.filter((term) => term.age <= age) : [];
+        const currentTerm = started.length ? started[started.length - 1] : null;
+        terms.forEach((term) => {
+          const current = term === currentTerm;
+          const chip = makeEl('span', `luck-chip${current ? ' is-current' : ''}`);
+          chip.append(makeEl('b', '', term.korean), makeEl('small', '', `${term.age}세${current ? ' · 지금' : ''}`));
+          sajuLuck.append(chip);
+        });
+      }
+    }
+
+    if (sajuYear) {
+      sajuYear.replaceChildren();
+      const yearLine = makeEl('p');
+      yearLine.append(document.createTextNode('올해 세운 '), makeEl('b', '', info.yearLuck || '모름'));
+      const todayLineEl = makeEl('p');
+      todayLineEl.append(document.createTextNode('오늘 일진 '), makeEl('b', '', info.todayDay || '모름'));
+      sajuYear.append(yearLine, todayLineEl);
+    }
+  }
+
+  function renderProfileViews() {
+    const info = computeSajuInfo();
+    renderProfileChip();
+    renderToday();
+    renderHomeSaju(info);
+    renderSajuTab(info);
+  }
+
+  /* 기록 탭: 이 브라우저에 남은 대화(최근 것이 위) */
+  function renderRecordList() {
+    if (!recordList) return;
+    const list = readConversationLog();
+    if (!list.length) {
+      recordList.replaceChildren(makeEl('p', 'record-empty', '통화를 마치면 여기에 지난 이야기가 쌓여요.'));
+      return;
+    }
+    recordList.replaceChildren();
+    list
+      .slice()
+      .reverse()
+      .forEach((entry) => {
+        const item = makeEl('article', 'record-item');
+        const meta = makeEl('div', 'record-meta');
+        meta.append(makeEl('span', 'record-time', formatLogTime(entry.at)));
+        if (entry.source === '인사') meta.append(makeEl('span', '', '첫 인사'));
+        item.append(meta);
+        if (entry.user && entry.user !== '(통화 시작)') {
+          item.append(makeEl('p', 'record-text', `나: ${entry.user}`));
+        }
+        if (entry.answer) {
+          item.append(makeEl('p', 'record-text', `선녀보살: ${entry.answer}`));
+        } else if (entry.error) {
+          item.append(makeEl('p', 'record-text is-error', '이 말에는 답을 받지 못했어요.'));
+        }
+        recordList.append(item);
+      });
+  }
+
   /* ───────────── 13. 이벤트 연결 ───────────── */
 
   function bindEvents() {
     startBtn.addEventListener('click', startCall);
     endBtn.addEventListener('click', endCall);
+
+    /* 하단 탭: 클릭으로 전환, 좌우 화살표·Home/End로 탭 사이를 옮긴다 */
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+    const tabBar = tabButtons[0] ? tabButtons[0].parentElement : null;
+    if (tabBar) {
+      tabBar.addEventListener('keydown', (event) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+        const currentIndex = tabButtons.findIndex((btn) => btn.dataset.tab === activeTab);
+        if (currentIndex < 0) return;
+        event.preventDefault();
+        let nextIndex = currentIndex;
+        if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabButtons.length;
+        else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabButtons.length) % tabButtons.length;
+        else if (event.key === 'Home') nextIndex = 0;
+        else nextIndex = tabButtons.length - 1;
+        setTab(tabButtons[nextIndex].dataset.tab, { focus: true });
+      });
+    }
+    /* 홈 안의 링크 버튼(자세히·상담 보기)이 다른 탭으로 넘긴다 */
+    tabGotoButtons.forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.dataset.gotoTab));
+    });
+    /* 상담 탭의 분야 버튼에서 바로 전화를 건다 */
+    callStartButtons.forEach((btn) => {
+      btn.addEventListener('click', startCall);
+    });
+
+    /* 손님 정보 바텀 시트: 프로필 칩·빈 안내 버튼으로 열고, 닫기·배경·Esc로 닫는다 */
+    profileOpeners.forEach((btn) => {
+      btn.addEventListener('click', () => openProfileSheet(btn));
+    });
+    profileClosers.forEach((btn) => {
+      btn.addEventListener('click', closeProfileSheet);
+    });
+    if (profileCloseBtn) profileCloseBtn.addEventListener('click', closeProfileSheet);
+    if (profileSheetBackdrop) profileSheetBackdrop.addEventListener('click', closeProfileSheet);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && profileSheet && !profileSheet.hidden) {
+        event.preventDefault();
+        closeProfileSheet();
+      }
+    });
+    /* 시트 안에서 Tab 초점이 밖으로 새지 않게 돈다 */
+    if (profileSheet) {
+      profileSheet.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        const focusables = Array.from(profileSheet.querySelectorAll('button, select')).filter(
+          (node) => !node.disabled && node.offsetParent !== null,
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+    }
 
     if (logExportBtn) logExportBtn.addEventListener('click', () => exportConversationLog());
     if (logClearBtn) logClearBtn.addEventListener('click', clearConversationLog);
@@ -2975,6 +3546,7 @@
     applyLook(readStoredLook());
     populateBirthSelects();
     applyStoredProfile();
+    setTab('home');
     loadSajuLib();
     loadLunarCalendar();
     randomizeBreathing();
