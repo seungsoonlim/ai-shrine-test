@@ -506,6 +506,8 @@ h2 {
   display: flex;
   flex-direction: column;
   padding: max(20px, env(safe-area-inset-top)) 22px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .start-top {
@@ -578,7 +580,7 @@ h2 {
 .start-hero {
   position: relative;
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 170px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -646,10 +648,138 @@ h2 {
   text-wrap: balance;
 }
 
+/* 점쟁이 고르기: 신당 명패 세 개. 지금 통화할 수 있는 명패만 불이 켜진다.
+   위는 둥글고 아래는 각지게 잘라 벽에 걸린 나무패 느낌을 낸다 */
+.fortune-picker {
+  position: relative;
+  z-index: 2;
+  margin-top: 14px;
+  animation: fadeUp 0.7s var(--ease-out) 0.21s both;
+}
+
+.picker-lead {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--mist-300);
+}
+
+.picker-row {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.picker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 96px;
+  padding: 9px 5px 8px;
+  border: 1px solid rgba(255, 224, 176, 0.13);
+  border-radius: 14px 14px 6px 6px;
+  background: linear-gradient(180deg, rgba(20, 28, 54, 0.72), rgba(8, 14, 32, 0.55));
+  color: var(--paper-200);
+  text-align: center;
+}
+
+.picker-card[aria-pressed="true"] {
+  border-color: rgba(255, 178, 74, 0.52);
+  background: linear-gradient(180deg, rgba(255, 178, 74, 0.18), rgba(255, 140, 60, 0.05) 62%, rgba(8, 14, 32, 0.5));
+  color: var(--paper-50);
+  box-shadow:
+    0 10px 26px rgba(240, 112, 47, 0.2),
+    inset 0 1px 0 rgba(255, 220, 160, 0.35);
+}
+
+.picker-card:disabled {
+  cursor: default;
+}
+
+.picker-seal {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 224, 176, 0.22);
+  color: var(--lantern-300);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-3deg);
+}
+
+.picker-card[aria-pressed="true"] .picker-seal {
+  border-color: transparent;
+  background: linear-gradient(145deg, #ffd085, #ff9e3d);
+  color: #1e1420;
+  box-shadow: 0 3px 10px rgba(244, 123, 53, 0.3);
+}
+
+.picker-card:disabled .picker-seal {
+  border-color: rgba(255, 224, 176, 0.12);
+  color: var(--mist-500);
+  transform: none;
+}
+
+.picker-name {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.picker-card:disabled .picker-name {
+  color: var(--mist-300);
+}
+
+.picker-field {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--mist-400);
+  word-break: keep-all;
+}
+
+.picker-state {
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--mist-400);
+}
+
+.picker-card[aria-pressed="true"] .picker-state {
+  color: var(--lantern-300);
+}
+
+.picker-card:disabled .picker-state {
+  color: var(--mist-500);
+}
+
+.picker-card[aria-pressed="true"] .picker-state::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--lantern-400);
+  box-shadow: 0 0 0 3px rgba(255, 162, 63, 0.16);
+  vertical-align: 1px;
+  animation: dotBreathe 2.8s ease-in-out infinite;
+}
+
 .start-cta {
   position: relative;
   z-index: 2;
-  margin-top: 20px;
+  margin-top: 16px;
   text-align: center;
   animation: fadeUp 0.75s var(--ease-out) 0.28s both;
 }
@@ -1854,6 +1984,19 @@ select.profile-input {
 
   .start-copy {
     margin-top: -6px;
+  }
+
+  .start-hero {
+    min-height: 140px;
+  }
+
+  .fortune-picker {
+    margin-top: 10px;
+  }
+
+  .picker-card {
+    min-height: 86px;
+    padding: 7px 4px 7px;
   }
 
   .intro {

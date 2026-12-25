@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&amp;display=swap">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
   <script src="saju-classics.js?v=1" defer></script>
   <script src="saju-cards.js?v=1" defer></script>
   <script src="app.js?v=36" defer></script>
@@ -132,6 +132,31 @@
         <div class="start-copy">
           <h1 class="title" id="app-title">AI 신당</h1>
           <p class="intro">가슴에 쌓인 얘기, 방울 소리로 풀어보게.</p>
+        </div>
+
+        <!-- 점쟁이 고르기: 신당 명패 세 개. 지금 통화할 수 있는 한 명(선녀보살)만 불이 켜져 있다 -->
+        <div class="fortune-picker">
+          <p class="picker-lead" id="picker-lead">오늘은 누구에게 물어볼까</p>
+          <div class="picker-row" role="group" aria-labelledby="picker-lead">
+            <button class="picker-card" type="button" data-character="seonnyeo" aria-pressed="true">
+              <span class="picker-seal" aria-hidden="true">神</span>
+              <span class="picker-name">선녀보살</span>
+              <span class="picker-field">신점·사주·대운</span>
+              <span class="picker-state">지금 통화</span>
+            </button>
+            <button class="picker-card" type="button" disabled>
+              <span class="picker-seal" aria-hidden="true">士</span>
+              <span class="picker-name">사주 선생</span>
+              <span class="picker-field">일·돈·궁합</span>
+              <span class="picker-state">준비 중</span>
+            </button>
+            <button class="picker-card" type="button" disabled>
+              <span class="picker-seal" aria-hidden="true">卜</span>
+              <span class="picker-name">타로 도사</span>
+              <span class="picker-field">연애·속마음</span>
+              <span class="picker-state">준비 중</span>
+            </button>
+          </div>
         </div>
 
         <div class="start-cta">
