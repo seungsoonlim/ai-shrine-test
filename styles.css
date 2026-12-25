@@ -805,6 +805,11 @@ select.profile-input {
   padding: 0 1px;
 }
 
+/* 윤달 칸은 그 해·달에 윤달이 있을 때만 보여 준다 (flex가 hidden을 덮지 않게) */
+.profile-field[hidden] {
+  display: none;
+}
+
 .profile-hint {
   position: relative;
   z-index: 2;

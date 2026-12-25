@@ -55,6 +55,8 @@
   const PROFILE_STORAGE_KEY = 'ai-shrine:guest-profile';
   /* 사주 계산은 만세력 라이브러리(한국천문연구원 데이터)가 맡는다. 기획 원칙: 계산은 코드, 해석은 자료 */
   const SAJU_LIB_URL = 'https://cdn.jsdelivr.net/npm/manseryeok@2.0.0/+esm';
+  /* 음력→양력 변환(윤달 구분)은 한국천문연구원(KARI) 표를 담은 이 라이브러리가 맡는다 */
+  const LUNAR_LIB_URL = 'https://cdn.jsdelivr.net/npm/korean-lunar-calendar@0.4.0/dist/korean-lunar-calendar.mjs';
 
   /* 선녀보살 시스템 프롬프트 v11 — 12-26: "심리 상담 같다"는 피드백 반영.
      점집 순서(먼저 찍기 → 사주 근거 → 확인형 단정)를 세우고 질문·상담사 말투를 줄임. */
@@ -262,6 +264,8 @@
   const birthCalendarSelect = $('birth-calendar');
   const birthHourSelect = $('birth-hour');
   const birthMinuteSelect = $('birth-minute');
+  const birthLeapField = $('birth-leap-field');
+  const birthLeapSelect = $('birth-leap');
   const birthGenderSelect = $('birth-gender');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
 
@@ -2265,12 +2269,53 @@
     return String(value).padStart(2, '0');
   }
 
-  /* 달마다 있는 날 수만큼만 '일'을 연다. 음력은 한 달이 29·30일이라 넉넉히 30일까지 연다 */
+  /* 음력 해·달에 윤달이 있는지. 달력 라이브러리가 아직 없으면 false */
+  function hasLeapMonth(year, month) {
+    if (!lunarCalendar || !year || !month) return false;
+    try {
+      return new lunarCalendar().setLunarDate(year, month, 1, true) === true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /* 음력 한 달은 29일 아니면 30일이다. 30일이 없으면 29일까지 연다 */
+  function lunarMonthDayCount(year, month, leap) {
+    if (!lunarCalendar || !year || !month) return 30;
+    try {
+      return new lunarCalendar().setLunarDate(year, month, 30, leap) ? 30 : 29;
+    } catch (error) {
+      return 30;
+    }
+  }
+
+  /* 달마다 있는 날 수만큼만 '일'을 연다. 음력은 그 달의 윤달 여부까지 따진다 */
   function birthDayCount(year, month) {
-    if (!month) return 31;
-    if (birthCalendarSelect && birthCalendarSelect.value === '음력') return 30;
-    if (!year) return 31;
+    const isLunar = birthCalendarSelect && birthCalendarSelect.value === '음력';
+    if (isLunar) {
+      if (!month) return 30;
+      const leap = birthLeapSelect ? birthLeapSelect.value === 'true' : false;
+      return lunarMonthDayCount(year, month, leap);
+    }
+    if (!month || !year) return 31;
     return new Date(year, month, 0).getDate();
+  }
+
+  /* 음력 + 그 해·달에 윤달이 있을 때만 '평달/윤달' 칸을 보여 준다. 아니면 숨기고 평달로 둔다 */
+  function syncLeapField() {
+    if (!birthLeapField || !birthLeapSelect) return;
+    const isLunar = birthCalendarSelect && birthCalendarSelect.value === '음력';
+    const year = birthYearSelect ? Number(birthYearSelect.value) || 0 : 0;
+    const month = birthMonthSelect ? Number(birthMonthSelect.value) || 0 : 0;
+    const show = isLunar && hasLeapMonth(year, month);
+    birthLeapField.hidden = !show;
+    if (!show) birthLeapSelect.value = 'false';
+  }
+
+  /* 윤달 칸을 먼저 맞춘 다음 '일' 목록을 다시 채운다 */
+  function syncBirthFields(keepValue) {
+    syncLeapField();
+    syncBirthDays(keepValue);
   }
 
   function syncBirthDays(keepValue) {
@@ -2313,7 +2358,7 @@
       for (let m = 0; m <= 59; m += 1) minutes.push(`<option value="${m}">${pad2(m)}분</option>`);
       birthMinuteSelect.innerHTML = minutes.join('');
     }
-    syncBirthDays();
+    syncBirthFields();
   }
 
   function saveProfile() {
@@ -2322,9 +2367,11 @@
     const day = birthDaySelect ? birthDaySelect.value : '';
     const hour = birthHourSelect ? birthHourSelect.value : '';
     const minute = birthMinuteSelect ? birthMinuteSelect.value : '';
+    const calendar = birthCalendarSelect ? birthCalendarSelect.value : '양력';
     const profile = {
       date: year && month && day ? `${year}-${pad2(month)}-${pad2(day)}` : '',
-      calendar: birthCalendarSelect ? birthCalendarSelect.value : '양력',
+      calendar,
+      leap: calendar === '음력' && birthLeapSelect ? birthLeapSelect.value === 'true' : false,
       time: hour !== '' && minute !== '' ? `${pad2(hour)}:${pad2(minute)}` : '',
       gender: birthGenderSelect ? birthGenderSelect.value : '',
     };
@@ -2338,11 +2385,13 @@
   function applyStoredProfile() {
     const profile = readStoredProfile();
     const parts = String(profile.date || '').split('-').map(Number);
+    if (birthCalendarSelect) birthCalendarSelect.value = profile.calendar === '음력' ? '음력' : '양력';
     if (birthYearSelect) birthYearSelect.value = parts[0] ? String(parts[0]) : '';
     if (birthMonthSelect) birthMonthSelect.value = parts[1] ? String(parts[1]) : '';
+    syncLeapField();
+    if (birthLeapSelect && !birthLeapField.hidden && profile.leap === true) birthLeapSelect.value = 'true';
     syncBirthDays(parts[2] || 0);
     if (birthDaySelect) birthDaySelect.value = parts[2] ? String(parts[2]) : '';
-    if (birthCalendarSelect) birthCalendarSelect.value = profile.calendar === '음력' ? '음력' : '양력';
     const timeParts = String(profile.time || '').split(':').map(Number);
     const hasTime = Boolean(profile.time) && timeParts.length === 2 && Number.isFinite(timeParts[0]) && Number.isFinite(timeParts[1]);
     if (birthHourSelect) birthHourSelect.value = hasTime ? String(timeParts[0]) : '';
@@ -2359,18 +2408,42 @@
     const [year, month, day] = String(profile.date).split('-').map(Number);
     if (!year || !month || !day) return null;
     const calendar = profile.calendar === '음력' ? '음력' : '양력';
+    const isLunar = calendar === '음력';
+    const leap = isLunar && profile.leap === true;
     const timeParts = profile.time ? profile.time.split(':').map(Number) : null;
     const gender = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
 
     try {
+      /* 음력이면 먼저 양력으로 바꾼다(윤달 포함). 만세력 라이브러리는 윤달을 몰라서 양력으로만 넘긴다.
+         변환 라이브러리가 없으면 평달만 예전처럼 isLunar로 넘기고, 윤달이면 계산을 포기한다 */
+      let calcYear = year;
+      let calcMonth = month;
+      let calcDay = day;
+      let isLunarForLib = isLunar;
+      let solarText = '';
+      if (isLunar) {
+        if (lunarCalendar) {
+          const cal = new lunarCalendar();
+          if (!cal.setLunarDate(year, month, day, leap)) return null;
+          const solar = cal.getSolarCalendar();
+          calcYear = solar.year;
+          calcMonth = solar.month;
+          calcDay = solar.day;
+          isLunarForLib = false;
+          solarText = `양력 ${calcYear}년 ${calcMonth}월 ${calcDay}일`;
+        } else if (leap) {
+          return null;
+        }
+      }
+
       /* 시각을 모르면 정오로 계산해 연·월·일주만 쓰고 시주는 뺀다 */
       const result = sajuLib.calculateFourPillars({
-        year,
-        month,
-        day,
+        year: calcYear,
+        month: calcMonth,
+        day: calcDay,
         hour: timeParts ? timeParts[0] : 12,
         minute: timeParts ? timeParts[1] || 0 : 0,
-        isLunar: calendar === '음력',
+        isLunar: isLunarForLib,
         gender: gender || undefined,
       });
       let pillars = result.toString();
@@ -2418,6 +2491,8 @@
         month,
         day,
         calendar,
+        leap,
+        solarText,
         timeText: profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름',
         pillars,
         dayElement: result.dayElement.stem,
@@ -2439,6 +2514,7 @@
     const [year, month, day] = String(profile.date).split('-').map(Number);
     if (!year || !month || !day) return '';
     const calendar = profile.calendar === '음력' ? '음력' : '양력';
+    const calendarLabel = calendar === '음력' ? (profile.leap === true ? '음력 윤달' : '음력') : '양력';
     const timeText = profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름';
 
     const info = computeSajuInfo();
@@ -2457,7 +2533,8 @@
       if (info.yearLuck) sajuText += ` 올해 세운: ${info.yearLuck}${info.todayDay ? `, 오늘 일진: ${info.todayDay}` : ''}.`;
     }
 
-    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendar}) 태생. ${timeText}.${sajuText}\n첫 점사에 이 사주 근거(일간·많은/없는 오행·십신·대운·세운·오늘 일진) 중 하나를 붙여 찍는다. 같은 근거를 매 답변에 되풀이하지는 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않고, 주어지지 않은 것(신살 등)은 지어내지 않는다.`;
+    const solarNote = info && info.solarText ? ` (${info.solarText} 환산)` : '';
+    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendarLabel}) 태생${solarNote}. ${timeText}.${sajuText}\n첫 점사에 이 사주 근거(일간·많은/없는 오행·십신·대운·세운·오늘 일진) 중 하나를 붙여 찍는다. 같은 근거를 매 답변에 되풀이하지는 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않고, 주어지지 않은 것(신살 등)은 지어내지 않는다.`;
   }
 
   /* 질문 낱말 → 해석 카드 주제 */
@@ -2743,6 +2820,22 @@
       });
   }
 
+  /* 음력→양력 변환(윤달 구분) 라이브러리. 늦게 도착하면 그때 윤달 칸과 '일' 목록을 다시 맞춘다 */
+  let lunarCalendar = null;
+  function loadLunarCalendar() {
+    import(LUNAR_LIB_URL)
+      .then((mod) => {
+        lunarCalendar = mod.default || mod.KoreanLunarCalendar || mod;
+      })
+      .catch(() => {
+        lunarCalendar = null;
+      })
+      .then(() => {
+        /* 음력 라이브러리가 늦게 와서 윤달 칸을 그때 보여 줄 수 있다: 저장된 값에서 다시 채운다 */
+        if (birthYearSelect) applyStoredProfile();
+      });
+  }
+
   function clearConversationLog() {
     const now = Date.now();
     if (now > clearArmedUntil) {
@@ -2767,16 +2860,21 @@
 
     if (logExportBtn) logExportBtn.addEventListener('click', () => exportConversationLog());
     if (logClearBtn) logClearBtn.addEventListener('click', clearConversationLog);
-    [birthCalendarSelect, birthGenderSelect].forEach((el) => {
-      if (el) el.addEventListener('change', saveProfile);
-    });
-    /* 년·월을 바꾸면 그 달에 있는 '일'만 다시 채우고, 바뀐 날짜를 저장한다 */
+    if (birthGenderSelect) birthGenderSelect.addEventListener('change', saveProfile);
+    /* 년·월·달력을 바꾸면 윤달 칸과 그 달에 있는 '일'만 다시 맞춘 다음 저장한다 */
     [birthYearSelect, birthMonthSelect, birthCalendarSelect].forEach((el) => {
-      if (el) el.addEventListener('change', () => syncBirthDays());
+      if (el) el.addEventListener('change', () => {
+        syncBirthFields();
+        saveProfile();
+      });
     });
-    [birthYearSelect, birthMonthSelect, birthDaySelect].forEach((el) => {
-      if (el) el.addEventListener('change', saveProfile);
-    });
+    if (birthLeapSelect) {
+      birthLeapSelect.addEventListener('change', () => {
+        syncBirthDays();
+        saveProfile();
+      });
+    }
+    if (birthDaySelect) birthDaySelect.addEventListener('change', saveProfile);
     /* 시만 고르고 분은 비워 두면 00분으로 맞춰 둔다 */
     if (birthHourSelect) {
       birthHourSelect.addEventListener('change', () => {
@@ -2878,6 +2976,7 @@
     populateBirthSelects();
     applyStoredProfile();
     loadSajuLib();
+    loadLunarCalendar();
     randomizeBreathing();
     warmPhotoLayers();
     startBlinkLoop();
