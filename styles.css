@@ -23,10 +23,10 @@
   --mist-400: #96a4c2;
   --mist-500: #7888ab;
 
-  /* 글꼴: UI는 Pretendard, 제목과 자막은 고운바탕 */
+  /* 글꼴: 경쟁사 4곳 모두처럼 산세리프(Pretendard) 하나만 쓴다. --font-display는 옛 코드 호환용 */
   --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
-  --font-display: "Gowun Batang", "Nanum Myeongjo", "Batang", "바탕", serif;
+  --font-display: var(--font-ui);
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --shell-w: 410px;
@@ -3082,8 +3082,9 @@ select.profile-input {
 }
 
 /* ══════════════════════════════════════════════
-   밝은 테마 — Stitch 디자인 시스템 "신당 종이" 반영
-   종이처럼 흰 바탕 · 고운바탕 제목 · 잔잔한 먹빛 글자 · 앰버 포인트 하나
+   밝은 테마 — 경쟁사 4곳 디자인 조사 + Stitch "신당 종이" 반영
+   Pretendard 하나 · 무채색 종이 바탕 · 앰버 포인트 하나 · 진한 먹빛 CTA 하나
+   4px 배수 간격 · 카드 16px / 버튼 12px / 칩 pill
    통화 화면(선녀보살)은 밤 그대로 둔다
    ══════════════════════════════════════════════ */
 
@@ -3118,22 +3119,22 @@ select.profile-input {
 .start-screen .seal {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #1c1917;
   color: #fafaf9;
-  font-size: 18px;
+  font-size: 17px;
   transform: none;
-  box-shadow: 0 2px 8px rgba(28, 25, 23, 0.18);
+  box-shadow: none;
 }
 
 .start-screen .brand-title {
-  font-size: 19px;
+  font-size: 18px;
   letter-spacing: -0.02em;
   color: #0f172a;
 }
 
 .start-screen .brand-sub {
-  margin-top: 1px;
+  margin-top: 2px;
   font-size: 11px;
   font-weight: 400;
   color: #78716c;
@@ -3145,7 +3146,7 @@ select.profile-input {
   background: #ffffff;
   color: #334155;
   font-size: 12.5px;
-  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.04);
+  box-shadow: none;
 }
 
 .start-screen .profile-chip .icon {
@@ -3186,11 +3187,11 @@ select.profile-input {
 .start-screen .today-card {
   overflow: hidden;
   margin-top: 12px;
-  padding: 20px 20px 18px;
-  border-radius: 24px;
+  padding: 20px 18px 18px;
+  border-radius: 16px;
   border: 1px solid #e7e5e4;
   background: #ffffff;
-  box-shadow: 0 2px 16px -6px rgba(28, 33, 48, 0.06);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
 }
 
 .start-screen .today-card::before {
@@ -3213,16 +3214,16 @@ select.profile-input {
 }
 
 .start-screen .today-headline {
-  margin-top: 14px;
-  font-size: clamp(22px, 6.2vw, 25px);
-  line-height: 1.45;
+  margin-top: 12px;
+  font-size: clamp(21px, 6vw, 23px);
+  line-height: 1.4;
   letter-spacing: -0.02em;
   color: #0f172a;
   text-shadow: none;
 }
 
 .start-screen .today-line {
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 14px;
   line-height: 1.65;
   color: #57534e;
@@ -3230,9 +3231,9 @@ select.profile-input {
 
 .start-screen .today-luck {
   margin-top: 16px;
-  padding-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid #f0ede9;
-  gap: 10px;
+  gap: 8px;
 }
 
 .start-screen .luck-relation {
@@ -3266,8 +3267,8 @@ select.profile-input {
 
 .start-screen .today-empty {
   margin-top: 16px;
-  padding: 13px 14px;
-  border-radius: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
   border: 1px solid #e7e5e4;
   background: #faf9f7;
 }
@@ -3280,6 +3281,7 @@ select.profile-input {
 
 .start-screen .btn-ghost {
   border-color: #d6d3d1;
+  border-radius: 10px;
   background: #ffffff;
   color: #334155;
   font-weight: 500;
@@ -3300,7 +3302,7 @@ select.profile-input {
 }
 
 .start-screen .home-section + .home-section {
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .start-screen .section-label {
@@ -3317,20 +3319,20 @@ select.profile-input {
 }
 
 .start-screen .link-btn {
-  color: #78716c;
+  color: #57534e;
   font-size: 13px;
   font-weight: 500;
 }
 
 .start-screen .link-btn:hover {
-  color: #1c2130;
+  color: #1c1917;
 }
 
 .start-screen .empty-note {
   padding: 16px;
-  border-radius: 18px;
+  border-radius: 16px;
   border: 1px dashed #d6d3d1;
-  background: rgba(255, 255, 255, 0.55);
+  background: #ffffff;
 }
 
 .start-screen .empty-note p {
@@ -3340,12 +3342,12 @@ select.profile-input {
 }
 
 .start-screen .brief-pillars {
-  gap: 7px;
+  gap: 8px;
 }
 
 .start-screen .brief-pillar {
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: 8px;
   border-color: #e7e5e4;
   background: #ffffff;
   color: #1c1917;
@@ -3370,7 +3372,7 @@ select.profile-input {
 
 .start-screen .brief-lines {
   margin-top: 12px;
-  gap: 6px;
+  gap: 4px;
 }
 
 .start-screen .brief-line {
@@ -3384,8 +3386,9 @@ select.profile-input {
 }
 
 .start-screen .consult-lead {
-  font-size: 20px;
-  line-height: 1.5;
+  font-size: 18px;
+  line-height: 1.45;
+  letter-spacing: -0.02em;
   color: #0f172a;
 }
 
@@ -3396,36 +3399,37 @@ select.profile-input {
   color: #78716c;
 }
 
-/* 상담 문: 참고 화면의 짙은 초록 + 금빛 배너 느낌을 버튼 하나에만 얹는다 */
+/* 주 행동 버튼은 모두 같은 먹빛(짙은 검정) 하나 — 홈·전화·저장 공통 */
 .start-screen .btn-door {
-  min-height: 58px;
+  min-height: 52px;
   padding: 6px 16px;
   gap: 10px;
   border-color: transparent;
-  background: linear-gradient(135deg, #052e2b 0%, #134e4a 100%);
+  border-radius: 12px;
+  background: #1c1917;
   color: #fafaf9;
-  box-shadow: 0 6px 18px rgba(2, 44, 34, 0.18);
+  box-shadow: none;
 }
 
 .start-screen .btn-door:hover {
   border-color: transparent;
-  background: linear-gradient(135deg, #063a35 0%, #17605a 100%);
+  background: #292524;
 }
 
 .start-screen .door-icon {
   width: 28px;
   height: 28px;
   background: transparent;
-  color: #e7e5e4;
+  color: #d6d3d1;
 }
 
 .start-screen .door-text {
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .start-screen .door-chevron {
-  color: #d6d3d1;
+  color: #a8a29e;
 }
 
 .start-screen .disclaimer {
@@ -3445,7 +3449,7 @@ select.profile-input {
 }
 
 .start-screen .view-title {
-  font-size: 28px;
+  font-size: 26px;
   letter-spacing: -0.025em;
   color: #0f172a;
 }
@@ -3460,32 +3464,32 @@ select.profile-input {
 /* ── 상담: 분야·상담사 ── */
 
 .start-screen .cat-section {
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .start-screen .cat-grid {
-  gap: 10px 8px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .start-screen .cat-btn {
-  gap: 7px;
-  min-height: 104px;
+  gap: 8px;
+  min-height: 100px;
 }
 
 .start-screen .cat-icon {
-  width: 68px;
-  height: 68px;
-  border-radius: 20px;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
   border-color: #e7e5e4;
   background: #ffffff;
   color: #a8a29e;
-  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.04);
+  box-shadow: none;
 }
 
 .start-screen .cat-icon .icon {
-  width: 26px;
-  height: 26px;
+  width: 25px;
+  height: 25px;
 }
 
 .start-screen .cat-btn:not(:disabled):hover .cat-icon {
@@ -3497,7 +3501,7 @@ select.profile-input {
   border-color: #e3bd83;
   background: #fdf6ea;
   color: #b8730f;
-  box-shadow: 0 2px 8px rgba(199, 130, 28, 0.1);
+  box-shadow: none;
 }
 
 .start-screen .cat-name {
@@ -3538,19 +3542,19 @@ select.profile-input {
 }
 
 .start-screen .counselor-section {
-  margin-top: 24px;
+  margin-top: 20px;
   padding-top: 20px;
   border-top-color: rgba(28, 25, 23, 0.08);
 }
 
 .start-screen .counselor-card {
-  gap: 16px;
+  gap: 14px;
   margin-top: 12px;
-  padding: 18px;
-  border-radius: 24px;
+  padding: 16px;
+  border-radius: 16px;
   border-color: #e7e5e4;
   background: #ffffff;
-  box-shadow: 0 2px 16px -6px rgba(28, 33, 48, 0.06);
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
 }
 
 .start-screen .counselor-card::before {
@@ -3558,15 +3562,15 @@ select.profile-input {
 }
 
 .start-screen .counselor-portrait {
-  width: 100px;
-  height: 178px;
-  border-radius: 16px;
+  width: 96px;
+  height: 170px;
+  border-radius: 12px;
   background: #f4f1ec;
   overflow: hidden;
 }
 
 .start-screen .counselor-name {
-  font-size: 22px;
+  font-size: 20px;
   color: #0f172a;
 }
 
@@ -3585,7 +3589,7 @@ select.profile-input {
 }
 
 .start-screen .counselor-state {
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 12.5px;
   font-weight: 600;
   color: #b8730f;
@@ -3599,21 +3603,22 @@ select.profile-input {
 .start-screen .btn-start {
   min-height: 50px;
   margin-top: 12px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #d18c24 0%, #bd7813 100%);
-  color: #fffaf2;
+  border-radius: 12px;
+  background: #1c1917;
+  color: #fafaf9;
   font-size: 14.5px;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(199, 130, 28, 0.22);
+  box-shadow: none;
 }
 
 .start-screen .btn-start:hover {
-  box-shadow: 0 6px 16px rgba(199, 130, 28, 0.28);
+  background: #292524;
+  box-shadow: none;
 }
 
 .start-screen .counselor-row {
   gap: 12px;
-  padding: 14px 2px;
+  padding: 12px 2px;
 }
 
 .start-screen .counselor-row + .counselor-row {
@@ -3623,7 +3628,7 @@ select.profile-input {
 .start-screen .counselor-seal {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: 8px;
   border-color: #e7e5e4;
   background: #ffffff;
   color: #78716c;
@@ -3662,10 +3667,10 @@ select.profile-input {
 /* ── 기록 ── */
 
 .start-screen .record-empty {
-  padding: 18px;
-  border-radius: 18px;
+  padding: 16px;
+  border-radius: 16px;
   border: 1px dashed #d6d3d1;
-  background: rgba(255, 255, 255, 0.55);
+  background: #ffffff;
   color: #78716c;
   font-size: 13px;
 }
@@ -3696,6 +3701,7 @@ select.profile-input {
 
 .start-screen .look-switch {
   border-color: #e7e5e4;
+  border-radius: 10px;
   background: #f1efec;
 }
 
@@ -3705,8 +3711,8 @@ select.profile-input {
 
 .start-screen .look-option[aria-pressed="true"] {
   background: #ffffff;
-  color: #9a5b0c;
-  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.1);
+  color: #1c1917;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.12);
 }
 
 .start-screen .look-option:hover {
@@ -3715,14 +3721,15 @@ select.profile-input {
 
 .start-screen .btn-line {
   border-color: #e7e5e4;
+  border-radius: 10px;
   background: #ffffff;
   color: #44403c;
   font-weight: 500;
-  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.04);
+  box-shadow: none;
 }
 
 .start-screen .btn-line:hover {
-  border-color: #d6d3d1;
+  border-color: #a8a29e;
   color: #1c1917;
 }
 
@@ -3752,8 +3759,9 @@ select.profile-input {
 
 .start-screen .pillar {
   border-color: #e7e5e4;
+  border-radius: 12px;
   background: #ffffff;
-  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.04);
+  box-shadow: none;
 }
 
 .start-screen .pillar small {
@@ -3779,6 +3787,7 @@ select.profile-input {
 
 .start-screen .saju-day-char {
   border: 1px solid #e7e5e4;
+  border-radius: 12px;
   background: #ffffff;
   color: #1c1917;
   box-shadow: none;
@@ -3907,6 +3916,7 @@ select.profile-input {
 
 .start-screen .profile-sheet {
   border-top-color: #e7e5e4;
+  border-radius: 20px 20px 0 0;
   background: #ffffff;
   box-shadow: 0 -16px 40px rgba(28, 25, 23, 0.16);
 }
@@ -3929,6 +3939,7 @@ select.profile-input {
 
 .start-screen .profile-field {
   border-color: #e7e5e4;
+  border-radius: 10px;
   background: #ffffff;
   box-shadow: none;
 }
@@ -3948,11 +3959,11 @@ select.profile-input {
 
 .start-screen .btn-sheet-done {
   min-height: 50px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #d18c24 0%, #bd7813 100%);
-  color: #fffaf2;
+  border-radius: 12px;
+  background: #1c1917;
+  color: #fafaf9;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(199, 130, 28, 0.22);
+  box-shadow: none;
 }
 
 /* ───────────── 화면 크기 대응 ───────────── */
