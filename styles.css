@@ -337,7 +337,7 @@ h2 {
 
 /* 흔들 때 손(막대를 쥔 곳)이 축이 되도록(이미지 상자 기준 %) */
 .rig-arm-bell .rig-arm-img {
-  transform-origin: 74.2% 40.6%;
+  transform-origin: 70% 42%;
 }
 
 /* 표정 조각: 기본은 숨기고 data 속성 값에 맞는 조각 하나만 켠다 */
