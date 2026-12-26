@@ -447,11 +447,11 @@
     'mouth-smile': [242, 540, 273, 155],
     'hair-side': [176, 274, 401, 355],
     'hair-front': [176, 211, 401, 303],
-    /* 책상 앞가림(빈 책상)과 책상 위에 팔 얹은 기본 자세. 아래 1060~1344 구간을 덮는다 */
-    desk: [0, 1000, 756, 344],
+    /* 책상 위에 두 팔을 얹은 기본 자세와, 방울 들 때 오른손만 책상에 둔 자세. 아래 1060~1344 구간 */
     rest: [0, 1060, 756, 284],
-    /* 방울을 위로 든 자세(방울 뭉치가 손 위): 손이 막대를 자연스럽게 쥔 파츠 */
-    'arm-bell': [0, 570, 256, 648],
+    bellpose: [0, 1060, 756, 284],
+    /* 방울을 위로 든 왼팔(방울 뭉치가 손 위): 손이 막대를 자연스럽게 쥔 파츠 */
+    'arm-bell': [0, 600, 256, 505],
   });
 
   /* 감정별 표정 세트: 입은 말하지 않을 때만 이 값을 쓴다 */
@@ -481,7 +481,7 @@
     img.className = `rig-layer ${className}`;
     img.dataset.rig = name;
     /* 방울 모양을 바꾼 조각은 캐시된 옛 그림이 남지 않게 버전을 붙인다 */
-    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=6' : ''}`;
+    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=7' : ''}`;
     img.alt = '';
     img.draggable = false;
     img.decoding = 'async';
@@ -536,9 +536,9 @@
       add(head, 'hair-front', 'rig-hair rig-hair-front');
       upper.appendChild(head);
 
-      /* 책상 앞가림(빈 책상) → 책상 위에 팔 얹은 기본 자세 → 방울 들 때만 올라오는 팔 */
-      add(frame, 'desk', 'rig-desk');
+      /* 기본 자세(팔 얹음) → 방울 들 때의 자세(오른손은 책상 위, 왼손만 방울 듦) → 방울 든 왼팔 */
       add(frame, 'rest', 'rig-rest');
+      add(frame, 'bellpose', 'rig-bellpose');
 
       const arm = document.createElement('div');
       arm.className = 'rig-arm rig-arm-bell';

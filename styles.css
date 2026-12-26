@@ -321,13 +321,18 @@ h2 {
   transition: none;
 }
 
-/* 책상 위에 팔 얹은 기본 자세. 방울을 드는 순간에만 잠깐 숨겨 빈 책상으로 바뀐다 */
-.rig-rest {
-  transition: opacity 120ms ease-out;
+/* 평소: 책상 위에 두 팔 얹은 자세. 방울 들 때: 오른손은 책상 위 그대로, 왼손만 방울을 든 자세.
+   중간에 투명하게 겹쳐 보이지 않도록 즉시 바꾼다 */
+.rig-bellpose {
+  opacity: 0;
 }
 
 .photo-portrait[data-prop="bell"] .rig-rest {
   opacity: 0;
+}
+
+.photo-portrait[data-prop="bell"] .rig-bellpose {
+  opacity: 1;
 }
 
 /* 방울 든 팔은 평소 내려놓은 상태(투명). 방울을 들 때만 잠깐 보이고 다시 사라진다 */
@@ -335,7 +340,6 @@ h2 {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 120ms ease-out;
   will-change: transform;
   pointer-events: none;
 }
@@ -346,7 +350,7 @@ h2 {
 
 /* 흔들 때 손(막대를 쥔 곳)이 축이 되도록(이미지 상자 기준 %) */
 .rig-arm-bell .rig-arm-img {
-  transform-origin: 70% 42%;
+  transform-origin: 59% 55%;
 }
 
 /* 표정 조각: 기본은 숨기고 data 속성 값에 맞는 조각 하나만 켠다 */
