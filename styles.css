@@ -242,31 +242,13 @@ h2 {
   animation: lanternSway 5.6s ease-in-out infinite alternate;
 }
 
-/* ───────────── 반실사 초상화 (사진 레이어) ─────────────
-   원본 사진 위에 '입 다문 / 입 크게 벌린 / 눈 감은' 변형을 겹쳐 두고,
-   CSS mask의 부드러운 타원으로 입·눈 주변만 보이게 한다.
-   좌표는 아래 변수만 고치면 되고, 값은 원본과 변형의 픽셀 차이를 재서 맞췄다. */
+/* ───────────── 반실사 초상화 (파츠 인형 리깅) ─────────────
+   선녀보살 상반신을 756×1344 원본 좌표 그대로 조각내어 겹쳐 놓는다.
+   조각의 자리(left/top/width/height %)는 app.js의 RIG_PARTS가 넣어 주고,
+   표정(눈썹·눈·입)은 data 속성으로 켜며, 고개·머리카락·팔은 CSS로 따로 움직인다. */
 
 .photo-portrait {
   --photo-ratio: 756 / 1344;
-
-  /* 입: 원본은 살짝 벌린 미소 → 말할 때 다문 입과 크게 벌린 입을 번갈아.
-     실제 입은 가로가 훨씬 길어서(약 170px) 가로로 넓고 세로로 얇은 타원을 쓴다.
-     좁은 타원이면 입꼬리가 잘려 입이 찌그러져 보인다 */
-  --mouth-cx: 53.3%;
-  --mouth-cy: 45.8%;
-  --mouth-rx: 13.2%;
-  --mouth-ry: 3.4%;
-  --mouth-solid: 74%;
-
-  /* 눈: 두 눈을 한 번에 덮는 가로로 긴 타원.
-     깜빡임 그림이 원본과 달라지는 부위는 x 266~494, y 455~493 (756x1344 기준) */
-  --eye-cx: 50.3%;
-  --eye-cy: 35.3%;
-  --eye-rx: 19%;
-  --eye-ry: 4%;
-  --eye-solid: 75%;
-
   --breathe-duration: 5s;
   --breathe-delay: 0s;
 
@@ -307,56 +289,122 @@ h2 {
   mask-composite: intersect;
 }
 
-/* 몸짓: 앉아서 대화하듯 아주 작게 끄덕이거나 기울인다.
-   그림 한 장을 통째로 조금 움직여 살아 있는 느낌만 준다 (팔·어깨 개별 동작은 파츠 분리 필요) */
-.photo-portrait.gesture-nod .photo-frame {
-  animation: photoNod 0.8s cubic-bezier(0.33, 0, 0.2, 1) both;
-}
-
-.photo-portrait.gesture-tilt .photo-frame {
-  animation: photoTilt 2s cubic-bezier(0.33, 0, 0.2, 1) both;
-}
-
-.photo-layer {
+/* 파츠 한 조각 */
+.rig-layer {
   position: absolute;
-  inset: 0;
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  max-width: none;
+  pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
 }
 
-/* 변형 레이어는 필요할 때만 켠다. 입·눈은 빠르게 바뀌므로 겹침 없이 즉시 전환한다 */
-.photo-mouth,
-.photo-blink {
+/* 목을 축으로 머리(얼굴·머리카락)만 따로 움직이는 묶음 */
+.rig-head {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 68%;
+  transition: transform 420ms cubic-bezier(0.33, 0, 0.2, 1);
+  will-change: transform;
+}
+
+/* 양팔도 어깨를 축으로 미세하게만 움직인다 */
+.rig-arm {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.rig-arm-bell {
+  transform-origin: 26% 62%;
+}
+
+.rig-arm-fan {
+  transform-origin: 70% 60%;
+}
+
+/* 표정 조각: 기본은 숨기고 data 속성 값에 맞는 조각 하나만 켠다 */
+.rig-eye,
+.rig-brow,
+.rig-mouth {
   opacity: 0;
+}
+
+.rig-eye,
+.rig-brow {
+  transition: opacity 80ms ease;
+}
+
+.rig-mouth {
+  /* 입 모양은 빠르게 바뀌므로 겹쳐 보이지 않게 즉시 바꾼다 */
   transition: none;
 }
 
-/* 표정·소품 레이어: 조건에 맞는 그림 하나만 부드럽게 켠다.
-   표정 그림은 얼굴 전체라 두 표정이 오래 겹치면 눈·입이 이중으로 보이므로 짧게 바꾼다 */
-.photo-expr,
-.photo-prop {
-  opacity: 0;
-  transition: opacity 180ms ease;
-}
-
-.photo-portrait[data-emotion="laugh"] .photo-expr[data-expr-layer="laugh"],
-.photo-portrait[data-emotion="stern"] .photo-expr[data-expr-layer="stern"],
-.photo-portrait[data-emotion="surprise"] .photo-expr[data-expr-layer="surprise"],
-.photo-portrait[data-emotion="playful"] .photo-expr[data-expr-layer="playful"],
-.photo-portrait[data-emotion="worry"] .photo-expr[data-expr-layer="worry"],
-.photo-portrait[data-prop="bell"] .photo-prop[data-prop-layer="bell"],
-.photo-portrait[data-prop="fan"] .photo-prop[data-prop-layer="fan"] {
+.photo-portrait[data-eyes="half"] .rig-eye-half,
+.photo-portrait[data-eyes="smile"] .rig-eye-smile,
+.photo-portrait[data-eyes="closed"] .rig-eye-closed,
+.photo-portrait[data-blink="true"] .rig-eye-closed,
+.photo-portrait[data-brows="laugh"] .rig-brow-laugh,
+.photo-portrait[data-brows="worry"] .rig-brow-worry,
+.photo-portrait[data-brows="serious"] .rig-brow-serious,
+.photo-portrait[data-mouth="a"] .rig-mouth-a,
+.photo-portrait[data-mouth="e"] .rig-mouth-e,
+.photo-portrait[data-mouth="i"] .rig-mouth-i,
+.photo-portrait[data-mouth="o"] .rig-mouth-o,
+.photo-portrait[data-mouth="u"] .rig-mouth-u,
+.photo-portrait[data-mouth="half"] .rig-mouth-half,
+.photo-portrait[data-mouth="smile"] .rig-mouth-smile {
   opacity: 1;
 }
 
-/* 표정 그림이 켜진 동안은 입 레이어를 끈다 (표정 그림의 입과 겹치지 않게).
-   단 말하는 중에는 움직이는 입 레이어를 그대로 보여 준다 */
-.photo-portrait:not([data-emotion="calm"]):not(.is-speaking) .photo-mouth {
-  opacity: 0 !important;
+/* 시선: 눈동자가 아주 천천히 좌우로 아주 조금 움직인다 */
+.rig-iris {
+  animation: rigGaze 9.5s ease-in-out infinite;
+}
+
+/* 머리카락 끝의 잔물결: 아주 작게 흔들린다 */
+.rig-hair-front,
+.rig-hair-side,
+.rig-hair-back {
+  transform-origin: 50% 10%;
+  animation: rigHairSway 6.4s ease-in-out infinite alternate;
+}
+
+.rig-hair-side {
+  animation-duration: 7.6s;
+  animation-delay: -2.2s;
+}
+
+.rig-hair-back {
+  animation-duration: 8.6s;
+  animation-delay: -4.1s;
+}
+
+/* 팔: 평소에는 숨쉬는 리듬에 맞춰 아주 조금씩 오르내린다 */
+.rig-arm-bell {
+  animation: rigArmBellIdle 6.8s ease-in-out infinite alternate;
+}
+
+.rig-arm-fan {
+  animation: rigArmFanIdle 5.4s ease-in-out infinite alternate;
+}
+
+/* 말하는 동안 부채를 천천히 흔들고, 신내림 때 방울을 빠르게 흔든다 */
+.photo-portrait[data-prop="fan"] .rig-arm-fan {
+  animation: rigFanWave 1.9s ease-in-out infinite;
+}
+
+.photo-portrait[data-prop="bell"] .rig-arm-bell {
+  animation: rigBellShake 0.42s ease-in-out infinite;
+}
+
+/* 몸짓: 끄덕이면 머리가 살짝 내려오고, 기울이면 목을 축으로 기운다 */
+.photo-portrait.gesture-nod .rig-head {
+  animation: rigNod 0.8s cubic-bezier(0.33, 0, 0.2, 1) both;
+}
+
+.photo-portrait.gesture-tilt .rig-head {
+  animation: rigTilt 2s cubic-bezier(0.33, 0, 0.2, 1) both;
 }
 
 /* 촛불이 살아 있는 느낌: 불꽃 자리에 따뜻한 빛을 얹고 천천히 흔든다 */
@@ -414,52 +462,11 @@ h2 {
   }
 }
 
-/* 부채 그림 자체가 이미 기울어져 있으므로 레이어를 통째로 흔들지 않는다.
-   (전체 얼굴 그림을 회전시키면 얼굴이 좌우로 흔들려 보인다) */
-
 /* 움직임 줄이기를 원하면 촛불 흔들림을 끈다 */
 @media (prefers-reduced-motion: reduce) {
   .candle-glow {
     animation: none;
   }
-}
-
-.photo-mouth {
-  /* 입은 프레임이 빠르게 바뀌므로 겹침(번짐) 없이 즉시 바꾼다 */
-  transition: none;
-  -webkit-mask-image: radial-gradient(
-    ellipse var(--mouth-rx) var(--mouth-ry) at var(--mouth-cx) var(--mouth-cy),
-    #000 0%,
-    #000 var(--mouth-solid),
-    rgba(0, 0, 0, 0) 100%
-  );
-  mask-image: radial-gradient(
-    ellipse var(--mouth-rx) var(--mouth-ry) at var(--mouth-cx) var(--mouth-cy),
-    #000 0%,
-    #000 var(--mouth-solid),
-    rgba(0, 0, 0, 0) 100%
-  );
-}
-
-.photo-blink {
-  -webkit-mask-image: radial-gradient(
-    ellipse var(--eye-rx) var(--eye-ry) at var(--eye-cx) var(--eye-cy),
-    #000 0%,
-    #000 var(--eye-solid),
-    rgba(0, 0, 0, 0) 100%
-  );
-  mask-image: radial-gradient(
-    ellipse var(--eye-rx) var(--eye-ry) at var(--eye-cx) var(--eye-cy),
-    #000 0%,
-    #000 var(--eye-solid),
-    rgba(0, 0, 0, 0) 100%
-  );
-}
-
-.photo-portrait[data-mouth="closed"] .photo-mouth[data-mouth-layer="closed"],
-.photo-portrait[data-mouth="wide"] .photo-mouth[data-mouth-layer="wide"],
-.photo-portrait[data-blink="true"] .photo-blink {
-  opacity: 1;
 }
 
 /* 사진을 밤 조명에 얹히게: 얼굴 쪽은 등불빛으로 데우고 가장자리는 밤으로 죽인다
@@ -3019,20 +3026,55 @@ select.profile-input {
   50% { transform: scale(1.006) rotate(0.22deg); }
 }
 
-/* 끄덕임: 살짝 내려갔다 올라온다 */
-@keyframes photoNod {
-  0%, 100% { transform: scale(1) translateY(0) rotate(0deg); }
-  35% { transform: scale(0.998) translateY(0.8%) rotate(0.22deg); }
-  68% { transform: scale(1) translateY(0.3%) rotate(-0.08deg); }
+/* 머리 끄덕임: 목을 축으로 살짝 내려왔다 올라온다 */
+@keyframes rigNod {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(0.55%) rotate(-0.4deg); }
+  70% { transform: translateY(0.2%) rotate(0.2deg); }
 }
 
 /* 고개 기울임: 한쪽으로 기울었다가 천천히 돌아온다 */
-@keyframes photoTilt {
-  0% { transform: scale(1) translateY(0) rotate(0deg); }
-  20% { transform: scale(1.002) translateY(0.2%) rotate(1deg); }
-  62% { transform: scale(1.003) translateY(0.15%) rotate(0.85deg); }
-  86% { transform: scale(1.001) translateY(0) rotate(-0.12deg); }
-  100% { transform: scale(1) translateY(0) rotate(0deg); }
+@keyframes rigTilt {
+  0% { transform: rotate(0deg); }
+  22% { transform: rotate(2.4deg); }
+  62% { transform: rotate(2deg); }
+  88% { transform: rotate(-0.2deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes rigHairSway {
+  from { transform: rotate(-0.45deg); }
+  to { transform: rotate(0.45deg); }
+}
+
+@keyframes rigGaze {
+  0%, 100% { transform: translate(0, 0); }
+  22% { transform: translate(2.2%, 0); }
+  38% { transform: translate(2.2%, 0); }
+  56% { transform: translate(-1.8%, 0.5%); }
+  72% { transform: translate(-1.8%, 0.5%); }
+  88% { transform: translate(0, 0); }
+}
+
+@keyframes rigArmBellIdle {
+  from { transform: rotate(-0.5deg); }
+  to { transform: rotate(0.6deg); }
+}
+
+@keyframes rigArmFanIdle {
+  from { transform: rotate(-0.5deg); }
+  to { transform: rotate(0.7deg); }
+}
+
+@keyframes rigFanWave {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(-2.2deg) translateY(-0.3%); }
+  70% { transform: rotate(1.2deg); }
+}
+
+@keyframes rigBellShake {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
 }
 
 /* 신내림 흔들림: 크게 흔들다가 빠르게 잦아든다 */
@@ -4248,6 +4290,10 @@ select.profile-input {
     display: none;
   }
 
+  .rig-head,
+  .rig-arm,
+  .rig-hair,
+  .rig-iris,
   .photo-frame {
     animation: none !important;
   }

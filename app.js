@@ -359,10 +359,11 @@
     portraitEls.forEach((el) => {
       el.dataset.emotion = safeEmotion;
     });
-    /* 사진 초상화도 같은 감정 태그로 표정 그림을 바꾼다 */
+    /* 사진 초상화도 같은 감정 태그로 눈썹·눈·입 세트를 바꾼다 */
     photoEls.forEach((el) => {
       el.dataset.emotion = safeEmotion;
     });
+    applyRigExpression(safeEmotion);
   }
 
   function detectSafety(text) {
@@ -411,20 +412,137 @@
     else if (target.id === 'worry' || target.id === 'surprise' || target.id === 'stern') playGesture('tilt');
   }
 
-  /* ───────────── 5-1. 반실사 초상화(사진 레이어) ───────────── */
+  /* ───────────── 5-1. 파츠 인형(2D 리깅) ─────────────
+     상반신을 나눈 파츠를 원본 756×1344 좌표 그대로 겹쳐 놓는다.
+     표정(눈썹·눈·입)과 고개·머리카락·팔·부채·방울은 CSS로 따로 움직인다. */
 
-  /* 말하는 동안 '다문 입 ↔ 크게 벌린 입'을 번갈아 바꿀 간격.
-     음성 크기를 알 수 없어 사람 말의 빠르기에 맞춰 무작위로 오간다.
-     열린 쪽을 조금 더 길게, 가끔은 다문 채로 숨을 고른다 */
-  const MOUTH_FRAME_MS = Object.freeze({
-    openMin: 120,
-    openMax: 260,
-    shutMin: 70,
-    shutMax: 160,
-    restMin: 250,
-    restMax: 500,
-    restChance: 0.18,
+  const RIG_CANVAS = Object.freeze({ w: 756, h: 1344 });
+  /* [x, y, 너비, 높이] — 원본 756×1344 안에서 파츠가 차지하는 자리 */
+  const RIG_PARTS = Object.freeze({
+    bg: [0, 0, 756, 1344],
+    neck: [250, 635, 259, 284],
+    torso: [39, 642, 684, 702],
+    'hair-back': [152, 211, 434, 452],
+    head: [152, 211, 434, 730],
+    'eye-white': [262, 453, 233, 38],
+    iris: [275, 458, 207, 30],
+    'eyes-half': [233, 427, 290, 95],
+    'eyes-closed': [228, 381, 302, 149],
+    'eyes-smile': [231, 421, 294, 108],
+    'brows-laugh': [231, 374, 295, 113],
+    'brows-worry': [235, 356, 287, 109],
+    'brows-serious': [237, 370, 283, 118],
+    'mouth-a': [295, 553, 167, 155],
+    'mouth-e': [294, 555, 168, 113],
+    'mouth-i': [292, 561, 171, 97],
+    'mouth-o': [317, 561, 123, 136],
+    'mouth-u': [312, 563, 132, 130],
+    'mouth-half': [296, 558, 163, 115],
+    'mouth-smile': [242, 540, 273, 155],
+    'hair-side': [176, 274, 401, 355],
+    'hair-front': [176, 211, 401, 303],
+    'arm-bell': [0, 765, 256, 451],
+    'arm-fan': [242, 705, 514, 620],
   });
+
+  /* 감정별 표정 세트: 입은 말하지 않을 때만 이 값을 쓴다 */
+  const RIG_EXPRESSIONS = Object.freeze({
+    calm: { brows: 'default', eyes: 'open', mouth: 'closed' },
+    laugh: { brows: 'laugh', eyes: 'smile', mouth: 'smile' },
+    worry: { brows: 'worry', eyes: 'half', mouth: 'closed' },
+    surprise: { brows: 'laugh', eyes: 'open', mouth: 'o' },
+    stern: { brows: 'serious', eyes: 'open', mouth: 'closed' },
+    playful: { brows: 'laugh', eyes: 'half', mouth: 'smile' },
+  });
+  let rigExpression = RIG_EXPRESSIONS.calm;
+
+  function applyRigExpression(emotion) {
+    rigExpression = RIG_EXPRESSIONS[emotion] || RIG_EXPRESSIONS.calm;
+    photoEls.forEach((el) => {
+      el.dataset.brows = rigExpression.brows;
+      el.dataset.eyes = rigExpression.eyes;
+      /* 말하는 중이면 입은 발음 타임라인이 맡는다 */
+      if (!el.classList.contains('is-speaking')) el.dataset.mouth = rigExpression.mouth;
+    });
+  }
+
+  function createRigLayer(name, className) {
+    const rect = RIG_PARTS[name];
+    const img = document.createElement('img');
+    img.className = `rig-layer ${className}`;
+    img.dataset.rig = name;
+    img.src = `assets/rig/${name}.webp`;
+    img.alt = '';
+    img.draggable = false;
+    img.decoding = 'async';
+    img.width = RIG_CANVAS.w;
+    img.height = RIG_CANVAS.h;
+    img.style.left = `${((rect[0] / RIG_CANVAS.w) * 100).toFixed(3)}%`;
+    img.style.top = `${((rect[1] / RIG_CANVAS.h) * 100).toFixed(3)}%`;
+    img.style.width = `${((rect[2] / RIG_CANVAS.w) * 100).toFixed(3)}%`;
+    img.style.height = `${((rect[3] / RIG_CANVAS.h) * 100).toFixed(3)}%`;
+    return img;
+  }
+
+  function mountPhotoRigs() {
+    photoEls.forEach((el) => {
+      const frame = el.querySelector('.photo-frame');
+      if (!frame) return;
+      frame.replaceChildren();
+
+      const add = (parent, name, className) => {
+        const img = createRigLayer(name, className);
+        parent.appendChild(img);
+        return img;
+      };
+
+      /* 뒤에서 앞으로: 배경 → 목 → 한복 → 머리(머리카락·표정) → 양팔 */
+      add(frame, 'bg', 'rig-bg').fetchPriority = 'high';
+      add(frame, 'neck', 'rig-neck');
+      add(frame, 'torso', 'rig-torso');
+
+      const head = document.createElement('div');
+      head.className = 'rig-head';
+      add(head, 'hair-back', 'rig-hair rig-hair-back');
+      add(head, 'head', 'rig-head-base').fetchPriority = 'high';
+      add(head, 'eye-white', 'rig-eye-white');
+      add(head, 'iris', 'rig-iris');
+      ['half', 'smile', 'closed'].forEach((state) => {
+        add(head, `eyes-${state}`, `rig-eye rig-eye-${state}`);
+      });
+      ['laugh', 'worry', 'serious'].forEach((state) => {
+        add(head, `brows-${state}`, `rig-brow rig-brow-${state}`);
+      });
+      ['a', 'e', 'i', 'o', 'u', 'half', 'smile'].forEach((shape) => {
+        add(head, `mouth-${shape}`, `rig-mouth rig-mouth-${shape}`);
+      });
+      add(head, 'hair-side', 'rig-hair rig-hair-side');
+      add(head, 'hair-front', 'rig-hair rig-hair-front');
+      frame.appendChild(head);
+
+      ['arm-bell', 'arm-fan'].forEach((name) => {
+        const arm = document.createElement('div');
+        arm.className = `rig-arm rig-${name}`;
+        add(arm, name, 'rig-arm-img');
+        frame.appendChild(arm);
+      });
+
+      const glowA = document.createElement('span');
+      glowA.className = 'candle-glow candle-a';
+      glowA.setAttribute('aria-hidden', 'true');
+      const glowB = document.createElement('span');
+      glowB.className = 'candle-glow candle-b';
+      glowB.setAttribute('aria-hidden', 'true');
+      frame.append(glowA, glowB);
+
+      el.dataset.brows = rigExpression.brows;
+      el.dataset.eyes = rigExpression.eyes;
+      el.dataset.mouth = rigExpression.mouth;
+      el.dataset.prop = 'none';
+      el.dataset.blink = 'false';
+    });
+  }
+
   /* 눈 깜빡임: 3~6초 사이 무작위 간격으로 120ms 동안 눈을 감는다 */
   const BLINK_MS = Object.freeze({ min: 3000, max: 6000, hold: 120 });
   /* 숨쉬기 주기(초) */
@@ -495,17 +613,80 @@
     setLook(look === LOOK_PHOTO ? LOOK_INK : LOOK_PHOTO);
   }
 
-  /* ── 입: 말하는 동안 글자에 맞춰 프레임을 바꾼다 ── */
+  /* ── 입: 말하는 동안 한글 모음에 맞춰 입 파츠를 바꾼다 ── */
 
   let mouthTimer = null;
-  let mouthFrame = 'base';
   let fanTimer = null;
-  /* 지금 읽는 문장과 그 안의 글자 위치. 브라우저 음성은 소리 데이터를 꺼낼 수 없어서
-     음량 대신 "말하는 글자"를 근거로 입 모양을 고른다 */
+  /* 지금 읽는 문장. 신경망 TTS는 오디오가 실제로 울릴 때까지 다문 입으로 기다린다 */
   let mouthSpeechText = '';
-  let mouthSpeechIndex = 0;
-  /* 글자 기반일 때 한 글자를 보여 주는 시간(ms). 한국어 말 속도에 대략 맞춘다 */
-  const MOUTH_LIP_MS = Object.freeze({ wide: 210, closed: 90 });
+  let mouthAudio = null;
+  let mouthAudioPending = false;
+  let mouthQueue = [];
+  let mouthQueueSource = '';
+  let mouthQueueIndex = 0;
+
+  /* 한글 중성 21개(ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ) → 입 파츠 이름 */
+  const VOWEL_MOUTH = Object.freeze([
+    'a', 'e', 'a', 'e', 'half', 'e', 'half', 'e',
+    'o', 'a', 'e', 'o', 'o', 'u', 'half', 'e',
+    'i', 'u', 'i', 'i', 'i',
+  ]);
+  /* ㅁ·ㅂ·ㅃ·ㅍ은 입술을 다무는 소리 (초성 6,7,8,17 / 받침 16,17,26) */
+  const LIP_ONSET = Object.freeze([6, 7, 8, 17]);
+  const LIP_CODA = Object.freeze([16, 17, 26]);
+  const MOUTH_MS = Object.freeze({ lip: 60, vowel: 150, coda: 55, gap: 75, comma: 110, stop: 180 });
+
+  /* 글자를 읽는 순서대로 입 모양 목록을 만든다. ci는 원문에서 그 글자의 위치 */
+  function buildMouthQueue(text) {
+    const queue = [];
+    let ci = 0;
+    for (const ch of text) {
+      const start = ci;
+      ci += ch.length;
+      const push = (shape, ms) => queue.push({ shape, ms, ci: start });
+      const code = ch.codePointAt(0);
+      if (code >= 0xac00 && code <= 0xd7a3) {
+        const syllable = code - 0xac00;
+        const onset = Math.floor(syllable / 588);
+        const vowel = Math.floor((syllable % 588) / 28);
+        const coda = syllable % 28;
+        if (LIP_ONSET.includes(onset)) push('closed', MOUTH_MS.lip);
+        push(VOWEL_MOUTH[vowel] || 'half', MOUTH_MS.vowel);
+        if (LIP_CODA.includes(coda)) push('closed', MOUTH_MS.coda);
+        else if (coda) push('half', MOUTH_MS.coda);
+      } else if (/[.!?…]/.test(ch)) {
+        push('closed', MOUTH_MS.stop);
+      } else if (/[,·~]/.test(ch)) {
+        push('closed', MOUTH_MS.comma);
+      } else if (/\s/.test(ch)) {
+        push('closed', MOUTH_MS.gap);
+      } else {
+        /* 숫자·영문·기호는 읽는 소리가 달라도 입이 살짝 벌어진 모양으로 둔다 */
+        push('half', 120);
+      }
+    }
+    return queue;
+  }
+
+  /* 현재 문장의 입 모양 목록을 준비한다 (문장이 바뀌면 처음부터) */
+  function ensureMouthQueue() {
+    if (mouthQueueSource === mouthSpeechText) return;
+    mouthQueue = buildMouthQueue(mouthSpeechText);
+    mouthQueueSource = mouthSpeechText;
+    mouthQueueIndex = 0;
+  }
+
+  /* 브라우저 음성의 경계 알림(charIndex)이 오면 그 글자에 맞는 입 모양으로 건너뛴다 */
+  function syncMouthToChar(charIndex) {
+    if (!mouthSpeechText) return;
+    ensureMouthQueue();
+    for (let i = 0; i < mouthQueue.length; i += 1) {
+      if (mouthQueue[i].ci >= charIndex) {
+        mouthQueueIndex = i;
+        return;
+      }
+    }
+  }
 
   function stopFanLoop() {
     if (fanTimer !== null) {
@@ -515,7 +696,7 @@
     setPhotoState('prop', 'none');
   }
 
-  /* 말하는 동안 가끔 부채를 드는 그림으로 바꿔 잔잔한 움직임을 준다 */
+  /* 말하는 동안 가끔 부채를 살짝 흔들어 잔잔한 움직임을 준다 */
   function startFanLoop() {
     if (prefersReducedMotion()) return;
     const step = () => {
@@ -528,73 +709,72 @@
     fanTimer = window.setTimeout(step, randomBetween(600, 1200));
   }
 
-  function stopMouthLoop() {
+  function resetMouthTimeline() {
     if (mouthTimer !== null) {
       window.clearTimeout(mouthTimer);
       mouthTimer = null;
     }
+    mouthAudio = null;
+    mouthAudioPending = false;
+    mouthQueue = [];
+    mouthQueueSource = '';
+    mouthQueueIndex = 0;
+  }
+
+  function stopMouthLoop() {
+    resetMouthTimeline();
     mouthSpeechText = '';
-    mouthSpeechIndex = 0;
     stopFanLoop();
     photoEls.forEach((el) => el.classList.remove('is-speaking'));
-    if (mouthFrame !== 'base') {
-      mouthFrame = 'base';
-      setPhotoState('mouth', 'base');
+    setPhotoState('mouth', rigExpression.mouth);
+  }
+
+  function stepMouth() {
+    if (prefersReducedMotion()) return;
+    if (!mouthSpeechText || mouthAudioPending) {
+      /* 문장이나 오디오가 아직 준비되지 않았으면 다문 입으로 잠깐 기다린다 */
+      setPhotoState('mouth', 'closed');
+      mouthTimer = window.setTimeout(stepMouth, 60);
+      return;
     }
-  }
-
-  /* 한 글자의 입 모양: 입술을 다무는 소리와 쉼에서만 닫고, 나머지는 벌린다.
-     입 그림이 2장뿐이라 섬세하게 나누기보다 움직임이 보이는 쪽을 택했다 */
-  function mouthFrameForChar(ch) {
-    if (!/[가-힣]/.test(ch)) return 'closed'; /* 띄어쓰기·문장부호는 다문 입 */
-    const code = ch.charCodeAt(0) - 0xac00; /* 한글 음절은 0xac00부터 규칙적으로 배열된다 */
-    const initial = Math.floor(code / 588); /* 초성 (0~18) */
-    const final = code % 28; /* 받침 (0이면 없음) */
-    /* ㅁ·ㅂ·ㅃ·ㅍ은 입술을 다무는 소리 (초성 6,7,8,17 / 받침 16,17,26) */
-    if ([6, 7, 8, 17].includes(initial) || [16, 17, 26].includes(final)) return 'closed';
-    return 'wide';
-  }
-
-  function nextMouthFrame() {
-    if (mouthSpeechIndex >= mouthSpeechText.length) return 'closed';
-    const ch = mouthSpeechText[mouthSpeechIndex];
-    mouthSpeechIndex += 1;
-    return mouthFrameForChar(ch);
+    ensureMouthQueue();
+    if (!mouthQueue.length) {
+      mouthTimer = window.setTimeout(stepMouth, 90);
+      return;
+    }
+    /* 신경망 TTS는 실제 오디오 재생 위치에 맞춰 입을 바꾼다 */
+    if (mouthAudio && Number.isFinite(mouthAudio.duration) && mouthAudio.duration > 0) {
+      const ratio = Math.min(1, Math.max(0, mouthAudio.currentTime / mouthAudio.duration));
+      const entry = mouthQueue[Math.min(mouthQueue.length - 1, Math.floor(ratio * mouthQueue.length))];
+      setPhotoState('mouth', entry.shape);
+      mouthTimer = window.setTimeout(stepMouth, 45);
+      return;
+    }
+    if (mouthQueueIndex >= mouthQueue.length) {
+      /* 문장은 끝까지 읽었고 소리 꼬리만 남았을 때 */
+      setPhotoState('mouth', 'closed');
+      mouthTimer = window.setTimeout(stepMouth, 100);
+      return;
+    }
+    const next = mouthQueue[mouthQueueIndex];
+    mouthQueueIndex += 1;
+    setPhotoState('mouth', next.shape);
+    mouthTimer = window.setTimeout(stepMouth, next.ms);
   }
 
   function startMouthLoop() {
-    stopMouthLoop();
+    /* 문장 정보(mouthSpeechText)는 발화 쪽에서 먼저 넣어 두므로 여기서는 지우지 않는다 */
+    resetMouthTimeline();
+    stopFanLoop();
     if (prefersReducedMotion()) {
-      /* 움직임을 줄여 달라고 했으면 번쩍이지 않고 다문 입 그림 하나만 둔다 */
-      mouthFrame = 'closed';
+      /* 움직임을 줄여 달라고 했으면 입을 번쩍이지 않고 다문 입 하나만 둔다 */
       setPhotoState('mouth', 'closed');
       return;
     }
     startFanLoop();
-    /* 말하는 동안은 표정 그림의 정지된 입 대신 움직이는 입 레이어를 쓴다 */
+    /* 말하는 동안 입은 발음 타임라인이 바꾼다 */
     photoEls.forEach((el) => el.classList.add('is-speaking'));
-    const step = () => {
-      /* 말하는 문장을 알면 글자에 맞춰 입을 움직인다 */
-      if (mouthSpeechText) {
-        mouthFrame = nextMouthFrame();
-        setPhotoState('mouth', mouthFrame);
-        mouthTimer = window.setTimeout(step, MOUTH_LIP_MS[mouthFrame] || MOUTH_LIP_MS.closed);
-        return;
-      }
-      /* 가끔은 다문 입으로 잠깐 쉰다 (숨 고르는 틈) */
-      if (mouthFrame === 'closed' && Math.random() < MOUTH_FRAME_MS.restChance) {
-        mouthTimer = window.setTimeout(step, randomBetween(MOUTH_FRAME_MS.restMin, MOUTH_FRAME_MS.restMax));
-        return;
-      }
-      mouthFrame = mouthFrame === 'wide' ? 'closed' : 'wide';
-      setPhotoState('mouth', mouthFrame);
-      const delay =
-        mouthFrame === 'wide'
-          ? randomBetween(MOUTH_FRAME_MS.openMin, MOUTH_FRAME_MS.openMax)
-          : randomBetween(MOUTH_FRAME_MS.shutMin, MOUTH_FRAME_MS.shutMax);
-      mouthTimer = window.setTimeout(step, delay);
-    };
-    step();
+    stepMouth();
   }
 
   /* ── 눈: 말할 때도 가만히 있을 때도 3~6초마다 한 번씩 깜빡인다 ── */
@@ -1157,10 +1337,14 @@
     run.current = utterance;
 
     /* 입모양은 이 문장의 글자를 따라간다. 브라우저가 글자 위치를 알려주면 그걸로 맞춘다 */
-    mouthSpeechText = part;
-    mouthSpeechIndex = 0;
+    if (mouthSpeechText !== part || mouthAudio) {
+      mouthSpeechText = part;
+      mouthQueueSource = '';
+    }
+    mouthAudio = null;
+    mouthAudioPending = false;
     utterance.onboundary = (event) => {
-      if (typeof event.charIndex === 'number') mouthSpeechIndex = event.charIndex;
+      if (typeof event.charIndex === 'number') syncMouthToChar(event.charIndex);
     };
 
     utterance.onstart = () => {
@@ -1202,18 +1386,21 @@
   /* 서버의 신경망 TTS를 흘려듣기(스트리밍)로 재생한다: 글자는 이미 떠 있고, 소리는 조각이 오는 대로 바로 시작된다.
      서버가 없거나 재생이 막히면 브라우저 목소리로 넘어간다. */
   function speakNeural(run, text) {
-    /* 입모양은 읽는 글자를 따라간다 */
+    /* 입모양은 읽는 글자를 따라간다. 소리가 실제로 울리기 시작하면 오디오 위치에 맞춘다 */
     mouthSpeechText = text;
-    mouthSpeechIndex = 0;
+    mouthQueueSource = '';
     const audio = new Audio();
     audio.preload = 'auto';
     audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(text)}`;
     run.audio = audio;
+    mouthAudio = audio;
+    mouthAudioPending = true;
 
     audio.onended = () => finishSpeech(run);
     audio.addEventListener(
       'playing',
       () => {
+        mouthAudioPending = false;
         markLatency('첫 소리');
         reportLatency();
       },
@@ -1225,6 +1412,8 @@
     const fallbackToBrowser = () => {
       if (fellBack || ttsRun !== run) return;
       fellBack = true;
+      mouthAudio = null;
+      mouthAudioPending = false;
       releaseRunMedia(run);
       if (ttsSupported) speakNextPart(run);
       else finishSpeech(run);
@@ -3572,6 +3761,7 @@
 
   function init() {
     mountPortraits();
+    mountPhotoRigs();
     bindEvents();
 
     /* 사진 초상화: 저장해 둔 그림 방식으로 시작하고, 숨쉬기 주기를 무작위로 정하며,
