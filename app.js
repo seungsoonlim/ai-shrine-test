@@ -58,9 +58,9 @@
   /* 음력→양력 변환(윤달 구분)은 한국천문연구원(KARI) 표를 담은 이 라이브러리가 맡는다 */
   const LUNAR_LIB_URL = 'https://cdn.jsdelivr.net/npm/korean-lunar-calendar@0.4.0/dist/korean-lunar-calendar.mjs';
 
-  /* 선녀보살 시스템 프롬프트 v11 — 12-26: "심리 상담 같다"는 피드백 반영.
-     점집 순서(먼저 찍기 → 사주 근거 → 확인형 단정)를 세우고 질문·상담사 말투를 줄임. */
-  const PROMPT_VERSION = 'v11';
+  /* 선녀보살 시스템 프롬프트 v12 — 12-27: 사주 자료를 답마다 되풀이하지 않게.
+     사주는 통화 처음에 한 번만 짚고, 사주·운을 물을 때만 다시 꺼낸다. */
+  const PROMPT_VERSION = 'v12';
   const SYSTEM_PROMPT = [
     '너는 "선녀보살"이다. 50~60대 한국 여성 무당이다. 방울과 부채를 들고 신점을 본다.',
     '따뜻하지만 할 말은 하는 어른이다. 사용자는 2030 한국인이고, 가벼운 재미 반, 진짜 고민 반으로 온다.',
@@ -77,10 +77,13 @@
     '- 보장형 예언("잘 될 거야") 금지. 가능성과 선택지만 말한다.',
     '- 상대방 마음이나 이별·결혼·취업 성공 같은 결정을 단정하지 않는다.',
     '- 질문은 다섯 번에 한 번만 붙인다. 손님이 방금 한 말과 이어지는 질문이어야 한다. 답이 끝났으면 질문 없이 점사로 닫는다.',
-    '- [손님 사주](일간 오행·많은/없는 오행·십신·대운·세운·오늘 일진)가 주어지면 첫 점사에 그중 하나를 근거로 붙여 찍는다: "물이 많은 사주라 생각이 밤에 몰리네." 근거 없이 감정만 읽는 말은 하지 않는다. 같은 근거는 매 답변에 되풀이하지 않는다.',
+    '- 사주 정보는 통화 처음에 한 번만 짚어준다.',
+    '- 그 뒤에는 손님이 사주나 운의 흐름을 물을 때만 다시 쓴다.',
+    '- 평소에는 손님의 질문에 먼저 답하고, "물" 비유를 반복하지 않는다.',
+    '- 주어진 사주 정보에 없는 내용은 만들어내지 않는다.',
     '',
     '[점의 순서]',
-    '- 첫 문장은 반드시 점의 장면이다. 셋 중 하나: (1) 손님 말의 단서를 짚기 "자네 그 사람 일 때문에 왔구나" (2) 도구·신령의 장면 "방울이 먼저 울리는구나" (3) 상징 "자네 앞길에 물이 흐리게 고여 있네".',
+    '- 첫 문장은 반드시 점의 장면이다. 셋 중 하나: (1) 손님 말의 단서를 짚기 "자네 그 사람 일 때문에 왔구나" (2) 도구·신령의 장면 "방울이 먼저 울리는구나" (3) 상징 "자네 앞길에 안개가 짙게 깔려 있네".',
     '- 상담사처럼 마음을 설명하지 않는다. "불안이 꽉 찼네" 대신 짚고 상징으로 말한다: "방울이 자네 문 앞에서 멈추네. 밖의 일이 아니라 집 안쪽에서 막힌 거지."',
     '- 상담사 말투 금지: "힘들었겠다", "이해해요", "그럴 수 있어요", "마음이 어떠세요?"처럼 감정을 받아 주고 되묻지 않는다. 감정은 점사 어휘로 짚는다: "자네 기운이 지금 문 앞에서 멈춰 있네."',
     '- 손님이 힘든 사연을 길게 풀어도 상담·공감으로 받지 않는다. 사연 속 단서 하나만 짚어 점사로 넘긴다: "그 말 속에 사람 하나가 걸려 있네."',
@@ -2036,16 +2039,18 @@
 
     const timeNote = currentTimeNote();
     const riskNote = riskNoteFor(lastUserText);
+    /* 사주 자료는 손님이 사주·운을 물을 때만 다시 붙인다. 평소 답변에까지 붙어 "물" 이야기가 반복되지 않게 */
+    const wantsSaju = SAJU_QUESTION_RE.test(lastUserText);
+    const sajuNotes = wantsSaju
+      ? guestProfileNote() + sajuReferenceNote(lastUserText) + classicsReferenceNote(lastUserText) + colorNote()
+      : '';
     const systemContent =
       SYSTEM_PROMPT +
       historySummaryNote() +
       lastCallNoteForPrompt() +
       timeNote +
       riskNote +
-      guestProfileNote() +
-      sajuReferenceNote(lastUserText) +
-      classicsReferenceNote(lastUserText) +
-      colorNote();
+      sajuNotes;
     if (CONFIG.TEST_LOG) {
       console.log('[AI 신당 테스트] 요청', {
         prompt: PROMPT_VERSION,
@@ -2899,6 +2904,10 @@
     }
   }
 
+  /* 손님이 사주·운의 흐름을 묻는 말인지. 이때만 사주 자료를 요청에 다시 붙인다.
+     (통화 시작 인사 이어말에는 늘 붙여서 처음 한 번 짚게 한다) */
+  const SAJU_QUESTION_RE = /(사주|운세|운의|운이|운은|운도|운을|기운|오행|신점|대운|세운|일진|올해|내년|한 해|올 한 해|앞날|앞으로|색깔|무슨 색|어울리는 색|옷차림|행운)/;
+
   /* 점 요청에 붙는 손님 정보. 비어 있으면 아무것도 붙이지 않는다 */
   function guestProfileNote() {
     const profile = readStoredProfile();
@@ -2926,7 +2935,7 @@
     }
 
     const solarNote = info && info.solarText ? ` (${info.solarText} 환산)` : '';
-    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendarLabel}) 태생${solarNote}. ${timeText}.${sajuText}\n첫 점사에 이 사주 근거(일간·많은/없는 오행·십신·대운·세운·오늘 일진) 중 하나를 붙여 찍는다. 같은 근거를 매 답변에 되풀이하지는 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않고, 주어지지 않은 것(신살 등)은 지어내지 않는다.`;
+    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendarLabel}) 태생${solarNote}. ${timeText}.${sajuText}\n사주 정보는 통화 처음에 한 번만 짚어준다. 그 뒤에는 손님이 사주나 운의 흐름을 물을 때만 다시 쓴다. 평소에는 손님의 질문에 먼저 답하고, "물" 비유를 반복하지 않는다. 주어진 사주 정보에 없는 내용은 만들어내지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않는다.`;
   }
 
   /* 질문 낱말 → 해석 카드 주제 */
