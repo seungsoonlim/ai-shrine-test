@@ -321,7 +321,7 @@ h2 {
   transition: none;
 }
 
-/* 양팔은 평소 내려놓은 상태(투명). 방울·부채를 들 때만 잠깐 보이고 다시 사라진다 */
+/* 방울 든 팔은 평소 내려놓은 상태(투명). 방울을 들 때만 잠깐 보이고 다시 사라진다 */
 .rig-arm {
   position: absolute;
   inset: 0;
@@ -335,17 +335,9 @@ h2 {
   transform-origin: 26% 62%;
 }
 
-.rig-arm-fan {
-  transform-origin: 70% 60%;
-}
-
-/* 동작 클립이 팔 이미지 자체를 회전시킬 때도 같은 어깨 축을 쓰도록(이미지 상자 기준 %) */
+/* 흔들 때 어깨가 아니라 손목 쪽이 축이 되도록(이미지 상자 기준 %) */
 .rig-arm-bell .rig-arm-img {
   transform-origin: 76.8% 15.1%;
-}
-
-.rig-arm-fan .rig-arm-img {
-  transform-origin: 55.9% 16.4%;
 }
 
 /* 표정 조각: 기본은 숨기고 data 속성 값에 맞는 조각 하나만 켠다 */
@@ -404,12 +396,7 @@ h2 {
   animation-delay: -4.1s;
 }
 
-/* 방울은 필요한 순간에만 잠깐 들고 짧게 흔든다. 부채는 말하는 동안 가끔 들어 천천히 흔든다 */
-.photo-portrait[data-prop="fan"] .rig-arm-fan {
-  opacity: 1;
-  animation: rigFanWave 1.9s ease-in-out infinite;
-}
-
+/* 방울은 필요한 순간에만 잠깐 들고 짧게 흔든다 */
 .photo-portrait[data-prop="bell"] .rig-arm-bell {
   opacity: 1;
   animation: rigBellShake 0.24s ease-in-out infinite;
@@ -3046,12 +3033,6 @@ select.profile-input {
   56% { transform: translate(-1.8%, 0.5%); }
   72% { transform: translate(-1.8%, 0.5%); }
   88% { transform: translate(0, 0); }
-}
-
-@keyframes rigFanWave {
-  0%, 100% { transform: rotate(0deg); }
-  45% { transform: rotate(-2.2deg) translateY(-0.3%); }
-  70% { transform: rotate(1.2deg); }
 }
 
 @keyframes rigBellShake {

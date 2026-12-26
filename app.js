@@ -412,7 +412,7 @@
     setEmotion(target.id);
     /* 표정이 바뀔 때 몸짓도 한 번 따라 바꾼다 */
     if (target.id === 'laugh') playGesture('chuckle');
-    else if (target.id === 'playful') playGesture(pickRandom(['fan-wave', 'tilt-right']));
+    else if (target.id === 'playful') playGesture('tilt-right');
     else if (target.id === 'surprise') playGesture('lean-back');
     else if (target.id === 'worry') playGesture('tilt-left');
     else if (target.id === 'stern') playGesture('nod');
@@ -448,7 +448,6 @@
     'hair-side': [176, 274, 401, 355],
     'hair-front': [176, 211, 401, 303],
     'arm-bell': [0, 765, 256, 451],
-    'arm-fan': [242, 705, 514, 620],
   });
 
   /* 감정별 표정 세트: 입은 말하지 않을 때만 이 값을 쓴다 */
@@ -478,7 +477,7 @@
     img.className = `rig-layer ${className}`;
     img.dataset.rig = name;
     /* 방울 모양을 바꾼 조각은 캐시된 옛 그림이 남지 않게 버전을 붙인다 */
-    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=2' : ''}`;
+    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=3' : ''}`;
     img.alt = '';
     img.draggable = false;
     img.decoding = 'async';
@@ -533,12 +532,10 @@
       add(head, 'hair-front', 'rig-hair rig-hair-front');
       upper.appendChild(head);
 
-      ['arm-bell', 'arm-fan'].forEach((name) => {
-        const arm = document.createElement('div');
-        arm.className = `rig-arm rig-${name}`;
-        add(arm, name, 'rig-arm-img');
-        upper.appendChild(arm);
-      });
+      const arm = document.createElement('div');
+      arm.className = 'rig-arm rig-arm-bell';
+      add(arm, 'arm-bell', 'rig-arm-img');
+      upper.appendChild(arm);
 
       const glowA = document.createElement('span');
       glowA.className = 'candle-glow candle-a';
@@ -629,7 +626,6 @@
   /* ── 입: 말하는 동안 한글 모음에 맞춰 입 파츠를 바꾼다 ── */
 
   let mouthTimer = null;
-  let fanTimer = null;
   let propTimer = null;
   /* 지금 읽는 문장. 신경망 TTS는 오디오가 실제로 울릴 때까지 다문 입으로 기다린다 */
   let mouthSpeechText = '';
@@ -704,7 +700,7 @@
     }
   }
 
-  /* 도구(방울·부채)는 평소 손에 들지 않는다. 필요할 때만 잠깐 들어 보이고 다시 내려놓는다 */
+  /* 방울은 평소 손에 들지 않는다. 필요할 때만 잠깐 들어 보이고 다시 내려놓는다 */
   function hideProp() {
     if (propTimer !== null) {
       window.clearTimeout(propTimer);
@@ -723,28 +719,6 @@
     }, ms);
   }
 
-  function stopFanLoop() {
-    if (fanTimer !== null) {
-      window.clearTimeout(fanTimer);
-      fanTimer = null;
-    }
-    hideProp();
-  }
-
-  /* 말하는 동안 가끔 부채를 잠깐 들어 흔들었다 내려놓는다 */
-  function startFanLoop() {
-    if (prefersReducedMotion()) return;
-    const step = () => {
-      const visibleMs = randomBetween(1600, 2400);
-      showProp('fan', visibleMs);
-      fanTimer = window.setTimeout(() => {
-        fanTimer = null;
-        step();
-      }, visibleMs + randomBetween(2600, 4200));
-    };
-    fanTimer = window.setTimeout(step, randomBetween(700, 1300));
-  }
-
   function resetMouthTimeline() {
     if (mouthTimer !== null) {
       window.clearTimeout(mouthTimer);
@@ -760,7 +734,6 @@
   function stopMouthLoop() {
     resetMouthTimeline();
     mouthSpeechText = '';
-    stopFanLoop();
     photoEls.forEach((el) => el.classList.remove('is-speaking'));
     setPhotoState('mouth', rigExpression.mouth);
   }
@@ -801,13 +774,11 @@
   function startMouthLoop() {
     /* 문장 정보(mouthSpeechText)는 발화 쪽에서 먼저 넣어 두므로 여기서는 지우지 않는다 */
     resetMouthTimeline();
-    stopFanLoop();
     if (prefersReducedMotion()) {
       /* 움직임을 줄여 달라고 했으면 입을 번쩍이지 않고 다문 입 하나만 둔다 */
       setPhotoState('mouth', 'closed');
       return;
     }
-    startFanLoop();
     /* 말하는 동안 입은 발음 타임라인이 바꾼다 */
     photoEls.forEach((el) => el.classList.add('is-speaking'));
     stepMouth();
@@ -861,10 +832,10 @@
   });
   const IDLE_GESTURES = Object.freeze([
     'sway', 'sway', 'nod', 'nod', 'nod-double', 'tilt-left', 'tilt-left', 'tilt-right', 'tilt-right',
-    'lean-in', 'fan-wave',
+    'lean-in',
   ]);
   const LISTEN_GESTURES = Object.freeze(['nod', 'nod', 'nod-double', 'tilt-left', 'tilt-right', 'sway']);
-  const SPEAK_GESTURES = Object.freeze(['nod', 'tilt-left', 'tilt-right', 'fan-wave', 'sway']);
+  const SPEAK_GESTURES = Object.freeze(['nod', 'tilt-left', 'tilt-right', 'sway']);
   const THINK_GESTURES = Object.freeze(['tilt-left', 'tilt-right', 'lean-in', 'sway']);
 
   let gestureTimer = null;
@@ -930,15 +901,13 @@
       root: el,
       upper: el.querySelector('.rig-upper'),
       head: el.querySelector('.rig-head'),
-      armBell: el.querySelector('.rig-arm-bell .rig-arm-img'),
-      armFan: el.querySelector('.rig-arm-fan .rig-arm-img'),
     };
   }
 
   function clearClipPose(targets) {
     targets.forEach((t) => {
       t.root.classList.remove('is-clipping');
-      [t.upper, t.head, t.armBell, t.armFan].forEach((el) => {
+      [t.upper, t.head].forEach((el) => {
         if (el) el.style.transform = '';
       });
     });
@@ -966,8 +935,6 @@
     targets.forEach((t) => {
       put(t.upper, pose.upper, true);
       put(t.head, pose.head, true);
-      put(t.armBell, pose.armBell, false);
-      put(t.armFan, pose.armFan, false);
     });
   }
 
@@ -982,9 +949,6 @@
     }
     const targets = photoEls.map(clipTargets);
     targets.forEach((t) => t.root.classList.add('is-clipping'));
-    /* 팔을 쓰는 몸짓이면 그 동작 동안만 도구를 들어 준다 */
-    if (clip.tracks.armBell) showProp('bell', clip.dur + 80);
-    else if (clip.tracks.armFan) showProp('fan', clip.dur + 80);
     const startedAt = performance.now();
     const frame = (ts) => {
       const t = Math.max(0, ts - startedAt);
@@ -1665,109 +1629,24 @@
 
   /* ───────────── 8-1. 방울 소리와 신내림 연출 ───────────── */
 
-  /* 외부 음원 없이 WebAudio로 작은 방울 소리를 합성한다.
-     쇠붙이 소리는 배음이 정수비가 아닌(비화성) 성분에서 나오므로, 그런 부분음들을 겹쳐 만든다. */
-  const BELL_PARTIALS = Object.freeze([
-    { ratio: 1, gain: 1, decay: 1 },
-    { ratio: 2.76, gain: 0.52, decay: 0.62 },
-    { ratio: 5.4, gain: 0.26, decay: 0.4 },
-    { ratio: 8.93, gain: 0.12, decay: 0.26 },
-  ]);
-
-  let audioCtx = null;
-  let bellNoise = null;
-
-  function getAudioCtx() {
-    if (muted) return null; // 소리를 꺼 두었으면 아예 만들지 않는다
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!audioCtx) {
-      try {
-        audioCtx = new Ctx();
-      } catch (error) {
-        return null;
-      }
-    }
-    if (audioCtx.state === 'suspended') {
-      /* 자동재생 정책 때문에 잠들어 있으면 깨운다. 실패해도 자막은 그대로 둔다 */
-      try {
-        const resumed = audioCtx.resume();
-        if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
-      } catch (error) {
-        /* 무시한다 */
-      }
-    }
-    return audioCtx;
-  }
-
-  /* 방울을 한 번 때리는 소리: 짧은 금속성 타격음 + 길게 잦아드는 배음 */
-  function strikeBell(ctx, at, baseFreq, level, decay) {
-    BELL_PARTIALS.forEach((partial) => {
-      const osc = ctx.createOscillator();
-      const env = ctx.createGain();
-      const tail = Math.max(0.12, decay * partial.decay);
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq * partial.ratio, at);
-      osc.detune.setValueAtTime((Math.random() - 0.5) * 9, at); // 매번 똑같은 소리가 나지 않게
-
-      env.gain.setValueAtTime(0.0001, at);
-      env.gain.exponentialRampToValueAtTime(Math.max(0.0002, level * partial.gain), at + 0.005);
-      env.gain.exponentialRampToValueAtTime(0.0001, at + tail);
-
-      osc.connect(env);
-      env.connect(ctx.destination);
-      osc.start(at);
-      osc.stop(at + tail + 0.04);
-    });
-
-    /* 쇠를 때리는 순간의 '칙' 하는 잡음. 한 번만 만들어 두고 다시 쓴다 */
-    if (!bellNoise) {
-      const length = Math.max(1, Math.floor(ctx.sampleRate * 0.06));
-      bellNoise = ctx.createBuffer(1, length, ctx.sampleRate);
-      const data = bellNoise.getChannelData(0);
-      for (let i = 0; i < length; i += 1) {
-        const fade = 1 - i / length;
-        data[i] = (Math.random() * 2 - 1) * fade * fade * fade;
-      }
-    }
-    const noise = ctx.createBufferSource();
-    const noiseFilter = ctx.createBiquadFilter();
-    const noiseEnv = ctx.createGain();
-
-    noise.buffer = bellNoise;
-    noiseFilter.type = 'bandpass';
-    noiseFilter.frequency.setValueAtTime(baseFreq * 3.2, at);
-    noiseFilter.Q.setValueAtTime(1.4, at);
-    noiseEnv.gain.setValueAtTime(level * 0.5, at);
-    noiseEnv.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
-
-    noise.connect(noiseFilter);
-    noiseFilter.connect(noiseEnv);
-    noiseEnv.connect(ctx.destination);
-    noise.start(at);
-    noise.stop(at + 0.1);
-  }
+  /* 무당 손방울(작은 방울 뭉치)을 짧게 한 번 흔드는 소리(0.74초)를 그대로 재생한다.
+     긴 "뎅" 소리 대신 "짤랑" 한 번 — 시작·신내림·답 도착 모두 같은 음원 */
+  const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav';
+  const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
+  if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
 
   /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) · 'answer'(점괘가 도착했을 때) */
   function ringBell(mode) {
-    if (!callActive || muted) return;
-    const ctx = getAudioCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime + 0.02;
-
-    if (mode === 'answer') {
-      strikeBell(ctx, now, 1590, 0.055, 0.9);
-      return;
+    if (!callActive || muted || !BELL_AUDIO) return;
+    try {
+      BELL_AUDIO.pause();
+      BELL_AUDIO.currentTime = 0;
+      BELL_AUDIO.volume = mode === 'answer' ? 0.35 : 0.65;
+      const played = BELL_AUDIO.play();
+      if (played && typeof played.catch === 'function') played.catch(() => {});
+    } catch (error) {
+      /* 소리가 안 나도 점사는 그대로 진행한다 */
     }
-    if (mode === 'open') {
-      strikeBell(ctx, now, 1500, 0.09, 1.6);
-      return;
-    }
-    /* 신령님을 부를 때: 세 번 흔들어 부른다 */
-    strikeBell(ctx, now, 1470, 0.13, 1.9);
-    strikeBell(ctx, now + 0.15, 1530, 0.085, 1.4);
-    strikeBell(ctx, now + 0.33, 1440, 0.11, 2.1);
   }
 
   function endPossession() {
