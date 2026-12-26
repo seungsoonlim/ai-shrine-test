@@ -321,11 +321,14 @@ h2 {
   transition: none;
 }
 
-/* 양팔도 어깨를 축으로 미세하게만 움직인다 */
+/* 양팔은 평소 내려놓은 상태(투명). 방울·부채를 들 때만 잠깐 보이고 다시 사라진다 */
 .rig-arm {
   position: absolute;
   inset: 0;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
   will-change: transform;
+  pointer-events: none;
 }
 
 .rig-arm-bell {
@@ -401,22 +404,15 @@ h2 {
   animation-delay: -4.1s;
 }
 
-/* 팔: 평소에는 숨쉬는 리듬에 맞춰 아주 조금씩 오르내린다 */
-.rig-arm-bell {
-  animation: rigArmBellIdle 6.8s ease-in-out infinite alternate;
-}
-
-.rig-arm-fan {
-  animation: rigArmFanIdle 5.4s ease-in-out infinite alternate;
-}
-
-/* 말하는 동안 부채를 천천히 흔들고, 신내림 때 방울을 빠르게 흔든다 */
+/* 방울은 필요한 순간에만 잠깐 들고 짧게 흔든다. 부채는 말하는 동안 가끔 들어 천천히 흔든다 */
 .photo-portrait[data-prop="fan"] .rig-arm-fan {
+  opacity: 1;
   animation: rigFanWave 1.9s ease-in-out infinite;
 }
 
 .photo-portrait[data-prop="bell"] .rig-arm-bell {
-  animation: rigBellShake 0.42s ease-in-out infinite;
+  opacity: 1;
+  animation: rigBellShake 0.24s ease-in-out infinite;
 }
 
 /* 촛불이 살아 있는 느낌: 불꽃 자리에 따뜻한 빛을 얹고 천천히 흔든다 */
@@ -3050,16 +3046,6 @@ select.profile-input {
   56% { transform: translate(-1.8%, 0.5%); }
   72% { transform: translate(-1.8%, 0.5%); }
   88% { transform: translate(0, 0); }
-}
-
-@keyframes rigArmBellIdle {
-  from { transform: rotate(-0.5deg); }
-  to { transform: rotate(0.6deg); }
-}
-
-@keyframes rigArmFanIdle {
-  from { transform: rotate(-0.5deg); }
-  to { transform: rotate(0.7deg); }
 }
 
 @keyframes rigFanWave {

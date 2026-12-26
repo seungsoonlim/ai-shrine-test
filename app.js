@@ -629,6 +629,7 @@
 
   let mouthTimer = null;
   let fanTimer = null;
+  let propTimer = null;
   /* 지금 읽는 문장. 신경망 TTS는 오디오가 실제로 울릴 때까지 다문 입으로 기다린다 */
   let mouthSpeechText = '';
   let mouthAudio = null;
@@ -702,25 +703,45 @@
     }
   }
 
+  /* 도구(방울·부채)는 평소 손에 들지 않는다. 필요할 때만 잠깐 들어 보이고 다시 내려놓는다 */
+  function hideProp() {
+    if (propTimer !== null) {
+      window.clearTimeout(propTimer);
+      propTimer = null;
+    }
+    setPhotoState('prop', 'none');
+  }
+
+  function showProp(kind, ms) {
+    if (prefersReducedMotion()) return;
+    if (propTimer !== null) window.clearTimeout(propTimer);
+    setPhotoState('prop', kind);
+    propTimer = window.setTimeout(() => {
+      propTimer = null;
+      setPhotoState('prop', 'none');
+    }, ms);
+  }
+
   function stopFanLoop() {
     if (fanTimer !== null) {
       window.clearTimeout(fanTimer);
       fanTimer = null;
     }
-    setPhotoState('prop', 'none');
+    hideProp();
   }
 
-  /* 말하는 동안 가끔 부채를 살짝 흔들어 잔잔한 움직임을 준다 */
+  /* 말하는 동안 가끔 부채를 잠깐 들어 흔들었다 내려놓는다 */
   function startFanLoop() {
     if (prefersReducedMotion()) return;
     const step = () => {
-      setPhotoState('prop', 'fan');
+      const visibleMs = randomBetween(1600, 2400);
+      showProp('fan', visibleMs);
       fanTimer = window.setTimeout(() => {
-        setPhotoState('prop', 'none');
-        fanTimer = window.setTimeout(step, randomBetween(1800, 3200));
-      }, randomBetween(2600, 4200));
+        fanTimer = null;
+        step();
+      }, visibleMs + randomBetween(2600, 4200));
     };
-    fanTimer = window.setTimeout(step, randomBetween(600, 1200));
+    fanTimer = window.setTimeout(step, randomBetween(700, 1300));
   }
 
   function resetMouthTimeline() {
@@ -839,7 +860,7 @@
   });
   const IDLE_GESTURES = Object.freeze([
     'sway', 'sway', 'nod', 'nod', 'nod-double', 'tilt-left', 'tilt-left', 'tilt-right', 'tilt-right',
-    'lean-in', 'fan-wave', 'bell-chime',
+    'lean-in', 'fan-wave',
   ]);
   const LISTEN_GESTURES = Object.freeze(['nod', 'nod', 'nod-double', 'tilt-left', 'tilt-right', 'sway']);
   const SPEAK_GESTURES = Object.freeze(['nod', 'tilt-left', 'tilt-right', 'fan-wave', 'sway']);
@@ -960,6 +981,9 @@
     }
     const targets = photoEls.map(clipTargets);
     targets.forEach((t) => t.root.classList.add('is-clipping'));
+    /* 팔을 쓰는 몸짓이면 그 동작 동안만 도구를 들어 준다 */
+    if (clip.tracks.armBell) showProp('bell', clip.dur + 80);
+    else if (clip.tracks.armFan) showProp('fan', clip.dur + 80);
     const startedAt = performance.now();
     const frame = (ts) => {
       const t = Math.max(0, ts - startedAt);
@@ -1751,10 +1775,11 @@
       possessionTimer = null;
     }
     callScreen.classList.remove('is-channeling');
-    setPhotoState('prop', 'none');
+    hideProp();
   }
 
-  /* 말을 마치고 보낸 순간: 방울을 흔들고 초상화가 잠깐 신을 받는다 */
+  /* 말을 마치고 보낸 순간: 방울을 짧게 흔들고 초상화가 잠깐 신을 받는다.
+     방울은 0.6초쯤만 들고 흔든 뒤 내려놓는다(화면 흔들림은 POSSESSION_MS 동안) */
   function beginPossession() {
     if (!callActive) return;
     ringBell('channel');
@@ -1763,13 +1788,10 @@
     /* 같은 애니메이션을 처음부터 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
     void callScreen.offsetWidth;
     callScreen.classList.add('is-channeling');
-    setPhotoState('prop', 'bell');
+    showProp('bell', 600);
     possessionTimer = window.setTimeout(() => {
       possessionTimer = null;
       callScreen.classList.remove('is-channeling');
-      setPhotoState('prop', 'none');
-      /* 신을 받고 난 뒤 방울이 잔잔히 멎는 몸짓 */
-      playGesture('bell-chime');
     }, CONFIG.POSSESSION_MS);
   }
 
@@ -2597,6 +2619,7 @@
     });
     /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
     ringBell('open');
+    showProp('bell', 560);
     requestGreetingContinuation(token, greeting, greetingDone);
 
     callScreen.focus({ preventScroll: true });
