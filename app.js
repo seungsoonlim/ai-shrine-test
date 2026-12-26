@@ -447,6 +447,9 @@
     'mouth-smile': [242, 540, 273, 155],
     'hair-side': [176, 274, 401, 355],
     'hair-front': [176, 211, 401, 303],
+    /* 책상 앞가림(빈 책상)과 책상 위에 팔 얹은 기본 자세. 아래 1060~1344 구간을 덮는다 */
+    desk: [0, 1000, 756, 344],
+    rest: [0, 1060, 756, 284],
     /* 방울을 위로 든 자세(방울 뭉치가 손 위): 손이 막대를 자연스럽게 쥔 파츠 */
     'arm-bell': [0, 570, 256, 648],
   });
@@ -533,10 +536,14 @@
       add(head, 'hair-front', 'rig-hair rig-hair-front');
       upper.appendChild(head);
 
+      /* 책상 앞가림(빈 책상) → 책상 위에 팔 얹은 기본 자세 → 방울 들 때만 올라오는 팔 */
+      add(frame, 'desk', 'rig-desk');
+      add(frame, 'rest', 'rig-rest');
+
       const arm = document.createElement('div');
       arm.className = 'rig-arm rig-arm-bell';
       add(arm, 'arm-bell', 'rig-arm-img');
-      upper.appendChild(arm);
+      frame.appendChild(arm);
 
       const glowA = document.createElement('span');
       glowA.className = 'candle-glow candle-a';

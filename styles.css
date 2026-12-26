@@ -321,6 +321,15 @@ h2 {
   transition: none;
 }
 
+/* 책상 위에 팔 얹은 기본 자세. 방울을 드는 순간에만 잠깐 숨겨 빈 책상으로 바뀐다 */
+.rig-rest {
+  transition: opacity 120ms ease-out;
+}
+
+.photo-portrait[data-prop="bell"] .rig-rest {
+  opacity: 0;
+}
+
 /* 방울 든 팔은 평소 내려놓은 상태(투명). 방울을 들 때만 잠깐 보이고 다시 사라진다 */
 .rig-arm {
   position: absolute;
