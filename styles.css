@@ -336,8 +336,8 @@ h2 {
 }
 
 .rig-mouth {
-  /* 입 모양은 빠르게 바뀌므로 겹쳐 보이지 않게 즉시 바꾼다 */
-  transition: none;
+  /* 입 모양이 바뀔 때 100ms 동안 부드럽게 겹쳐 사라진다(딱딱이 튀는 느낌 방지) */
+  transition: opacity 100ms ease-out;
 }
 
 .photo-portrait[data-eyes="half"] .rig-eye-half,
@@ -347,12 +347,11 @@ h2 {
 .photo-portrait[data-brows="laugh"] .rig-brow-laugh,
 .photo-portrait[data-brows="worry"] .rig-brow-worry,
 .photo-portrait[data-brows="serious"] .rig-brow-serious,
-.photo-portrait[data-mouth="a"] .rig-mouth-a,
-.photo-portrait[data-mouth="e"] .rig-mouth-e,
-.photo-portrait[data-mouth="i"] .rig-mouth-i,
+.photo-portrait[data-mouth="small"] .rig-mouth-small,
+.photo-portrait[data-mouth="mid"] .rig-mouth-mid,
+.photo-portrait[data-mouth="wide"] .rig-mouth-wide,
 .photo-portrait[data-mouth="o"] .rig-mouth-o,
 .photo-portrait[data-mouth="u"] .rig-mouth-u,
-.photo-portrait[data-mouth="half"] .rig-mouth-half,
 .photo-portrait[data-mouth="smile"] .rig-mouth-smile {
   opacity: 1;
 }

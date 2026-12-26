@@ -432,12 +432,12 @@
     'brows-laugh': [231, 374, 295, 113],
     'brows-worry': [235, 356, 287, 109],
     'brows-serious': [237, 370, 283, 118],
-    'mouth-a': [295, 553, 167, 155],
-    'mouth-e': [294, 555, 168, 113],
-    'mouth-i': [292, 561, 171, 97],
+    /* 입은 작고 담백한 6종 + 웃음 1종: 다문(closed=머리 기본)·살짝(small)·중간(mid)·납작(wide)·둥근(o)·오무린(u)·활짝웃음(smile) */
+    'mouth-small': [298, 575, 158, 77],
+    'mouth-mid': [312, 577, 133, 101],
+    'mouth-wide': [304, 585, 146, 46],
     'mouth-o': [317, 561, 123, 136],
     'mouth-u': [312, 563, 132, 130],
-    'mouth-half': [296, 558, 163, 115],
     'mouth-smile': [242, 540, 273, 155],
     'hair-side': [176, 274, 401, 355],
     'hair-front': [176, 211, 401, 303],
@@ -513,7 +513,7 @@
       ['laugh', 'worry', 'serious'].forEach((state) => {
         add(head, `brows-${state}`, `rig-brow rig-brow-${state}`);
       });
-      ['a', 'e', 'i', 'o', 'u', 'half', 'smile'].forEach((shape) => {
+      ['small', 'mid', 'wide', 'o', 'u', 'smile'].forEach((shape) => {
         add(head, `mouth-${shape}`, `rig-mouth rig-mouth-${shape}`);
       });
       add(head, 'hair-side', 'rig-hair rig-hair-side');
@@ -625,16 +625,18 @@
   let mouthQueueSource = '';
   let mouthQueueIndex = 0;
 
-  /* 한글 중성 21개(ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ) → 입 파츠 이름 */
+  /* 한글 중성 21개(ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ) → 입 파츠 이름
+     입을 크게 벌리지 않고 담백하게: ㅏ/ㅓ 계열=중간, ㅐ/ㅔ/ㅣ=납작, ㅗ 계열=둥근, ㅜ 계열=오무린, ㅡ/ㅢ=살짝 */
   const VOWEL_MOUTH = Object.freeze([
-    'a', 'e', 'a', 'e', 'half', 'e', 'half', 'e',
-    'o', 'a', 'e', 'o', 'o', 'u', 'half', 'e',
-    'i', 'u', 'i', 'i', 'i',
+    'mid', 'wide', 'mid', 'wide', 'mid', 'wide', 'mid', 'wide',
+    'o', 'o', 'wide', 'o', 'o', 'u', 'u', 'wide',
+    'u', 'u', 'small', 'small', 'wide',
   ]);
   /* ㅁ·ㅂ·ㅃ·ㅍ은 입술을 다무는 소리 (초성 6,7,8,17 / 받침 16,17,26) */
   const LIP_ONSET = Object.freeze([6, 7, 8, 17]);
   const LIP_CODA = Object.freeze([16, 17, 26]);
-  const MOUTH_MS = Object.freeze({ lip: 60, vowel: 150, coda: 55, gap: 75, comma: 110, stop: 180 });
+  /* 100ms 페이드와 어울리도록 짧게 깜박이는 값은 조금 늘렸다 */
+  const MOUTH_MS = Object.freeze({ lip: 70, vowel: 140, coda: 80, gap: 90, comma: 130, stop: 220 });
 
   /* 글자를 읽는 순서대로 입 모양 목록을 만든다. ci는 원문에서 그 글자의 위치 */
   function buildMouthQueue(text) {
@@ -651,9 +653,9 @@
         const vowel = Math.floor((syllable % 588) / 28);
         const coda = syllable % 28;
         if (LIP_ONSET.includes(onset)) push('closed', MOUTH_MS.lip);
-        push(VOWEL_MOUTH[vowel] || 'half', MOUTH_MS.vowel);
+        push(VOWEL_MOUTH[vowel] || 'small', MOUTH_MS.vowel);
         if (LIP_CODA.includes(coda)) push('closed', MOUTH_MS.coda);
-        else if (coda) push('half', MOUTH_MS.coda);
+        else if (coda) push('small', MOUTH_MS.coda);
       } else if (/[.!?…]/.test(ch)) {
         push('closed', MOUTH_MS.stop);
       } else if (/[,·~]/.test(ch)) {
@@ -662,7 +664,7 @@
         push('closed', MOUTH_MS.gap);
       } else {
         /* 숫자·영문·기호는 읽는 소리가 달라도 입이 살짝 벌어진 모양으로 둔다 */
-        push('half', 120);
+        push('small', 120);
       }
     }
     return queue;
