@@ -447,7 +447,8 @@
     'mouth-smile': [242, 540, 273, 155],
     'hair-side': [176, 274, 401, 355],
     'hair-front': [176, 211, 401, 303],
-    'arm-bell': [0, 765, 256, 451],
+    /* 방울을 위로 든 자세(방울 뭉치가 손 위): 손 위치는 그대로 두고 위쪽 여유를 190px 늘렸다 */
+    'arm-bell': [0, 575, 256, 641],
   });
 
   /* 감정별 표정 세트: 입은 말하지 않을 때만 이 값을 쓴다 */
@@ -477,7 +478,7 @@
     img.className = `rig-layer ${className}`;
     img.dataset.rig = name;
     /* 방울 모양을 바꾼 조각은 캐시된 옛 그림이 남지 않게 버전을 붙인다 */
-    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=3' : ''}`;
+    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=4' : ''}`;
     img.alt = '';
     img.draggable = false;
     img.decoding = 'async';

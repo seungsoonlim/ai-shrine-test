@@ -335,9 +335,9 @@ h2 {
   transform-origin: 26% 62%;
 }
 
-/* 흔들 때 어깨가 아니라 손목 쪽이 축이 되도록(이미지 상자 기준 %) */
+/* 흔들 때 손(막대를 쥔 곳)이 축이 되도록(이미지 상자 기준 %) */
 .rig-arm-bell .rig-arm-img {
-  transform-origin: 76.8% 15.1%;
+  transform-origin: 74.2% 40.6%;
 }
 
 /* 표정 조각: 기본은 숨기고 data 속성 값에 맞는 조각 하나만 켠다 */
@@ -396,9 +396,12 @@ h2 {
   animation-delay: -4.1s;
 }
 
-/* 방울은 필요한 순간에만 잠깐 들고 짧게 흔든다 */
+/* 방울은 필요한 순간에만 잠깐 들고, 손을 축으로 좌우로 짧게 흔든다 */
 .photo-portrait[data-prop="bell"] .rig-arm-bell {
   opacity: 1;
+}
+
+.photo-portrait[data-prop="bell"] .rig-arm-bell .rig-arm-img {
   animation: rigBellShake 0.24s ease-in-out infinite;
 }
 
@@ -3035,9 +3038,10 @@ select.profile-input {
   88% { transform: translate(0, 0); }
 }
 
+/* 좌우 흔들기: 손을 축으로 방울 뭉치가 왼쪽↔오른쪽으로 번갈아 기운다 */
 @keyframes rigBellShake {
-  0%, 100% { transform: rotate(-2.4deg); }
-  50% { transform: rotate(2.4deg); }
+  0%, 100% { transform: translateX(-1.2%) rotate(-4.5deg); }
+  50% { transform: translateX(1.2%) rotate(4.5deg); }
 }
 
 /* 신내림 흔들림: 크게 흔들다가 빠르게 잦아든다 */
