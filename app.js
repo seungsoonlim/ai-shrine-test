@@ -2511,12 +2511,13 @@
         ),
       );
 
-      /* 대운은 성별을 넣었을 때만 만세력 라이브러리가 계산한다 */
+      /* 대운은 성별을 넣었을 때만 만세력 라이브러리가 계산한다.
+         지금 나이가 몇 살이든 맞는 대운을 찾을 수 있게 앞의 4개만 자르지 않고 다 담는다 */
       const luck = result.luckPillars;
       let luckText = '';
       if (luck && Array.isArray(luck.pillars) && luck.pillars.length) {
-        const first = luck.pillars.slice(0, 4).map((item) => `${item.korean}(${item.age}세)`);
-        luckText = `대운: ${first.join(' → ')}`;
+        const terms = luck.pillars.slice(0, 12).map((item) => `${item.korean}(${item.age}세)`);
+        luckText = `대운: ${terms.join(' → ')}`;
       }
 
       /* 세운(올해 간지)과 오늘 일진 */
@@ -3126,6 +3127,24 @@
     todayLuck.hidden = false;
   }
 
+  /* 지금 나이(세는나이)와 그 나이가 들어 있는 대운 한 칸 */
+  function currentLuckTerm(terms) {
+    const profile = readStoredProfile();
+    const birthYear = Number(String(profile.date || '').split('-')[0]) || 0;
+    const age = birthYear ? new Date().getFullYear() - birthYear + 1 : 0;
+    if (!age) return null;
+    const started = terms.filter((term) => term.age <= age);
+    return started.length ? started[started.length - 1] : null;
+  }
+
+  function parseLuckTerms(luckText) {
+    return [...String(luckText || '').matchAll(/([^\s()]+)\((\d+)세\)/g)].map((match) => ({
+      korean: match[1],
+      age: Number(match[2]),
+      text: `${match[1]}(${match[2]}세)`,
+    }));
+  }
+
   /* 홈: 내 사주 요약 (4주·일간·많은/없는 오행·대운·세운) */
   function renderHomeSaju(info) {
     if (!homeSajuLine || !homeSajuEmpty) return;
@@ -3178,8 +3197,15 @@
     lines.append(countLine);
 
     if (info.luckText) {
-      const terms = info.luckText.replace(/^대운:\s*/, '').split(' → ');
-      const shown = terms.slice(0, 3).join(' → ') + (terms.length > 3 ? ' …' : '');
+      const terms = parseLuckTerms(info.luckText);
+      const cur = currentLuckTerm(terms);
+      const curIndex = cur ? terms.indexOf(cur) : -1;
+      let shown;
+      if (cur && curIndex >= 3) {
+        shown = `${terms[0].text} → ${terms[1].text} → … → ${cur.text} · 지금`;
+      } else {
+        shown = terms.slice(0, 3).map((term) => term.text).join(' → ') + (terms.length > 3 ? ' …' : '');
+      }
       const luckLine = makeEl('p', 'brief-line');
       luckLine.append(document.createTextNode('대운 '), makeEl('b', '', shown));
       lines.append(luckLine);
@@ -3289,24 +3315,17 @@
 
     if (sajuLuck) {
       sajuLuck.replaceChildren();
-      const terms = [...String(info.luckText || '').matchAll(/([^\s()]+)\((\d+)세\)/g)].map((match) => ({
-        korean: match[1],
-        age: Number(match[2]),
-      }));
+      const terms = parseLuckTerms(info.luckText);
       if (!terms.length) {
         sajuLuck.append(
           makeEl('p', 'luck-empty', '성별을 넣으면 대운을 계산해 드려요. 대운은 10년마다 바뀌는 큰 흐름이에요.'),
         );
       } else {
-        const profile = readStoredProfile();
-        const birthYear = Number(String(profile.date || '').split('-')[0]) || 0;
-        const age = birthYear ? new Date().getFullYear() - birthYear + 1 : 0;
-        const started = age ? terms.filter((term) => term.age <= age) : [];
-        const currentTerm = started.length ? started[started.length - 1] : null;
+        const cur = currentLuckTerm(terms);
         terms.forEach((term) => {
-          const current = term === currentTerm;
+          const current = term === cur;
           const chip = makeEl('span', `luck-chip${current ? ' is-current' : ''}`);
-          chip.append(makeEl('b', '', term.korean), makeEl('small', '', `${term.age}세${current ? ' · 지금' : ''}`));
+          chip.append(makeEl('b', '', term.korean), makeEl('small', '', `${term.age}~${term.age + 9}세${current ? ' · 지금' : ''}`));
           sajuLuck.append(chip);
         });
       }
