@@ -3127,12 +3127,17 @@
     todayLuck.hidden = false;
   }
 
-  /* 지금 나이(세는나이)와 그 나이가 들어 있는 대운 한 칸 */
+  /* 지금 나이(세는나이)와 그 나이가 들어 있는 대운 한 칸.
+     만세력 라이브러리는 대운을 10개(약 100세 안팎)까지만 주므로:
+     - 첫 대운 전(어린 나이)이면 null → "지금" 표시 없음
+     - 마지막 대운 범위를 넘는 나이(약 102세~)도 null → 엉뚱한 칸을 "지금"으로 표시하지 않음 */
   function currentLuckTerm(terms) {
     const profile = readStoredProfile();
     const birthYear = Number(String(profile.date || '').split('-')[0]) || 0;
     const age = birthYear ? new Date().getFullYear() - birthYear + 1 : 0;
-    if (!age) return null;
+    if (!age || !terms.length) return null;
+    const last = terms[terms.length - 1];
+    if (age > last.age + 9) return null;
     const started = terms.filter((term) => term.age <= age);
     return started.length ? started[started.length - 1] : null;
   }
@@ -3328,6 +3333,15 @@
           chip.append(makeEl('b', '', term.korean), makeEl('small', '', `${term.age}~${term.age + 9}세${current ? ' · 지금' : ''}`));
           sajuLuck.append(chip);
         });
+        if (!cur) {
+          const profile = readStoredProfile();
+          const birthYear = Number(String(profile.date || '').split('-')[0]) || 0;
+          const age = birthYear ? new Date().getFullYear() - birthYear + 1 : 0;
+          const firstAge = terms[0].age;
+          const lastEnd = terms[terms.length - 1].age + 9;
+          const noteText = age && age < firstAge ? `첫 대운은 ${firstAge}세부터예요.` : `대운은 ${lastEnd}세까지 계산돼요.`;
+          sajuLuck.append(makeEl('p', 'luck-empty', noteText));
+        }
       }
     }
 

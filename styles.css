@@ -1852,6 +1852,11 @@ h4 {
   word-break: keep-all;
 }
 
+.saju-luck .luck-empty {
+  flex: 0 0 100%;
+  margin-top: 2px;
+}
+
 .saju-year {
   display: flex;
   flex-wrap: wrap;
