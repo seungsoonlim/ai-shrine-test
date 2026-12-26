@@ -478,7 +478,7 @@
     img.className = `rig-layer ${className}`;
     img.dataset.rig = name;
     /* 방울 모양을 바꾼 조각은 캐시된 옛 그림이 남지 않게 버전을 붙인다 */
-    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=5' : ''}`;
+    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=6' : ''}`;
     img.alt = '';
     img.draggable = false;
     img.decoding = 'async';
