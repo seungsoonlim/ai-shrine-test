@@ -3053,8 +3053,8 @@ select.profile-input {
 
 /* 좌우 흔들기: 손을 축으로 방울 뭉치가 왼쪽↔오른쪽으로 번갈아 기운다 */
 @keyframes rigBellShake {
-  0%, 100% { transform: translateX(-1.2%) rotate(-4.5deg); }
-  50% { transform: translateX(1.2%) rotate(4.5deg); }
+  0%, 100% { transform: translateX(-1%) rotate(-3.8deg); }
+  50% { transform: translateX(1%) rotate(3.8deg); }
 }
 
 /* 신내림 흔들림: 크게 흔들다가 빠르게 잦아든다 */

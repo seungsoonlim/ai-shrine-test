@@ -447,9 +447,10 @@
     'mouth-smile': [242, 540, 273, 155],
     'hair-side': [176, 274, 401, 355],
     'hair-front': [176, 211, 401, 303],
-    /* 책상 위에 두 팔을 얹은 기본 자세와, 방울 들 때 오른손만 책상에 둔 자세. 아래 1060~1344 구간 */
-    rest: [0, 1060, 756, 284],
-    bellpose: [0, 1060, 756, 284],
+    /* 책상 위에 두 팔을 얹은 기본 자세와, 방울 들 때 오른손만 책상에 둔 자세.
+       팔이 몸통과 끊기지 않도록 y 820부터 덮고 위쪽 100px은 부드럽게 섞는다 */
+    rest: [0, 820, 756, 524],
+    bellpose: [0, 820, 756, 524],
     /* 방울을 위로 든 왼팔(방울 뭉치가 손 위): 손이 막대를 자연스럽게 쥔 파츠 */
     'arm-bell': [0, 600, 256, 505],
   });
@@ -475,13 +476,21 @@
     });
   }
 
+  /* 그림을 바꾼 조각의 캐시 버전 */
+  const RIG_PART_VERSIONS = Object.freeze({
+    'arm-bell': '7',
+    rest: '2',
+    bellpose: '2',
+  });
+
   function createRigLayer(name, className) {
     const rect = RIG_PARTS[name];
     const img = document.createElement('img');
     img.className = `rig-layer ${className}`;
     img.dataset.rig = name;
-    /* 방울 모양을 바꾼 조각은 캐시된 옛 그림이 남지 않게 버전을 붙인다 */
-    img.src = `assets/rig/${name}.webp${name === 'arm-bell' ? '?v=7' : ''}`;
+    /* 바뀐 조각은 캐시된 옛 그림이 남지 않게 버전을 붙인다 */
+    const partVersion = RIG_PART_VERSIONS[name];
+    img.src = `assets/rig/${name}.webp${partVersion ? `?v=${partVersion}` : ''}`;
     img.alt = '';
     img.draggable = false;
     img.decoding = 'async';
