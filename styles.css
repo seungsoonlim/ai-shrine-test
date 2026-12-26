@@ -299,6 +299,14 @@ h2 {
   -webkit-user-drag: none;
 }
 
+/* 상반신 묶음(목·한복·머리·양팔): 동작 클립이 허리를 축으로 살짝 기울이거나 당긴다 */
+.rig-upper {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 92%;
+  will-change: transform;
+}
+
 /* 목을 축으로 머리(얼굴·머리카락)만 따로 움직이는 묶음 */
 .rig-head {
   position: absolute;
@@ -306,6 +314,11 @@ h2 {
   transform-origin: 50% 68%;
   transition: transform 420ms cubic-bezier(0.33, 0, 0.2, 1);
   will-change: transform;
+}
+
+/* 동작 클립이 직접 그리는 동안에는 CSS 전환이 따라붙지 않게 끈다 */
+.photo-portrait.is-clipping .rig-head {
+  transition: none;
 }
 
 /* 양팔도 어깨를 축으로 미세하게만 움직인다 */
@@ -321,6 +334,15 @@ h2 {
 
 .rig-arm-fan {
   transform-origin: 70% 60%;
+}
+
+/* 동작 클립이 팔 이미지 자체를 회전시킬 때도 같은 어깨 축을 쓰도록(이미지 상자 기준 %) */
+.rig-arm-bell .rig-arm-img {
+  transform-origin: 76.8% 15.1%;
+}
+
+.rig-arm-fan .rig-arm-img {
+  transform-origin: 55.9% 16.4%;
 }
 
 /* 표정 조각: 기본은 숨기고 data 속성 값에 맞는 조각 하나만 켠다 */
@@ -395,15 +417,6 @@ h2 {
 
 .photo-portrait[data-prop="bell"] .rig-arm-bell {
   animation: rigBellShake 0.42s ease-in-out infinite;
-}
-
-/* 몸짓: 끄덕이면 머리가 살짝 내려오고, 기울이면 목을 축으로 기운다 */
-.photo-portrait.gesture-nod .rig-head {
-  animation: rigNod 0.8s cubic-bezier(0.33, 0, 0.2, 1) both;
-}
-
-.photo-portrait.gesture-tilt .rig-head {
-  animation: rigTilt 2s cubic-bezier(0.33, 0, 0.2, 1) both;
 }
 
 /* 촛불이 살아 있는 느낌: 불꽃 자리에 따뜻한 빛을 얹고 천천히 흔든다 */
@@ -3023,22 +3036,6 @@ select.profile-input {
 @keyframes photoBreathe {
   0%, 100% { transform: scale(1) rotate(-0.22deg); }
   50% { transform: scale(1.006) rotate(0.22deg); }
-}
-
-/* 머리 끄덕임: 목을 축으로 살짝 내려왔다 올라온다 */
-@keyframes rigNod {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  35% { transform: translateY(0.55%) rotate(-0.4deg); }
-  70% { transform: translateY(0.2%) rotate(0.2deg); }
-}
-
-/* 고개 기울임: 한쪽으로 기울었다가 천천히 돌아온다 */
-@keyframes rigTilt {
-  0% { transform: rotate(0deg); }
-  22% { transform: rotate(2.4deg); }
-  62% { transform: rotate(2deg); }
-  88% { transform: rotate(-0.2deg); }
-  100% { transform: rotate(0deg); }
 }
 
 @keyframes rigHairSway {

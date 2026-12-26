@@ -408,8 +408,11 @@
     emotionHold.since = now;
     setEmotion(target.id);
     /* 표정이 바뀔 때 몸짓도 한 번 따라 바꾼다 */
-    if (target.id === 'laugh' || target.id === 'playful') playGesture('nod');
-    else if (target.id === 'worry' || target.id === 'surprise' || target.id === 'stern') playGesture('tilt');
+    if (target.id === 'laugh') playGesture('chuckle');
+    else if (target.id === 'playful') playGesture(pickRandom(['fan-wave', 'tilt-right']));
+    else if (target.id === 'surprise') playGesture('lean-back');
+    else if (target.id === 'worry') playGesture('tilt-left');
+    else if (target.id === 'stern') playGesture('nod');
   }
 
   /* ───────────── 5-1. 파츠 인형(2D 리깅) ─────────────
@@ -496,10 +499,16 @@
         return img;
       };
 
-      /* 뒤에서 앞으로: 배경 → 목 → 한복 → 머리(머리카락·표정) → 양팔 */
+      /* 뒤에서 앞으로: 배경 → [상반신 묶음: 목 → 한복 → 머리(머리카락·표정) → 양팔] */
       add(frame, 'bg', 'rig-bg').fetchPriority = 'high';
-      add(frame, 'neck', 'rig-neck');
-      add(frame, 'torso', 'rig-torso');
+
+      /* 상반신 묶음: 동작 클립이 몸통 기울기(무게중심 이동·앞으로 당기기)를 한 번에 줄 수 있게 감싼다 */
+      const upper = document.createElement('div');
+      upper.className = 'rig-upper';
+      frame.appendChild(upper);
+
+      add(upper, 'neck', 'rig-neck');
+      add(upper, 'torso', 'rig-torso');
 
       const head = document.createElement('div');
       head.className = 'rig-head';
@@ -518,13 +527,13 @@
       });
       add(head, 'hair-side', 'rig-hair rig-hair-side');
       add(head, 'hair-front', 'rig-hair rig-hair-front');
-      frame.appendChild(head);
+      upper.appendChild(head);
 
       ['arm-bell', 'arm-fan'].forEach((name) => {
         const arm = document.createElement('div');
         arm.className = `rig-arm rig-${name}`;
         add(arm, name, 'rig-arm-img');
-        frame.appendChild(arm);
+        upper.appendChild(arm);
       });
 
       const glowA = document.createElement('span');
@@ -813,42 +822,184 @@
     });
   }
 
-  /* ── 몸짓: 앉아서 대화하듯 아주 작게 끄덕이거나 고개를 기울인다 ──
-     그림 한 장이라 팔·어깨를 따로 움직이지는 못하고, 초상화 전체를 살짝 기울인다 */
-  const GESTURE_GAP_MS = Object.freeze({ min: 9000, max: 17000 });
-  const GESTURE_MS = Object.freeze({ nod: 800, tilt: 2000 });
+  /* ── 동작 클립: motion-clips.js의 키프레임 숫자를 받아 리그 파츠를 rAF로 움직인다 ──
+     머리(목 축)·상체(허리 축)·양팔(어깨 축)을 각자 움직이고, 클립이 끝나면 원래 자세로 돌아간다.
+     클립마다 길이·진폭이 달라 같은 동작이 반복돼 보이지 않게 한다. */
+  const MOTION_CLIPS = window.SHRINE_MOTION_CLIPS && typeof window.SHRINE_MOTION_CLIPS === 'object'
+    ? window.SHRINE_MOTION_CLIPS
+    : Object.freeze({});
+  const GESTURE_GAP_MS = Object.freeze({ min: 7000, max: 14000 });
+  /* 예전 몸짓 이름(문장 부호·감정 처리에서 부르는 이름)을 클립 이름으로 이어 준다 */
+  const GESTURE_ALIASES = Object.freeze({
+    nod: ['nod', 'nod', 'nod-double'],
+    tilt: ['tilt-left', 'tilt-right'],
+  });
+  const IDLE_GESTURES = Object.freeze([
+    'sway', 'sway', 'nod', 'nod', 'nod-double', 'tilt-left', 'tilt-left', 'tilt-right', 'tilt-right',
+    'lean-in', 'fan-wave', 'bell-chime',
+  ]);
+  const LISTEN_GESTURES = Object.freeze(['nod', 'nod', 'nod-double', 'tilt-left', 'tilt-right', 'sway']);
+  const SPEAK_GESTURES = Object.freeze(['nod', 'tilt-left', 'tilt-right', 'fan-wave', 'sway']);
+  const THINK_GESTURES = Object.freeze(['tilt-left', 'tilt-right', 'lean-in', 'sway']);
+
   let gestureTimer = null;
-  let gestureEndTimer = null;
   let lastGestureAt = 0;
+  let clipRaf = null;
+  const clipTrackCache = new Map();
+
+  function pickRandom(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  /* 키프레임을 [t, r, x, y, s] 다섯 칸으로 맞춘다 (빠진 값은 기본 자세: 0, 0, 0, 1) */
+  function normalizeClipTrack(keys) {
+    return keys.map((key) => [key[0], key[1] || 0, key[2] || 0, key[3] || 0, key.length > 4 ? key[4] : 1]);
+  }
+
+  function clipTracks(name) {
+    if (clipTrackCache.has(name)) return clipTrackCache.get(name);
+    const clip = MOTION_CLIPS[name];
+    if (!clip || !Array.isArray(clip.tracks) && typeof clip.tracks !== 'object') return null;
+    const normalized = { dur: clip.dur, tracks: {} };
+    Object.keys(clip.tracks).forEach((channel) => {
+      normalized.tracks[channel] = normalizeClipTrack(clip.tracks[channel]);
+    });
+    clipTrackCache.set(name, normalized);
+    return normalized;
+  }
+
+  /* 키프레임 사이를 부드럽게 잇는다: 양 끝은 멈춰 있고, 가운데는 앞뒤 흐름(속도)이 이어지는 곡선 */
+  function evalClipTrack(keys, t) {
+    if (t <= keys[0][0]) return keys[0].slice(1);
+    const last = keys[keys.length - 1];
+    if (t >= last[0]) return last.slice(1);
+    let i = 0;
+    while (i < keys.length - 2 && keys[i + 1][0] <= t) i += 1;
+    const k0 = keys[Math.max(0, i - 1)];
+    const k1 = keys[i];
+    const k2 = keys[i + 1];
+    const k3 = keys[Math.min(keys.length - 1, i + 2)];
+    const dt = k2[0] - k1[0];
+    const u = (t - k1[0]) / dt;
+    const u2 = u * u;
+    const u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1;
+    const h10 = u3 - 2 * u2 + u;
+    const h01 = -2 * u3 + 3 * u2;
+    const h11 = u3 - u2;
+    const out = [0, 0, 0, 1];
+    for (let c = 1; c <= 4; c += 1) {
+      const p1 = k1[c];
+      const p2 = k2[c];
+      const p0 = i === 0 ? p1 : k0[c];
+      const p3 = i + 1 === keys.length - 1 ? p2 : k3[c];
+      const m1 = i === 0 ? 0 : ((p2 - p0) / (k2[0] - k0[0])) * dt;
+      const m2 = i + 1 === keys.length - 1 ? 0 : ((p3 - p1) / (k3[0] - k1[0])) * dt;
+      out[c - 1] = h00 * p1 + h10 * m1 + h01 * p2 + h11 * m2;
+    }
+    return out;
+  }
+
+  function clipTargets(el) {
+    return {
+      root: el,
+      upper: el.querySelector('.rig-upper'),
+      head: el.querySelector('.rig-head'),
+      armBell: el.querySelector('.rig-arm-bell .rig-arm-img'),
+      armFan: el.querySelector('.rig-arm-fan .rig-arm-img'),
+    };
+  }
+
+  function clearClipPose(targets) {
+    targets.forEach((t) => {
+      t.root.classList.remove('is-clipping');
+      [t.upper, t.head, t.armBell, t.armFan].forEach((el) => {
+        if (el) el.style.transform = '';
+      });
+    });
+  }
+
+  function stopMotionClip() {
+    if (clipRaf !== null) {
+      window.cancelAnimationFrame(clipRaf);
+      clipRaf = null;
+    }
+    clearClipPose(photoEls.map(clipTargets));
+  }
+
+  function applyClipPose(targets, pose) {
+    const put = (el, values, withScale) => {
+      if (!el || !values) return;
+      const r = values[0];
+      const x = values[1];
+      const y = values[2];
+      const s = values[3];
+      el.style.transform =
+        `translate(${x.toFixed(3)}%, ${y.toFixed(3)}%) rotate(${r.toFixed(3)}deg)` +
+        (withScale ? ` scale(${s.toFixed(4)})` : '');
+    };
+    targets.forEach((t) => {
+      put(t.upper, pose.upper, true);
+      put(t.head, pose.head, true);
+      put(t.armBell, pose.armBell, false);
+      put(t.armFan, pose.armFan, false);
+    });
+  }
+
+  /* 클립 하나를 처음부터 끝까지 재생한다. 새 클립을 틀면 이전 클립은 바로 대신한다 */
+  function playMotionClip(name) {
+    if (prefersReducedMotion()) return false;
+    const clip = clipTracks(name);
+    if (!clip) return false;
+    if (clipRaf !== null) {
+      window.cancelAnimationFrame(clipRaf);
+      clipRaf = null;
+    }
+    const targets = photoEls.map(clipTargets);
+    targets.forEach((t) => t.root.classList.add('is-clipping'));
+    const startedAt = performance.now();
+    const frame = (ts) => {
+      const t = Math.max(0, ts - startedAt);
+      const pose = {};
+      Object.keys(clip.tracks).forEach((channel) => {
+        pose[channel] = evalClipTrack(clip.tracks[channel], Math.min(t, clip.dur));
+      });
+      applyClipPose(targets, pose);
+      if (t >= clip.dur) {
+        clipRaf = null;
+        clearClipPose(targets);
+        return;
+      }
+      clipRaf = window.requestAnimationFrame(frame);
+    };
+    clipRaf = window.requestAnimationFrame(frame);
+    return true;
+  }
 
   function playGesture(kind) {
     if (prefersReducedMotion()) return;
     if (callScreen.classList.contains('is-channeling')) return;
     const now = performance.now();
     if (now - lastGestureAt < 900) return;
+    const name = GESTURE_ALIASES[kind] ? pickRandom(GESTURE_ALIASES[kind]) : kind;
+    if (!clipTracks(name)) return;
     lastGestureAt = now;
-    const cls = kind === 'tilt' ? 'gesture-tilt' : 'gesture-nod';
-    photoEls.forEach((el) => {
-      el.classList.remove('gesture-nod', 'gesture-tilt');
-      void el.offsetWidth; /* 같은 동작을 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
-      el.classList.add(cls);
-    });
-    if (gestureEndTimer !== null) window.clearTimeout(gestureEndTimer);
-    gestureEndTimer = window.setTimeout(() => {
-      gestureEndTimer = null;
-      photoEls.forEach((el) => el.classList.remove('gesture-nod', 'gesture-tilt'));
-    }, kind === 'tilt' ? GESTURE_MS.tilt : GESTURE_MS.nod);
+    playMotionClip(name);
   }
 
-  /* 통화 중에 9~17초 사이마다 한 번씩 저절로 끄덕이거나 기운다 */
+  /* 통화 중에 7~14초 사이마다 지금 상황(듣기·말하기·생각·대기)에 어울리는 몸짓을 한 번씩 한다 */
   function startGestureLoop() {
     if (prefersReducedMotion()) return;
     if (gestureTimer !== null) return;
     const step = () => {
-      if (callActive && !document.hidden) playGesture(Math.random() < 0.6 ? 'nod' : 'tilt');
+      if (callActive && !document.hidden && !callScreen.classList.contains('is-channeling')) {
+        const pool =
+          state === 'listening' ? LISTEN_GESTURES : state === 'speaking' ? SPEAK_GESTURES : state === 'thinking' ? THINK_GESTURES : IDLE_GESTURES;
+        playGesture(pickRandom(pool));
+      }
       gestureTimer = window.setTimeout(step, randomBetween(GESTURE_GAP_MS.min, GESTURE_GAP_MS.max));
     };
-    gestureTimer = window.setTimeout(step, randomBetween(7000, 11000));
+    gestureTimer = window.setTimeout(step, randomBetween(5000, 9000));
   }
 
   /* 700KB짜리 사진이 처음 보일 때 깜빡이지 않도록 미리 디코딩해 둔다 */
@@ -1405,6 +1556,8 @@
         mouthAudioPending = false;
         markLatency('첫 소리');
         reportLatency();
+        /* 묻는 말이면 고개를 살짝 기울여 말끝을 더한다 */
+        if (/\?/.test(text)) playGesture('tilt');
       },
       { once: true },
     );
@@ -1603,6 +1756,7 @@
     if (!callActive) return;
     ringBell('channel');
     endPossession();
+    stopMotionClip();
     /* 같은 애니메이션을 처음부터 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
     void callScreen.offsetWidth;
     callScreen.classList.add('is-channeling');
@@ -1611,6 +1765,8 @@
       possessionTimer = null;
       callScreen.classList.remove('is-channeling');
       setPhotoState('prop', 'none');
+      /* 신을 받고 난 뒤 방울이 잔잔히 멎는 몸짓 */
+      playGesture('bell-chime');
     }, CONFIG.POSSESSION_MS);
   }
 
