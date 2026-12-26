@@ -21,8 +21,8 @@
     /* 문장과 문장 사이의 짧은 쉼(밀리초)과 한 호흡에 읽을 문장 길이 */
     TTS_SENTENCE_PAUSE_MS: 300,
     TTS_LONG_SENTENCE_CHARS: 72,
-    /* 신경망 TTS: 로컬 서버(tts_server.py)가 자연스러운 목소리를 만들어 준다. 실패하면 브라우저 목소리로 대체 */
-    NEURAL_TTS_URL: '/tts',
+    /* 신경망 TTS: Cloudflare Worker가 Azure 순복 목소리를 만들어 준다(키는 Worker 시크릿). 실패하면 브라우저 목소리로 대체 */
+    NEURAL_TTS_URL: 'https://aishindang-prox.wwwlss.workers.dev/tts',
     /* 듣기: 말이 멈춘 뒤 이 시간이 지나면 자동으로 보낸다 */
     STT_SILENCE_MS: 3000,
     STT_START_TIMEOUT_MS: 12000,
