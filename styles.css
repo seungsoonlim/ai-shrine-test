@@ -526,10 +526,23 @@ h4 {
 }
 
 .brand-mini {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
   min-width: 0;
+}
+
+/* 로고(인장+제목) 전체를 덮는 투명 버튼 — 누르면 홈 탭으로 간다 */
+.brand-home {
+  position: absolute;
+  inset: -6px -10px -6px -6px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.brand-home:active {
+  background: rgba(28, 25, 23, 0.05);
 }
 
 .seal {
