@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f7f6">
+  <meta name="color-scheme" content="light">
+  <title>타로 카드 · AI 신당</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  </noscript>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; padding: 0 0 56px; background: #f8f7f6; color: #1f2430;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      line-height: 1.6; word-break: keep-all;
+    }
+    .wrap { max-width: 430px; margin: 0 auto; padding: 14px 20px 0; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; margin-left: -4px; padding: 0 10px; border-radius: 999px; color: #57534e; font-size: 13px; font-weight: 600; text-decoration: none; }
+    .back:hover { color: #1c1917; }
+    :focus-visible { outline: 2px solid #c7821c; outline-offset: 2px; }
+    h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
+    .lead { margin: 8px 0 0; font-size: 14px; color: #57534e; }
+    .deck-area { margin-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .deck-btn {
+      position: relative; width: 172px; height: 268px; padding: 0; border: 0; border-radius: 18px;
+      background: none; cursor: pointer; perspective: 900px;
+    }
+    .deck-face {
+      position: absolute; inset: 0; border-radius: 18px; display: grid; place-items: center;
+      background: linear-gradient(160deg, #1c1917 0%, #2b2118 55%, #3a2a17 100%);
+      border: 1px solid #6b4312;
+      box-shadow: 0 10px 24px rgba(28, 25, 23, 0.22), inset 0 0 0 6px rgba(255, 196, 107, 0.08);
+      transition: transform 0.35s ease, box-shadow 0.25s ease;
+      transform-style: preserve-3d;
+    }
+    .deck-btn:hover .deck-face { transform: translateY(-4px) rotate(-1.2deg); box-shadow: 0 16px 30px rgba(28, 25, 23, 0.28), inset 0 0 0 6px rgba(255, 196, 107, 0.12); }
+    .deck-btn:active .deck-face { transform: translateY(0) scale(0.98); }
+    .deck-btn.is-drawing .deck-face { animation: shuffle 0.45s ease; }
+    @keyframes shuffle {
+      0% { transform: rotate(0); } 25% { transform: rotate(-6deg) translateX(-8px); }
+      50% { transform: rotate(5deg) translateX(8px); } 75% { transform: rotate(-3deg); } 100% { transform: rotate(0); }
+    }
+    .deck-mark { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgba(255, 196, 107, 0.55); color: #ffc46b; font-size: 28px; font-weight: 700; }
+    .deck-caption { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 600; color: rgba(255, 224, 175, 0.8); letter-spacing: 0.02em; }
+    .draw-btn {
+      min-height: 48px; padding: 0 22px; border: 1px solid #1c1917; border-radius: 12px;
+      background: #1c1917; color: #fafaf9; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .draw-btn:hover { background: #292524; }
+    .result { margin-top: 20px; }
+    .card {
+      padding: 18px 16px 16px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04); animation: pop 0.3s ease;
+    }
+    @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-no { margin: 0; font-size: 12px; font-weight: 600; color: #8a4f0a; }
+    .card-name { margin: 2px 0 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #0f172a; }
+    .card-en { margin: 2px 0 0; font-size: 12px; color: #6b6660; }
+    .orient { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .orient-up { background: #fdf6ea; color: #8a4f0a; }
+    .orient-rev { background: #f1efec; color: #57534e; }
+    .keywords { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .keywords li { padding: 3px 9px; border-radius: 999px; background: #f8f7f6; border: 1px solid #e7e5e4; font-size: 12px; color: #57534e; }
+    .card-body { margin: 12px 0 0; font-size: 14px; line-height: 1.7; color: #44403c; }
+    .again { margin-top: 12px; min-height: 44px; padding: 0 14px; border: 1px solid #d6d3d1; border-radius: 10px; background: #ffffff; color: #334155; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .again:hover { border-color: #a8a29e; color: #1c1917; }
+    .empty { margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px; text-align: center; font-size: 13.5px; color: #6b6660; background: #faf9f7; }
+    .note { margin: 14px 2px 0; font-size: 12.5px; line-height: 1.6; color: #6b6660; }
+    details.list { margin-top: 20px; padding: 12px 14px; border: 1px solid #e7e5e4; border-radius: 12px; background: #ffffff; }
+    details.list summary { font-size: 13px; font-weight: 600; color: #57534e; cursor: pointer; min-height: 32px; }
+    details.list ul { margin: 8px 0 0; padding: 0; list-style: none; }
+    details.list li { padding: 6px 0; border-bottom: 1px solid #f0ede9; font-size: 12.5px; color: #57534e; }
+    details.list li b { color: #1c1917; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="index.html">← AI 신당으로</a>
+    <h1>타로 카드</h1>
+    <p class="lead">오늘의 카드를 한 장 뽑아 보세요. 카드는 정방향·역방향 중 하나로 나와요.</p>
+
+    <div class="deck-area">
+      <button class="deck-btn" id="deck-btn" type="button" aria-label="타로 카드 한 장 뽑기">
+        <span class="deck-face" aria-hidden="true">
+          <span class="deck-mark">神</span>
+          <span class="deck-caption">AI 신당 타로</span>
+        </span>
+      </button>
+      <button class="draw-btn" id="draw-btn" type="button">오늘의 카드 뽑기</button>
+    </div>
+
+    <div class="result" id="result" aria-live="polite">
+      <p class="empty" id="empty">카드를 뽑으면 오늘의 이야기가 여기 나와요.</p>
+    </div>
+    <p class="note">타로는 미래를 맞히는 도구가 아니라 오늘 마음을 돌아보는 오락이에요. 운명·건강·관계를 단정하지 않아요. (메이저 22장 기준)</p>
+
+    <details class="list">
+      <summary>카드 22장과 키워드 보기</summary>
+      <ul id="card-list"></ul>
+    </details>
+  </div>
+
+  <script src="tarot-data.js?v=1"></script>
+  <script>
+    (function () {
+      const data = Array.isArray(window.TAROT_DATA) ? window.TAROT_DATA : [];
+      const deckBtn = document.getElementById('deck-btn');
+      const drawBtn = document.getElementById('draw-btn');
+      const resultEl = document.getElementById('result');
+      const emptyEl = document.getElementById('empty');
+      const listEl = document.getElementById('card-list');
+      let lastKey = '';
+
+      listEl.innerHTML = data.map((card) => `<li><b>${card.no}. ${card.name}</b> (${card.en}) — ${card.keywords.join(' · ')}</li>`).join('');
+
+      function draw() {
+        if (!data.length) {
+          emptyEl.textContent = '카드 데이터를 불러오지 못했어요.';
+          return;
+        }
+        deckBtn.classList.remove('is-drawing');
+        void deckBtn.offsetWidth;
+        deckBtn.classList.add('is-drawing');
+
+        let pool = data.filter((card) => card.key !== lastKey);
+        if (!pool.length) pool = data;
+        const card = pool[Math.floor(Math.random() * pool.length)];
+        lastKey = card.key;
+        const reversed = Math.random() < 0.5;
+        const bodyText = reversed ? card.rev : card.up;
+
+        const cardEl = document.createElement('article');
+        cardEl.className = 'card';
+        cardEl.innerHTML = `
+          <div class="card-head">
+            <div>
+              <p class="card-no">카드 ${card.no}</p>
+              <h2 class="card-name">${card.name}</h2>
+              <p class="card-en">${card.en}</p>
+            </div>
+            <span class="orient ${reversed ? 'orient-rev' : 'orient-up'}">${reversed ? '역방향' : '정방향'}</span>
+          </div>
+          <ul class="keywords">${card.keywords.map((word) => `<li>${word}</li>`).join('')}</ul>
+          <p class="card-body">${bodyText}</p>
+          <button class="again" type="button">다시 뽑기</button>
+        `;
+        cardEl.querySelector('.again').addEventListener('click', draw);
+        resultEl.replaceChildren(cardEl);
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        drawBtn.textContent = '다른 카드 뽑기';
+      }
+
+      deckBtn.addEventListener('click', draw);
+      drawBtn.addEventListener('click', draw);
+    })();
+  </script>
+</body>
+</html>
