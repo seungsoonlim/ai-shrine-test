@@ -322,9 +322,14 @@ h2 {
 }
 
 /* 평소: 책상 위에 두 팔 얹은 자세. 방울 들 때: 오른손은 책상 위 그대로, 왼손만 방울을 든 자세.
-   중간에 투명하게 겹쳐 보이지 않도록 즉시 바꾼다 */
+   올리고 내릴 때 순간이동처럼 튀지 않게 짧게 교차 페이드한다 */
+.rig-rest {
+  transition: opacity 180ms ease;
+}
+
 .rig-bellpose {
   opacity: 0;
+  transition: opacity 180ms ease;
 }
 
 .photo-portrait[data-prop="bell"] .rig-rest {
@@ -335,13 +340,19 @@ h2 {
   opacity: 1;
 }
 
-/* 방울 든 팔은 평소 내려놓은 상태(투명). 방울을 들 때만 잠깐 보이고 다시 사라진다 */
+/* 방울 든 팔은 평소 책상 아래(투명)에 있다가, 방울을 들 때 아래에서 위로 올라오고 내릴 때 다시 내려간다 */
 .rig-arm {
   position: absolute;
   inset: 0;
   opacity: 0;
-  will-change: transform;
+  transform: translateY(26%);
+  transition: opacity 220ms ease, transform 280ms cubic-bezier(0.22, 0.75, 0.3, 1);
+  will-change: transform, opacity;
   pointer-events: none;
+}
+
+.photo-portrait[data-prop="bell"] .rig-arm {
+  transform: translateY(0);
 }
 
 .rig-arm-bell {

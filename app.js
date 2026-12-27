@@ -1148,9 +1148,9 @@
   }
 
   function renderAnswer(answer, safety) {
-    /* 신내림은 점괘가 도착하는 순간 멈춘다. 흔들림이 끝나고 자막이 떠오르면 자연스럽게 이어진다 */
+    /* 신내림은 점괘가 도착하는 순간 멈춘다. 흔들림이 끝나고 자막이 떠오르면 자연스럽게 이어진다.
+       방울 소리는 턴마다 신령님을 부를 때 한 번만 울린다(답 도착 때 또 울리면 두 번 울려 들린다) */
     endPossession();
-    ringBell('answer');
 
     captionError.hidden = true;
     subtitle.hidden = false;
@@ -1647,18 +1647,20 @@
   /* ───────────── 8-1. 방울 소리와 신내림 연출 ───────────── */
 
   /* 무당 손방울(작은 방울 뭉치)을 짧게 한 번 흔드는 소리(0.74초)를 그대로 재생한다.
-     긴 "뎅" 소리 대신 "짤랑" 한 번 — 시작·신내림·답 도착 모두 같은 음원 */
+     긴 "뎅" 소리 대신 "짤랑" 한 번 — 시작·신내림 때만 울린다(답 도착 때는 울리지 않는다) */
   const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
+  /* 방울은 0.75초쯤 들었다가 내린다. 올리고 내리는 CSS 전환이 끝날 틈을 주는 길이 */
+  const BELL_SHOW_MS = 900;
 
-  /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) · 'answer'(점괘가 도착했을 때) */
+  /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
   function ringBell(mode) {
     if (!callActive || muted || !BELL_AUDIO) return;
     try {
       BELL_AUDIO.pause();
       BELL_AUDIO.currentTime = 0;
-      BELL_AUDIO.volume = mode === 'answer' ? 0.35 : 0.65;
+      BELL_AUDIO.volume = 0.65;
       const played = BELL_AUDIO.play();
       if (played && typeof played.catch === 'function') played.catch(() => {});
     } catch (error) {
@@ -1685,7 +1687,7 @@
     /* 같은 애니메이션을 처음부터 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
     void callScreen.offsetWidth;
     callScreen.classList.add('is-channeling');
-    showProp('bell', 600);
+    showProp('bell', BELL_SHOW_MS);
     possessionTimer = window.setTimeout(() => {
       possessionTimer = null;
       callScreen.classList.remove('is-channeling');
@@ -2104,7 +2106,7 @@
     const controller = new AbortController();
     activeController = controller;
     const timeoutId = window.setTimeout(() => controller.abort(), CONFIG.REQUEST_TIMEOUT_MS);
-    const note = `\n\n[지금] 통화가 막 열렸다. 방금 "${opener}"라고 인사했다. 이어서 손님을 맞는 1~2문장을 말하고, 짧은 질문 하나로 끝내라. 인사말을 다시 반복하지 마라.`;
+    const note = `\n\n[지금] 통화가 막 열렸다. 방금 "${opener}"라고 인사했다. 이어서 손님을 맞는 1~2문장을 말하라. 손님에게 질문을 던지지 말고("~할까요?", "~인가요?" 금지), 손님이 알아서 말을 꺼낼 수 있게 짧게 맞아 주는 말로 끝내라. 인사말을 다시 반복하지 마라.`;
     const systemContent =
       SYSTEM_PROMPT +
       lastCallNoteForPrompt() +
@@ -2516,7 +2518,7 @@
     });
     /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
     ringBell('open');
-    showProp('bell', 560);
+    showProp('bell', BELL_SHOW_MS);
     requestGreetingContinuation(token, greeting, greetingDone);
 
     callScreen.focus({ preventScroll: true });
