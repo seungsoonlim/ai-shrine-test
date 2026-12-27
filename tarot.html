@@ -124,7 +124,7 @@
     <p class="lead">테이블에 엎어 둔 카드 22장 중 한 장을 직접 골라 보세요. 카드는 정방향·역방향 중 하나로 펼쳐져요.</p>
     <div class="sound-row">
       <button class="sound-btn" id="bgm-toggle" type="button" aria-pressed="true">배경음 켜짐</button>
-      <span class="sound-note">카드를 고르면 잔잔한 피아노가 흘러요</span>
+      <span class="sound-note">화면을 누르면 잔잔한 피아노가 흐르기 시작해요 (카드를 고를 때도)</span>
     </div>
 
     <div class="table">
@@ -199,6 +199,11 @@
           fadeIn();
         }
       }
+      /* 페이지에 들어오자마자 틀어 보고(브라우저가 허용하면), 막히면 첫 터치·키 입력에서 시작한다 */
+      startBgm();
+      ['pointerdown', 'keydown'].forEach((evt) => {
+        document.addEventListener(evt, () => { if (!bgmStarted) startBgm(); }, { passive: true });
+      });
       bgmToggle.addEventListener('click', () => {
         soundOn = !soundOn;
         updateSoundButton();
