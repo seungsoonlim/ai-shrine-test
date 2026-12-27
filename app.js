@@ -1779,13 +1779,13 @@
 
   /* ───────────── 8-1. 방울 소리와 신내림 연출 ───────────── */
 
-  /* 무당 손방울(작은 방울 뭉치)을 짧게 한 번 흔드는 소리(0.74초)를 그대로 재생한다.
-     긴 "뎅" 소리 대신 "짤랑" 한 번 — 시작·신내림 때만 울린다(답 도착 때는 울리지 않는다) */
-  const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav';
+  /* 무당 손방울(작은 방울 뭉치)을 2.3초쯤 흔드는 소리. 예전 0.74초짜리는 끝이 뚝 끊겨
+     어색해서, 여러 번 흔들리고 자연스럽게 잦아드는 소리로 교체했다 — 시작·신내림 때만 울린다 */
+  const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav?v=2';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
-  /* 방울 연출 길이(1초). 지금은 소리만 울리고, 사람 같은 팔 동작 그림(영상)이 준비되면 이 길이에 맞춰 재생한다 */
-  const BELL_SHOW_MS = 1000;
+  /* 방울 연출 길이(2.3초). 지금은 소리만 울리고, 사람 같은 팔 동작 그림(영상)이 준비되면 이 길이에 맞춰 재생한다 */
+  const BELL_SHOW_MS = 2300;
 
   /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
   function ringBell(mode) {
