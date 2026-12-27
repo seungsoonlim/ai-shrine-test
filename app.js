@@ -3403,6 +3403,8 @@
         /* 음력 라이브러리가 늦게 와서 윤달 칸을 그때 보여 줄 수 있다: 저장된 값에서 다시 채운다 */
         if (birthYearSelect) applyStoredProfile();
         else renderProfileViews();
+        /* 오늘의 기운 카드의 날짜 줄에 음력 날짜를 붙인다 */
+        renderToday();
       });
   }
 
@@ -3548,7 +3550,19 @@
     if (todayDate) {
       const now = new Date();
       const week = ['일', '월', '화', '수', '목', '금', '토'][now.getDay()];
-      todayDate.textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${week})`;
+      let dateText = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${week})`;
+      if (lunarCalendar) {
+        try {
+          const cal = new lunarCalendar();
+          if (cal.setSolarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) {
+            const lunar = cal.getLunarCalendar();
+            if (lunar) dateText += ` · 음력 ${lunar.month}월 ${lunar.day}일${lunar.intercalation ? ' (윤달)' : ''}`;
+          }
+        } catch (error) {
+          /* 음력 날짜를 못 구해도 양력 날짜는 보여 준다 */
+        }
+      }
+      todayDate.textContent = dateText;
     }
     const hasDate = hasBirthDate();
     const info = hasDate ? computeSajuInfo() : null;
