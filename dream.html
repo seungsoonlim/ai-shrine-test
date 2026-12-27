@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f7f6">
+  <meta name="color-scheme" content="light">
+  <title>꿈해몽 · AI 신당</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  </noscript>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0 0 48px;
+      background: #f8f7f6;
+      color: #1f2430;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      line-height: 1.6;
+      word-break: keep-all;
+    }
+    .wrap { max-width: 430px; margin: 0 auto; padding: 14px 20px 0; }
+    .back {
+      display: inline-flex; align-items: center; min-height: 44px;
+      margin-left: -4px; padding: 0 10px; border: 0; border-radius: 999px;
+      background: transparent; color: #57534e; font-size: 13px; font-weight: 600; text-decoration: none;
+    }
+    .back:hover { color: #1c1917; }
+    .back:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid #c7821c; outline-offset: 2px; }
+    h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
+    .lead { margin: 8px 0 0; font-size: 14px; color: #57534e; }
+    .search {
+      display: flex; align-items: center; gap: 8px; margin-top: 16px;
+      min-height: 46px; padding: 0 14px; border: 1px solid #e7e5e4; border-radius: 12px; background: #ffffff;
+    }
+    .search input { flex: 1; border: 0; min-width: 0; height: 44px; background: transparent; font: inherit; font-size: 14px; color: #0f172a; }
+    .search input::placeholder { color: #706a64; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .chip {
+      min-height: 44px; padding: 0 14px; border: 1px solid #e7e5e4; border-radius: 999px;
+      background: #ffffff; color: #44403c; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    }
+    .chip:hover { border-color: #c7821c; color: #1c1917; }
+    .chip[aria-pressed="true"] { border-color: #c7821c; background: #fdf6ea; color: #8a4f0a; font-weight: 600; }
+    .result { margin-top: 18px; }
+    .card {
+      padding: 18px 16px 16px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.015em; color: #0f172a; }
+    .tone { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .tone-long { background: #fdf6ea; color: #8a4f0a; }
+    .tone-mid { background: #f1efec; color: #57534e; }
+    .tone-care { background: #fef2f2; color: #b91c1c; }
+    .card p { margin: 10px 0 0; font-size: 14px; line-height: 1.7; color: #44403c; }
+    .empty { margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px; text-align: center; font-size: 13.5px; color: #6b6660; background: #faf9f7; }
+    .note { margin: 14px 2px 0; font-size: 12.5px; line-height: 1.6; color: #6b6660; }
+    .more { margin-top: 12px; min-height: 44px; padding: 0 14px; border: 1px solid #d6d3d1; border-radius: 10px; background: #ffffff; color: #334155; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .more:hover { border-color: #a8a29e; color: #1c1917; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="index.html">← AI 신당으로</a>
+    <h1>꿈해몽</h1>
+    <p class="lead">어젯밤 꿈에 나온 것 하나를 골라 보세요. 꿈은 오락으로 가볍게 읽어요.</p>
+
+    <label class="search">
+      <span class="sr-only" hidden>꿈 키워드 찾기</span>
+      <input id="search" type="search" placeholder="꿈에 나온 것 찾기 (예: 뱀, 돼지, 이빨)" autocomplete="off" aria-label="꿈 키워드 찾기">
+    </label>
+    <div class="chips" id="chips" role="group" aria-label="꿈 키워드"></div>
+
+    <div class="result" id="result" aria-live="polite">
+      <p class="empty" id="empty">꿈에 나온 것을 고르면 짧은 풀이가 여기 나와요.</p>
+    </div>
+    <p class="note">꿈은 그날의 마음과 상황에 따라 달리 풀리기도 해요. 이 풀이는 전해 내려오는 통설을 가볍게 정리한 오락이며, 건강·재정·관계를 단정하지 않아요.</p>
+  </div>
+
+  <script src="dream-data.js?v=1"></script>
+  <script>
+    (function () {
+      const data = Array.isArray(window.DREAM_DATA) ? window.DREAM_DATA : [];
+      const chipsEl = document.getElementById('chips');
+      const resultEl = document.getElementById('result');
+      const searchEl = document.getElementById('search');
+      const TONE_CLASS = { '길몽': 'tone-long', '중립': 'tone-mid', '주의': 'tone-care' };
+      let activeKey = '';
+
+      function matches(entry, q) {
+        if (!q) return true;
+        const hay = [entry.key, ...(entry.aliases || []), entry.body].join(' ').toLowerCase();
+        return hay.includes(q);
+      }
+
+      function renderChips() {
+        const q = searchEl.value.trim().toLowerCase();
+        const list = data.filter((entry) => matches(entry, q));
+        chipsEl.replaceChildren(...list.map((entry) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chip';
+          b.textContent = entry.key;
+          b.setAttribute('aria-pressed', String(entry.key === activeKey));
+          b.addEventListener('click', () => show(entry));
+          return b;
+        }));
+        if (!list.length) {
+          const p = document.createElement('p');
+          p.className = 'empty';
+          p.textContent = '찾는 꿈이 아직 없어요. 다른 낱말로 찾아보세요.';
+          chipsEl.append(p);
+        }
+      }
+
+      function show(entry) {
+        activeKey = entry.key;
+        renderChips();
+        const card = document.createElement('article');
+        card.className = 'card';
+        const head = document.createElement('div');
+        head.className = 'card-head';
+        const title = document.createElement('h2');
+        title.className = 'card-title';
+        title.textContent = entry.key + ' 꿈';
+        const tone = document.createElement('span');
+        tone.className = 'tone ' + (TONE_CLASS[entry.tone] || 'tone-mid');
+        tone.textContent = entry.tone;
+        head.append(title, tone);
+        const body = document.createElement('p');
+        body.textContent = entry.body;
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'more';
+        more.textContent = '다른 꿈 보기';
+        more.addEventListener('click', clear);
+        card.append(head, body, more);
+        resultEl.replaceChildren(card);
+        resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function clear() {
+        activeKey = '';
+        searchEl.value = '';
+        renderChips();
+        const p = document.createElement('p');
+        p.className = 'empty';
+        p.textContent = '꿈에 나온 것을 고르면 짧은 풀이가 여기 나와요.';
+        resultEl.replaceChildren(p);
+        searchEl.focus();
+      }
+
+      searchEl.addEventListener('input', renderChips);
+      renderChips();
+    })();
+  </script>
+</body>
+</html>
