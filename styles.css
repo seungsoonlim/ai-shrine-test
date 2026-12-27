@@ -4100,6 +4100,24 @@ select.profile-input {
   cursor: default;
 }
 
+/* 지금 바로 열 수 있는 가볍게 보기(관상·손금) — 링크 칩 */
+.start-screen a.tool-chip {
+  border-color: #e3bd83;
+  background: #fffdf8;
+  color: #1c1917;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.start-screen a.tool-chip .tool-icon {
+  background: #fdf6ea;
+  color: #9a5b0c;
+}
+
+.start-screen a.tool-chip:hover {
+  border-color: #c7821c;
+}
+
 .start-screen .tool-chip .tool-icon {
   display: grid;
   place-items: center;
