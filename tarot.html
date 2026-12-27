@@ -25,50 +25,63 @@
     h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
     .lead { margin: 8px 0 0; font-size: 14px; color: #57534e; }
 
-    /* 부채꼴로 깔린 카드 22장 — 손님이 한 장을 직접 고른다 */
-    .fan { position: relative; height: 300px; margin: 10px -10px 0; overflow: hidden; }
-    .fan-card {
-      position: absolute; left: 50%; bottom: 34px; width: 56px; height: 96px; margin-left: -28px;
-      padding: 0; border: 1px solid #6b4312; border-radius: 8px; cursor: pointer;
+    /* 타로 테이블 */
+    .table {
+      margin-top: 16px; padding: 18px 12px 16px; border-radius: 20px;
       background:
-        radial-gradient(circle at 50% 42%, rgba(255, 196, 107, 0.28) 0 14%, transparent 15%),
-        repeating-linear-gradient(45deg, rgba(255, 196, 107, 0.08) 0 4px, transparent 4px 8px),
-        linear-gradient(160deg, #1c1917 0%, #2b2118 55%, #3a2a17 100%);
-      box-shadow: 0 4px 10px rgba(28, 25, 23, 0.25);
-      transform-origin: 50% 190px;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.2s ease;
-      z-index: var(--z, 1);
+        radial-gradient(120% 85% at 50% 0%, rgba(120, 74, 150, 0.55) 0%, transparent 55%),
+        radial-gradient(120% 90% at 50% 100%, rgba(60, 30, 80, 0.6) 0%, transparent 60%),
+        linear-gradient(160deg, #2b1d3f 0%, #1d1430 55%, #140e22 100%);
+      box-shadow: inset 0 0 0 1px rgba(212, 162, 76, 0.3), 0 12px 30px rgba(21, 15, 34, 0.2);
+      display: flex; flex-direction: column; gap: 14px;
     }
-    .fan-card::after {
-      content: "神"; position: absolute; left: 0; right: 0; top: 32%; text-align: center;
-      color: rgba(255, 196, 107, 0.75); font-size: 14px; font-weight: 700; pointer-events: none;
+    .showcase-area { display: flex; flex-direction: column; align-items: center; }
+    .showcase { display: flex; justify-content: center; }
+    .show-card {
+      position: relative; width: 168px; aspect-ratio: 300 / 520; border-radius: 12px;
+      border: 4px solid #eadcbd; overflow: hidden; background: #f5ead3 url('assets/tarot/back.svg') center / cover;
+      box-shadow: 0 2px 0 #b9974f, 0 16px 30px rgba(0, 0, 0, 0.45);
     }
-    .fan-card:hover, .fan-card:focus-visible { transform: rotate(var(--a)) translateY(-16px) scale(1.05); box-shadow: 0 10px 18px rgba(28, 25, 23, 0.3); }
-    .fan-card:active { transform: rotate(var(--a)) translateY(-8px) scale(0.98); }
-    .fan.is-picked .fan-card { pointer-events: none; }
-    .fan.is-picked .fan-card:not(.is-picked) { opacity: 0.35; }
-    .fan.is-picked .fan-card.is-picked { transform: rotate(var(--a)) translateY(-22px) scale(1.06); box-shadow: 0 12px 22px rgba(28, 25, 23, 0.34); opacity: 1; }
-    .fan-hint { margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: #57534e; }
+    .show-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .show-card.is-rev img { transform: rotate(180deg); }
+    .show-card.is-empty::after {
+      content: "?"; position: absolute; inset: 0; display: grid; place-items: center;
+      font-family: Georgia, "Times New Roman", serif; font-size: 44px; font-weight: 700; color: rgba(255, 215, 140, 0.9);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+    .show-hint { margin: 10px 0 0; min-height: 20px; text-align: center; font-size: 12.5px; font-weight: 600; color: #f0dfb8; }
 
-    .result { margin-top: 16px; }
-    .card {
-      padding: 18px 16px 16px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff;
-      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04); animation: pop 0.3s ease;
+    .spread-area { display: flex; flex-direction: column; align-items: center; }
+    .spread { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 340px; }
+    .spread-card {
+      width: 46px; aspect-ratio: 300 / 520; padding: 0; border: 1px solid #d4a24c; border-radius: 5px;
+      background: url('assets/tarot/back.svg') center / cover; cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease;
     }
+    .spread-card:hover, .spread-card:focus-visible { transform: translateY(-7px) rotate(-1.5deg); box-shadow: 0 9px 16px rgba(0, 0, 0, 0.45); }
+    .spread-card:active { transform: translateY(-2px) scale(0.97); }
+    .spread.is-picked .spread-card { pointer-events: none; opacity: 0.28; }
+    .spread.is-picked .spread-card.is-picked { opacity: 1; transform: translateY(-5px); box-shadow: 0 0 0 2px #ffd27a, 0 9px 16px rgba(0, 0, 0, 0.45); }
+    .spread-hint { margin: 12px 0 0; text-align: center; font-size: 12.5px; color: #d9c7a3; }
+
+    .result-area { width: 100%; }
+    .result-area .empty { margin: 0; padding: 16px 12px; border: 1px dashed rgba(240, 223, 184, 0.35); border-radius: 14px; text-align: center; font-size: 13px; color: #e4d3b0; background: rgba(255, 255, 255, 0.04); }
+    .card { padding: 15px 14px 14px; border-radius: 14px; background: #fffaf0; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25); animation: pop 0.3s ease; }
     @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
     .card-no { margin: 0; font-size: 12px; font-weight: 600; color: #8a4f0a; }
-    .card-name { margin: 2px 0 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #0f172a; }
-    .card-en { margin: 2px 0 0; font-size: 12px; color: #6b6660; }
+    .card-name { margin: 2px 0 0; font-family: Georgia, "Times New Roman", "Noto Serif KR", serif; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; color: #1c1917; }
+    .card-en { margin: 2px 0 0; font-size: 12px; color: #6b6660; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
     .orient { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .orient-up { background: #fdf6ea; color: #8a4f0a; }
     .orient-rev { background: #f1efec; color: #57534e; }
-    .keywords { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
-    .keywords li { padding: 3px 9px; border-radius: 999px; background: #f8f7f6; border: 1px solid #e7e5e4; font-size: 12px; color: #57534e; }
-    .card-body { margin: 12px 0 0; font-size: 14px; line-height: 1.7; color: #44403c; }
+    .keywords { display: flex; flex-wrap: wrap; gap: 6px; margin: 11px 0 0; padding: 0; list-style: none; }
+    .keywords li { padding: 3px 9px; border-radius: 999px; background: #f8f3e7; border: 1px solid #e7dcc6; font-size: 12px; color: #57534e; }
+    .card-body { margin: 11px 0 0; font-size: 13.5px; line-height: 1.7; color: #44403c; }
     .again { margin-top: 12px; min-height: 44px; padding: 0 14px; border: 1px solid #d6d3d1; border-radius: 10px; background: #ffffff; color: #334155; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
     .again:hover { border-color: #a8a29e; color: #1c1917; }
-    .empty { margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px; text-align: center; font-size: 13.5px; color: #6b6660; background: #faf9f7; }
+
     .note { margin: 14px 2px 0; font-size: 12.5px; line-height: 1.6; color: #6b6660; }
     .more-note { margin: 12px 2px 0; padding: 11px 13px; border: 1px solid #e3bd83; border-radius: 12px; background: #fdf6ea; font-size: 12.5px; line-height: 1.6; color: #6b4312; }
     details.list { margin-top: 20px; padding: 12px 14px; border: 1px solid #e7e5e4; border-radius: 12px; background: #ffffff; }
@@ -76,22 +89,51 @@
     details.list ul { margin: 8px 0 0; padding: 0; list-style: none; }
     details.list li { padding: 6px 0; border-bottom: 1px solid #f0ede9; font-size: 12.5px; color: #57534e; }
     details.list li b { color: #1c1917; }
+
+    /* 데스크톱: 왼쪽 큰 카드·결과, 오른쪽 넓게 깐 카드 */
+    @media (min-width: 760px) {
+      .wrap { max-width: 820px; }
+      .table {
+        display: grid; grid-template-columns: 250px 1fr; grid-template-areas: "show spread" "result spread";
+        gap: 18px 24px; padding: 24px; align-items: start;
+      }
+      .showcase-area { grid-area: show; }
+      .spread-area { grid-area: spread; justify-content: flex-start; }
+      .result-area { grid-area: result; }
+      .show-card { width: 200px; }
+      .spread { max-width: 420px; gap: 8px; }
+      .spread-card { width: 58px; }
+      .show-hint { text-align: left; }
+      .spread-hint { text-align: left; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <a class="back" href="index.html">← AI 신당으로</a>
     <h1>타로 카드</h1>
-    <p class="lead">부채꼴로 깔린 카드 중 한 장을 직접 골라 보세요. 카드는 정방향·역방향 중 하나로 나와요.</p>
+    <p class="lead">테이블에 엎어 둔 카드 22장 중 한 장을 직접 골라 보세요. 카드는 정방향·역방향 중 하나로 펼쳐져요.</p>
 
-    <div class="fan" id="fan" role="group" aria-label="타로 카드 22장 부채꼴"></div>
-    <p class="fan-hint" id="fan-hint">마음이 가는 카드를 한 장 눌러 주세요.</p>
+    <div class="table">
+      <div class="showcase-area">
+        <div class="showcase">
+          <div class="show-card is-empty" id="show-card" aria-hidden="true"></div>
+        </div>
+        <p class="show-hint" id="show-hint">카드를 고르면 여기에 펼쳐져요.</p>
+      </div>
 
-    <div class="result" id="result" aria-live="polite">
-      <p class="empty" id="empty">카드를 고르면 오늘의 이야기가 여기 나와요.</p>
+      <div class="spread-area">
+        <div class="spread" id="spread" role="group" aria-label="엎어 둔 타로 카드 22장"></div>
+        <p class="spread-hint" id="spread-hint">마음이 가는 카드를 한 장 눌러 주세요.</p>
+      </div>
+
+      <div class="result-area" id="result" aria-live="polite">
+        <p class="empty" id="empty">카드를 고르면 오늘의 이야기가 여기 나와요.</p>
+      </div>
     </div>
+
     <p class="more-note">더 깊게 보고 싶다면? <b>3장 풀이(지금 마음·흐름·한마디)</b>는 타로 도사 상담에서 대화하며 이어서 볼 수 있어요. (상담 준비 중)</p>
-    <p class="note">타로는 미래를 맞히는 도구가 아니라 오늘 마음을 돌아보는 오락이에요. 운명·건강·관계를 단정하지 않아요. (메이저 22장 기준)</p>
+    <p class="note">타로는 미래를 맞히는 도구가 아니라 오늘 마음을 돌아보는 오락이에요. 운명·건강·관계를 단정하지 않아요. (메이저 22장 기준 · 카드 그림: Rider–Waite–Smith 1909, 공개 영역)</p>
 
     <details class="list">
       <summary>카드 22장과 키워드 보기</summary>
@@ -103,14 +145,20 @@
   <script>
     (function () {
       const data = Array.isArray(window.TAROT_DATA) ? window.TAROT_DATA : [];
-      const fanEl = document.getElementById('fan');
-      const fanHint = document.getElementById('fan-hint');
+      const showCard = document.getElementById('show-card');
+      const showHint = document.getElementById('show-hint');
+      const spreadEl = document.getElementById('spread');
+      const spreadHint = document.getElementById('spread-hint');
       const resultEl = document.getElementById('result');
       const emptyEl = document.getElementById('empty');
       const listEl = document.getElementById('card-list');
       let deckOrder = [];
 
       listEl.innerHTML = data.map((card) => `<li><b>${card.no}. ${card.name}</b> (${card.en}) — ${card.keywords.join(' · ')}</li>`).join('');
+
+      function imgPath(card) {
+        return `assets/tarot/${String(card.no).padStart(2, '0')}.webp`;
+      }
 
       function shuffle(list) {
         const arr = list.slice();
@@ -121,35 +169,32 @@
         return arr;
       }
 
-      function layoutFan() {
+      function layoutSpread() {
         deckOrder = shuffle(data);
-        fanEl.classList.remove('is-picked');
-        fanEl.replaceChildren();
-        const n = deckOrder.length;
-        const spread = 110; /* 전체 회전 각도(도) */
+        spreadEl.classList.remove('is-picked');
+        spreadEl.replaceChildren();
         deckOrder.forEach((card, i) => {
-          const t = n > 1 ? i / (n - 1) : 0.5;
-          const angle = -spread / 2 + spread * t;
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'fan-card';
-          b.style.setProperty('--a', angle.toFixed(2) + 'deg');
-          b.style.setProperty('--z', String(i + 1));
-          b.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+          b.className = 'spread-card';
           b.setAttribute('aria-label', `카드 ${i + 1}번 자리 뽑기`);
           b.addEventListener('click', () => pick(card, b));
-          fanEl.append(b);
+          spreadEl.append(b);
         });
       }
 
       function pick(card, btn) {
-        if (fanEl.classList.contains('is-picked')) return;
-        fanEl.classList.add('is-picked');
+        if (spreadEl.classList.contains('is-picked')) return;
+        spreadEl.classList.add('is-picked');
         btn.classList.add('is-picked');
-        fanHint.textContent = '고른 카드: ' + card.name;
 
         const reversed = Math.random() < 0.5;
         const bodyText = reversed ? card.rev : card.up;
+
+        showCard.className = 'show-card' + (reversed ? ' is-rev' : '');
+        showCard.innerHTML = `<img src="${imgPath(card)}" alt="${card.name} 카드 그림">`;
+        showHint.textContent = `${card.no}번 ${card.name} · ${reversed ? '역방향' : '정방향'}`;
+        spreadHint.textContent = '고른 카드가 위에 펼쳐졌어요.';
 
         const cardEl = document.createElement('article');
         cardEl.className = 'card';
@@ -166,21 +211,23 @@
           <p class="card-body">${bodyText}</p>
           <button class="again" type="button">카드 다시 깔기</button>
         `;
-        cardEl.querySelector('.again').addEventListener('click', () => {
-          resultEl.replaceChildren(emptyEl);
-          fanHint.textContent = '마음이 가는 카드를 한 장 눌러 주세요.';
-          layoutFan();
-          fanEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
+        cardEl.querySelector('.again').addEventListener('click', reset);
         resultEl.replaceChildren(cardEl);
         resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
 
-      if (data.length) {
-        layoutFan();
-      } else {
-        fanHint.textContent = '카드 데이터를 불러오지 못했어요.';
+      function reset() {
+        showCard.className = 'show-card is-empty';
+        showCard.innerHTML = '';
+        showHint.textContent = '카드를 고르면 여기에 펼쳐져요.';
+        spreadHint.textContent = '마음이 가는 카드를 한 장 눌러 주세요.';
+        resultEl.replaceChildren(emptyEl);
+        layoutSpread();
+        spreadEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+
+      if (data.length) layoutSpread();
+      else spreadHint.textContent = '카드 데이터를 불러오지 못했어요.';
     })();
   </script>
 </body>
