@@ -1651,8 +1651,8 @@
   const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
-  /* 방울은 0.75초쯤 들었다가 내린다. 올리고 내리는 CSS 전환이 끝날 틈을 주는 길이 */
-  const BELL_SHOW_MS = 900;
+  /* 방울은 1초쯤 들었다가 내린다. 올라오기(0.32초)+흔들기+내려가기(0.32초)가 겹치지 않을 길이 */
+  const BELL_SHOW_MS = 1000;
 
   /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
   function ringBell(mode) {
