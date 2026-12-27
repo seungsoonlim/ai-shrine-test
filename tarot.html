@@ -24,34 +24,33 @@
     :focus-visible { outline: 2px solid #c7821c; outline-offset: 2px; }
     h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
     .lead { margin: 8px 0 0; font-size: 14px; color: #57534e; }
-    .deck-area { margin-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    .deck-btn {
-      position: relative; width: 172px; height: 268px; padding: 0; border: 0; border-radius: 18px;
-      background: none; cursor: pointer; perspective: 900px;
+
+    /* 부채꼴로 깔린 카드 22장 — 손님이 한 장을 직접 고른다 */
+    .fan { position: relative; height: 300px; margin: 10px -10px 0; overflow: hidden; }
+    .fan-card {
+      position: absolute; left: 50%; bottom: 34px; width: 56px; height: 96px; margin-left: -28px;
+      padding: 0; border: 1px solid #6b4312; border-radius: 8px; cursor: pointer;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 196, 107, 0.28) 0 14%, transparent 15%),
+        repeating-linear-gradient(45deg, rgba(255, 196, 107, 0.08) 0 4px, transparent 4px 8px),
+        linear-gradient(160deg, #1c1917 0%, #2b2118 55%, #3a2a17 100%);
+      box-shadow: 0 4px 10px rgba(28, 25, 23, 0.25);
+      transform-origin: 50% 190px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.2s ease;
+      z-index: var(--z, 1);
     }
-    .deck-face {
-      position: absolute; inset: 0; border-radius: 18px; display: grid; place-items: center;
-      background: linear-gradient(160deg, #1c1917 0%, #2b2118 55%, #3a2a17 100%);
-      border: 1px solid #6b4312;
-      box-shadow: 0 10px 24px rgba(28, 25, 23, 0.22), inset 0 0 0 6px rgba(255, 196, 107, 0.08);
-      transition: transform 0.35s ease, box-shadow 0.25s ease;
-      transform-style: preserve-3d;
+    .fan-card::after {
+      content: "神"; position: absolute; left: 0; right: 0; top: 32%; text-align: center;
+      color: rgba(255, 196, 107, 0.75); font-size: 14px; font-weight: 700; pointer-events: none;
     }
-    .deck-btn:hover .deck-face { transform: translateY(-4px) rotate(-1.2deg); box-shadow: 0 16px 30px rgba(28, 25, 23, 0.28), inset 0 0 0 6px rgba(255, 196, 107, 0.12); }
-    .deck-btn:active .deck-face { transform: translateY(0) scale(0.98); }
-    .deck-btn.is-drawing .deck-face { animation: shuffle 0.45s ease; }
-    @keyframes shuffle {
-      0% { transform: rotate(0); } 25% { transform: rotate(-6deg) translateX(-8px); }
-      50% { transform: rotate(5deg) translateX(8px); } 75% { transform: rotate(-3deg); } 100% { transform: rotate(0); }
-    }
-    .deck-mark { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgba(255, 196, 107, 0.55); color: #ffc46b; font-size: 28px; font-weight: 700; }
-    .deck-caption { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 600; color: rgba(255, 224, 175, 0.8); letter-spacing: 0.02em; }
-    .draw-btn {
-      min-height: 48px; padding: 0 22px; border: 1px solid #1c1917; border-radius: 12px;
-      background: #1c1917; color: #fafaf9; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-    }
-    .draw-btn:hover { background: #292524; }
-    .result { margin-top: 20px; }
+    .fan-card:hover, .fan-card:focus-visible { transform: rotate(var(--a)) translateY(-16px) scale(1.05); box-shadow: 0 10px 18px rgba(28, 25, 23, 0.3); }
+    .fan-card:active { transform: rotate(var(--a)) translateY(-8px) scale(0.98); }
+    .fan.is-picked .fan-card { pointer-events: none; }
+    .fan.is-picked .fan-card:not(.is-picked) { opacity: 0.35; }
+    .fan.is-picked .fan-card.is-picked { transform: rotate(var(--a)) translateY(-22px) scale(1.06); box-shadow: 0 12px 22px rgba(28, 25, 23, 0.34); opacity: 1; }
+    .fan-hint { margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: #57534e; }
+
+    .result { margin-top: 16px; }
     .card {
       padding: 18px 16px 16px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff;
       box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04); animation: pop 0.3s ease;
@@ -71,6 +70,7 @@
     .again:hover { border-color: #a8a29e; color: #1c1917; }
     .empty { margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px; text-align: center; font-size: 13.5px; color: #6b6660; background: #faf9f7; }
     .note { margin: 14px 2px 0; font-size: 12.5px; line-height: 1.6; color: #6b6660; }
+    .more-note { margin: 12px 2px 0; padding: 11px 13px; border: 1px solid #e3bd83; border-radius: 12px; background: #fdf6ea; font-size: 12.5px; line-height: 1.6; color: #6b4312; }
     details.list { margin-top: 20px; padding: 12px 14px; border: 1px solid #e7e5e4; border-radius: 12px; background: #ffffff; }
     details.list summary { font-size: 13px; font-weight: 600; color: #57534e; cursor: pointer; min-height: 32px; }
     details.list ul { margin: 8px 0 0; padding: 0; list-style: none; }
@@ -82,21 +82,15 @@
   <div class="wrap">
     <a class="back" href="index.html">← AI 신당으로</a>
     <h1>타로 카드</h1>
-    <p class="lead">오늘의 카드를 한 장 뽑아 보세요. 카드는 정방향·역방향 중 하나로 나와요.</p>
+    <p class="lead">부채꼴로 깔린 카드 중 한 장을 직접 골라 보세요. 카드는 정방향·역방향 중 하나로 나와요.</p>
 
-    <div class="deck-area">
-      <button class="deck-btn" id="deck-btn" type="button" aria-label="타로 카드 한 장 뽑기">
-        <span class="deck-face" aria-hidden="true">
-          <span class="deck-mark">神</span>
-          <span class="deck-caption">AI 신당 타로</span>
-        </span>
-      </button>
-      <button class="draw-btn" id="draw-btn" type="button">오늘의 카드 뽑기</button>
-    </div>
+    <div class="fan" id="fan" role="group" aria-label="타로 카드 22장 부채꼴"></div>
+    <p class="fan-hint" id="fan-hint">마음이 가는 카드를 한 장 눌러 주세요.</p>
 
     <div class="result" id="result" aria-live="polite">
-      <p class="empty" id="empty">카드를 뽑으면 오늘의 이야기가 여기 나와요.</p>
+      <p class="empty" id="empty">카드를 고르면 오늘의 이야기가 여기 나와요.</p>
     </div>
+    <p class="more-note">더 깊게 보고 싶다면? <b>3장 풀이(지금 마음·흐름·한마디)</b>는 타로 도사 상담에서 대화하며 이어서 볼 수 있어요. (상담 준비 중)</p>
     <p class="note">타로는 미래를 맞히는 도구가 아니라 오늘 마음을 돌아보는 오락이에요. 운명·건강·관계를 단정하지 않아요. (메이저 22장 기준)</p>
 
     <details class="list">
@@ -109,28 +103,51 @@
   <script>
     (function () {
       const data = Array.isArray(window.TAROT_DATA) ? window.TAROT_DATA : [];
-      const deckBtn = document.getElementById('deck-btn');
-      const drawBtn = document.getElementById('draw-btn');
+      const fanEl = document.getElementById('fan');
+      const fanHint = document.getElementById('fan-hint');
       const resultEl = document.getElementById('result');
       const emptyEl = document.getElementById('empty');
       const listEl = document.getElementById('card-list');
-      let lastKey = '';
+      let deckOrder = [];
 
       listEl.innerHTML = data.map((card) => `<li><b>${card.no}. ${card.name}</b> (${card.en}) — ${card.keywords.join(' · ')}</li>`).join('');
 
-      function draw() {
-        if (!data.length) {
-          emptyEl.textContent = '카드 데이터를 불러오지 못했어요.';
-          return;
+      function shuffle(list) {
+        const arr = list.slice();
+        for (let i = arr.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
         }
-        deckBtn.classList.remove('is-drawing');
-        void deckBtn.offsetWidth;
-        deckBtn.classList.add('is-drawing');
+        return arr;
+      }
 
-        let pool = data.filter((card) => card.key !== lastKey);
-        if (!pool.length) pool = data;
-        const card = pool[Math.floor(Math.random() * pool.length)];
-        lastKey = card.key;
+      function layoutFan() {
+        deckOrder = shuffle(data);
+        fanEl.classList.remove('is-picked');
+        fanEl.replaceChildren();
+        const n = deckOrder.length;
+        const spread = 110; /* 전체 회전 각도(도) */
+        deckOrder.forEach((card, i) => {
+          const t = n > 1 ? i / (n - 1) : 0.5;
+          const angle = -spread / 2 + spread * t;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'fan-card';
+          b.style.setProperty('--a', angle.toFixed(2) + 'deg');
+          b.style.setProperty('--z', String(i + 1));
+          b.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+          b.setAttribute('aria-label', `카드 ${i + 1}번 자리 뽑기`);
+          b.addEventListener('click', () => pick(card, b));
+          fanEl.append(b);
+        });
+      }
+
+      function pick(card, btn) {
+        if (fanEl.classList.contains('is-picked')) return;
+        fanEl.classList.add('is-picked');
+        btn.classList.add('is-picked');
+        fanHint.textContent = '고른 카드: ' + card.name;
+
         const reversed = Math.random() < 0.5;
         const bodyText = reversed ? card.rev : card.up;
 
@@ -147,16 +164,23 @@
           </div>
           <ul class="keywords">${card.keywords.map((word) => `<li>${word}</li>`).join('')}</ul>
           <p class="card-body">${bodyText}</p>
-          <button class="again" type="button">다시 뽑기</button>
+          <button class="again" type="button">카드 다시 깔기</button>
         `;
-        cardEl.querySelector('.again').addEventListener('click', draw);
+        cardEl.querySelector('.again').addEventListener('click', () => {
+          resultEl.replaceChildren(emptyEl);
+          fanHint.textContent = '마음이 가는 카드를 한 장 눌러 주세요.';
+          layoutFan();
+          fanEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
         resultEl.replaceChildren(cardEl);
         resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        drawBtn.textContent = '다른 카드 뽑기';
       }
 
-      deckBtn.addEventListener('click', draw);
-      drawBtn.addEventListener('click', draw);
+      if (data.length) {
+        layoutFan();
+      } else {
+        fanHint.textContent = '카드 데이터를 불러오지 못했어요.';
+      }
     })();
   </script>
 </body>
