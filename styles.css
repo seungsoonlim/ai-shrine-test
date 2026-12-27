@@ -321,46 +321,17 @@ h2 {
   transition: none;
 }
 
-/* 평소: 책상 위에 두 팔 얹은 자세. 방울 들 때: 오른손은 책상 위 그대로, 왼손만 방울을 든 자세.
-   두 자세를 반투명으로 겹치면 손이 유령처럼 비쳐 보여서 즉시 바꾼다(움직임은 방울 팔이 맡는다) */
-.rig-bellpose {
-  opacity: 0;
-}
-
-.photo-portrait[data-prop="bell"] .rig-rest {
-  opacity: 0;
-}
-
-.photo-portrait[data-prop="bell"] .rig-bellpose {
-  opacity: 1;
-}
-
-/* 방울 든 팔은 평소 책상 아래에 있다가 팔꿈치를 축으로 회전하며 올라오고, 내릴 때 같은 길로 내려간다.
-   위로 올라오는 동안은 투명도를 빨리 올리고, 내려갈 때는 회전을 지켜보이게 천천히 지운다 */
+/* 평소 자세(rest)만 보여 준다. 방울 든 자세(bellpose)와 잘라낸 팔 조각(arm-bell)은
+   새 동작 그림(영상)을 만들기 전까지 쓰지 않는다 — 잘린 소매·겹침·순간이동이 생겨서 꺼 둔다 */
+.rig-bellpose,
 .rig-arm {
-  position: absolute;
-  inset: 0;
   opacity: 0;
-  transform-origin: 14% 82%;
-  transform: translate(5%, 11%) rotate(20deg);
-  transition: opacity 260ms ease, transform 320ms cubic-bezier(0.22, 0.72, 0.28, 1);
-  will-change: transform, opacity;
   pointer-events: none;
 }
 
-.photo-portrait[data-prop="bell"] .rig-arm {
-  opacity: 1;
-  transform: translate(0, 0) rotate(0deg);
-  transition: opacity 110ms ease-out, transform 320ms cubic-bezier(0.22, 0.72, 0.28, 1);
-}
-
-.rig-arm-bell {
-  transform-origin: 26% 62%;
-}
-
-/* 흔들 때 손(막대를 쥔 곳)이 축이 되도록(이미지 상자 기준 %) */
-.rig-arm-bell .rig-arm-img {
-  transform-origin: 59% 55%;
+.rig-arm {
+  position: absolute;
+  inset: 0;
 }
 
 /* 표정 조각: 기본은 숨기고 data 속성 값에 맞는 조각 하나만 켠다 */
@@ -419,15 +390,7 @@ h2 {
   animation-delay: -4.1s;
 }
 
-/* 방울은 필요한 순간에만 잠깐 들고, 손을 축으로 좌우로 짧게 흔든다 */
-.photo-portrait[data-prop="bell"] .rig-arm-bell {
-  opacity: 1;
-}
-
-/* 흔들기는 팔이 다 올라온 뒤(0.3초 뒤)에 시작한다. 올라오는 동안 같이 흔들리면 어색하다 */
-.photo-portrait[data-prop="bell"] .rig-arm-bell .rig-arm-img {
-  animation: rigBellShake 0.26s ease-in-out 0.3s infinite;
-}
+/* 방울 흔들기(rigBellShake)는 새 동작 그림이 들어오면 다시 연결한다. 지금은 방울 소리만 낸다 */
 
 /* 촛불이 살아 있는 느낌: 불꽃 자리에 따뜻한 빛을 얹고 천천히 흔든다 */
 .candle-glow {

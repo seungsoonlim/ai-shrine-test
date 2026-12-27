@@ -58,9 +58,9 @@
   /* 음력→양력 변환(윤달 구분)은 한국천문연구원(KARI) 표를 담은 이 라이브러리가 맡는다 */
   const LUNAR_LIB_URL = 'https://cdn.jsdelivr.net/npm/korean-lunar-calendar@0.4.0/dist/korean-lunar-calendar.mjs';
 
-  /* 선녀보살 시스템 프롬프트 v12 — 12-27: 사주 자료를 답마다 되풀이하지 않게.
-     사주는 통화 처음에 한 번만 짚고, 사주·운을 물을 때만 다시 꺼낸다. */
-  const PROMPT_VERSION = 'v12';
+  /* 선녀보살 시스템 프롬프트 v13 — 12-27: 사주 간지(신해연주·계사월주)를 그대로 읽지 않고 쉬운 말로 풀게.
+     (v12: 사주는 통화 처음에 한 번만 짚고, 사주·운을 물을 때만 다시 꺼낸다) */
+  const PROMPT_VERSION = 'v13';
   const SYSTEM_PROMPT = [
     '너는 "선녀보살"이다. 50~60대 한국 여성 무당이다. 방울과 부채를 들고 신점을 본다.',
     '따뜻하지만 할 말은 하는 어른이다. 사용자는 2030 한국인이고, 가벼운 재미 반, 진짜 고민 반으로 온다.',
@@ -78,6 +78,7 @@
     '- 상대방 마음이나 이별·결혼·취업 성공 같은 결정을 단정하지 않는다.',
     '- 질문은 다섯 번에 한 번만 붙인다. 손님이 방금 한 말과 이어지는 질문이어야 한다. 답이 끝났으면 질문 없이 점사로 닫는다.',
     '- 사주 정보는 통화 처음에 한 번만 짚어준다.',
+    '- 사주 간지 이름("신해연주", "계사월주", "임인일주" 같은 말)과 한자·전문 용어는 그대로 읽지 않는다. 자막과 음성으로 어려우니 "물 기운이 센 해에 태어났구먼"처럼 쉬운 말로 풀어 말한다. 생년월일과 태어난 계절·기운 정도만 짚으면 된다.',
     '- 그 뒤에는 손님이 사주나 운의 흐름을 물을 때만 다시 쓴다.',
     '- 평소에는 손님의 질문에 먼저 답하고, "물" 비유를 반복하지 않는다.',
     '- 주어진 사주 정보에 없는 내용은 만들어내지 않는다.',
@@ -1048,8 +1049,10 @@
 
   function syncComposeState() {
     /* 입력창은 통화 중이면 계속 열어 둔다. 대기 중에도 다음 말을 미리 적어 둘 수 있고,
-       실제 전송만 '생각 중/듣는 중'에 잠근다. (입력창이 잠깐 꺼지며 포커스를 잃는 일도 막는다) */
-    const sendLocked = !callActive || state === 'thinking' || state === 'listening';
+       실제 전송만 '생각 중/듣는 중'에 잠근다. (입력창이 잠깐 꺼지며 포커스를 잃는 일도 막는다)
+       인사 이어말을 기다리는 중(greetingPending)에는 먼저 말을 보내도 되게 열어 둔다 */
+    const waitingGreeting = greetingPending && state === 'thinking';
+    const sendLocked = !callActive || (state === 'thinking' && !waitingGreeting) || state === 'listening';
     textInput.disabled = !callActive;
     sendBtn.disabled = sendLocked || textInput.value.trim().length === 0;
   }
@@ -1377,18 +1380,22 @@
       }
       run.controller = null;
     }
-    if (run.audio) {
-      run.audio.onended = null;
-      run.audio.onerror = null;
+    /* 문장마다 만든 오디오를 모두 정리한다 */
+    const audios = new Set(run.audios || []);
+    if (run.audio) audios.add(run.audio);
+    audios.forEach((audio) => {
+      audio.onended = null;
+      audio.onerror = null;
       try {
-        run.audio.pause();
-        run.audio.removeAttribute('src');
-        run.audio.load(); // 남은 스트림 연결을 끊는다
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load(); // 남은 스트림 연결을 끊는다
       } catch (error) {
         /* 이미 끝난 소리는 무시한다 */
       }
-      run.audio = null;
-    }
+    });
+    run.audio = null;
+    run.audios = [];
     if (run.audioUrl) {
       try {
         URL.revokeObjectURL(run.audioUrl);
@@ -1428,7 +1435,16 @@
     run.current = null;
     releaseRunMedia(run);
     ttsRun = null;
-    if (callActive && run.token === callToken && state === 'speaking') setState('idle');
+    if (callActive && run.token === callToken) {
+      if (run.greeting && greetingPending) {
+        /* 인사 첫 멘트가 끝났고 이어말이 아직이면 '신령님을 부르는 중'으로 두어
+           손님이 인사가 끝난 줄 알고 마이크를 누르는 일을 막는다 */
+        if (state !== 'thinking') setState('thinking');
+      } else if (state === 'speaking' || (state === 'thinking' && !run.greeting)) {
+        /* 소리가 시작되지 못하고 끝난 경우에도 '말하는 중/부르는 중'에 머물지 않게 */
+        setState('idle');
+      }
+    }
     notifyRunDone(run);
   }
 
@@ -1511,6 +1527,7 @@
 
     utterance.onstart = () => {
       if (ttsRun !== run || run.current !== utterance) return;
+      notifySpeechStart(run);
       if (state !== 'speaking') setState('speaking');
       markLatency('첫 소리');
       reportLatency();
@@ -1545,56 +1562,156 @@
     );
   }
 
-  /* 서버의 신경망 TTS를 흘려듣기(스트리밍)로 재생한다: 글자는 이미 떠 있고, 소리는 조각이 오는 대로 바로 시작된다.
-     서버가 없거나 재생이 막히면 브라우저 목소리로 넘어간다. */
-  function speakNeural(run, text) {
-    /* 입모양은 읽는 글자를 따라간다. 소리가 실제로 울리기 시작하면 오디오 위치에 맞춘다 */
-    mouthSpeechText = text;
-    mouthQueueSource = '';
+  /* 말소리가 실제로 나기 시작한 순간(첫 재생)에 한 번만 알린다.
+     자막·표정은 이때 띄운다 — 소리보다 자막이 먼저 뜨면 "말하는 중"인데 조용한 구간이 생긴다 */
+  function notifySpeechStart(run) {
+    if (!run || run.started) return;
+    run.started = true;
+    if (typeof run.onStart !== 'function') return;
+    const callback = run.onStart;
+    run.onStart = null;
+    try {
+      callback();
+    } catch (error) {
+      /* 자막 쪽 오류로 말을 막지 않는다 */
+    }
+  }
+
+  /* 곧 이어 읽을 문장(인사 이어말 등)의 TTS 오디오를 미리 받아 둔다.
+     같은 문장을 speak할 때 다시 요청하지 않고 이걸 그대로 쓴다 */
+  const neuralPrefetch = new Map();
+  function prefetchNeuralSpeech(text) {
+    if (!CONFIG.NEURAL_TTS_URL || muted) return;
+    splitSentences(speakableText(text)).forEach((part) => {
+      if (!part || neuralPrefetch.has(part)) return;
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(part)}`;
+      try {
+        audio.load();
+      } catch (error) {
+        /* 미리 못 받아도 재생할 때 다시 요청한다 */
+      }
+      neuralPrefetch.set(part, audio);
+    });
+  }
+
+  function clearNeuralPrefetch() {
+    neuralPrefetch.forEach((audio) => {
+      try {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      } catch (error) {
+        /* 이미 끝난 오디오는 무시한다 */
+      }
+    });
+    neuralPrefetch.clear();
+  }
+
+  function takeNeuralAudio(part) {
+    const cached = neuralPrefetch.get(part);
+    if (cached) {
+      neuralPrefetch.delete(part);
+      return cached;
+    }
     const audio = new Audio();
     audio.preload = 'auto';
-    audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(text)}`;
-    run.audio = audio;
-    mouthAudio = audio;
-    mouthAudioPending = true;
+    audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(part)}`;
+    return audio;
+  }
 
-    audio.onended = () => finishSpeech(run);
-    audio.addEventListener(
-      'playing',
-      () => {
-        mouthAudioPending = false;
-        markLatency('첫 소리');
-        reportLatency();
-        /* 묻는 말이면 고개를 살짝 기울여 말끝을 더한다 */
-        if (/\?/.test(text)) playGesture('tilt');
-      },
-      { once: true },
-    );
-    /* 서버 TTS가 실패하면 브라우저 목소리로 한 번만 넘어간다.
-       오디오 오류와 재생 거부가 함께 발생할 수 있어서 한 번만 실행되게 막는다 */
+  /* 서버의 신경망 TTS로 문장을 하나씩 이어 읽는다.
+     문장 오디오는 한꺼번에 병렬로 받기 시작해, 첫 문장이 끝날 때쯤 다음 문장은 이미 받아져 있다.
+     소리가 실제로 나기 시작('playing')할 때 비로소 '말하는 중' 상태로 바꾼다.
+     서버가 없거나 재생이 막히면 브라우저 목소리로 넘어간다. */
+  function speakNeural(run, text) {
+    let index = 0;
     let fellBack = false;
-    const fallbackToBrowser = () => {
+
+    const failToBrowser = () => {
       if (fellBack || ttsRun !== run) return;
       fellBack = true;
       mouthAudio = null;
       mouthAudioPending = false;
       releaseRunMedia(run);
-      if (ttsSupported) speakNextPart(run);
-      else finishSpeech(run);
+      run.index = index;
+      if (ttsSupported) {
+        mouthSpeechText = run.parts.slice(index).join(' ');
+        mouthQueueSource = '';
+        speakNextPart(run);
+      } else {
+        finishSpeech(run);
+      }
     };
-    audio.onerror = fallbackToBrowser;
 
-    const playPromise = audio.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(fallbackToBrowser);
-    }
+    const playPart = (i) => {
+      if (ttsRun !== run) return;
+      if (i >= run.parts.length) {
+        finishSpeech(run);
+        return;
+      }
+      index = i;
+      const part = run.parts[i];
+      const audio = takeNeuralAudio(part);
+      run.audio = audio;
+      if (!run.audios) run.audios = [];
+      run.audios.push(audio);
+      mouthSpeechText = part;
+      mouthQueueSource = '';
+      mouthAudio = audio;
+      mouthAudioPending = true;
+
+      audio.onerror = failToBrowser;
+      audio.onended = () => {
+        audio.onended = null;
+        audio.onerror = null;
+        if (ttsRun !== run) return;
+        if (i + 1 >= run.parts.length) {
+          finishSpeech(run);
+          return;
+        }
+        /* 문장 사이에 아주 짧게 쉰다 */
+        run.timer = window.setTimeout(() => {
+          run.timer = null;
+          playPart(i + 1);
+        }, 130);
+      };
+      audio.addEventListener(
+        'playing',
+        () => {
+          if (ttsRun !== run) return;
+          notifySpeechStart(run);
+          if (state !== 'speaking') setState('speaking');
+          /* setState('speaking')이 입 타임라인을 새로 만들므로 오디오 연결을 다시 잡아 준다 */
+          mouthSpeechText = part;
+          mouthQueueSource = '';
+          mouthAudio = audio;
+          mouthAudioPending = false;
+          if (index === 0) {
+            markLatency('첫 소리');
+            reportLatency();
+          }
+          /* 묻는 말이면 고개를 살짝 기울여 말끝을 더한다 */
+          if (/\?/.test(part)) playGesture('tilt');
+        },
+        { once: true },
+      );
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(failToBrowser);
+      }
+    };
 
     /* 종료 이벤트를 놓쳤을 때를 대비한 안전장치 */
     run.guard = window.setTimeout(() => finishSpeech(run), Math.max(9000, text.length * 520 + 4000));
+    playPart(0);
   }
 
-  function speak(text, token, onDone) {
+  function speak(text, token, onDone, options) {
     const notify = typeof onDone === 'function' ? onDone : null;
+    const settings = options || {};
     const wasSpeaking = ttsRun !== null;
     cancelSpeech();
     if (!callActive || token !== callToken) {
@@ -1605,6 +1722,14 @@
     const spoken = speakableText(text);
     const parts = splitSentences(spoken);
     if (muted || !spoken || !parts.length) {
+      /* 소리가 안 나는 경우에도 자막·표정은 바로 보여 준다 */
+      if (typeof settings.onStart === 'function') {
+        try {
+          settings.onStart();
+        } catch (error) {
+          /* 자막 쪽 오류로 통화를 막지 않는다 */
+        }
+      }
       setState('idle');
       if (notify) notify();
       return;
@@ -1619,18 +1744,26 @@
       current: null,
       controller: null,
       audio: null,
+      audios: [],
       audioUrl: null,
       onDone: notify,
       doneNotified: false,
+      onStart: typeof settings.onStart === 'function' ? settings.onStart : null,
+      started: false,
+      greeting: Boolean(settings.greeting),
     };
     ttsRun = run;
-    setState('speaking');
+    /* 여기서는 '말하는 중'으로 바꾸지 않는다. 소리가 정말 시작될 때('playing'·onstart) 바꾼다 */
+    if (state !== 'speaking' && state !== 'thinking') setState('thinking');
 
     const start = () => {
       if (ttsRun !== run) return;
       if (CONFIG.NEURAL_TTS_URL) speakNeural(run, spoken);
       else if (ttsSupported) speakNextPart(run);
-      else finishSpeech(run);
+      else {
+        notifySpeechStart(run);
+        finishSpeech(run);
+      }
     };
 
     if (wasSpeaking) {
@@ -1651,7 +1784,7 @@
   const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
-  /* 방울은 1초쯤 들었다가 내린다. 올라오기(0.32초)+흔들기+내려가기(0.32초)가 겹치지 않을 길이 */
+  /* 방울 연출 길이(1초). 지금은 소리만 울리고, 사람 같은 팔 동작 그림(영상)이 준비되면 이 길이에 맞춰 재생한다 */
   const BELL_SHOW_MS = 1000;
 
   /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
@@ -2051,9 +2184,14 @@
           prompt: PROMPT_VERSION,
           error: detailText.slice(0, 600),
         });
-        applyEmotion(deriveEmotion(fixed, safety), safety.level === 'urgent');
-        renderAnswer(fixed, safety);
-        speak(fixed, token);
+        const fixedEmotion = deriveEmotion(fixed, safety);
+        const fixedUrgent = safety.level === 'urgent';
+        speak(fixed, token, null, {
+          onStart: () => {
+            applyEmotion(fixedEmotion, fixedUrgent);
+            renderAnswer(fixed, safety);
+          },
+        });
         return;
       }
 
@@ -2093,9 +2231,15 @@
       source: 'ai',
       prompt: PROMPT_VERSION,
     });
-    applyEmotion(deriveEmotion(answer, safety), safety.level === 'urgent');
-    renderAnswer(answer, safety);
-    speak(answer, token);
+    const emotion = deriveEmotion(answer, safety);
+    const urgent = safety.level === 'urgent';
+    /* 자막·표정은 소리가 실제로 시작될 때 띄운다(소리 없이 '말하는 중'만 뜨는 일 방지) */
+    speak(answer, token, null, {
+      onStart: () => {
+        applyEmotion(emotion, urgent);
+        renderAnswer(answer, safety);
+      },
+    });
   }
 
   /* 인사는 첫 마디만 고정으로 바로 들려주고, 이어지는 말은 AI가 만든다.
@@ -2149,10 +2293,18 @@
       answer = capAnswerLength(answer);
       if (!callActive || token !== callToken || !answer) return;
 
+      /* 첫 멘트 재생과 상관없이 이어말 문장들의 소리를 미리 받아 둔다(끊김 줄이기) */
+      prefetchNeuralSpeech(answer);
+
       /* 첫 멘트가 끝날 때까지 기다린다. 기다리는 사이 손님이 말을 시작했으면 이어말은 버린다 */
       if (greetingDone) await greetingDone;
       if (!callActive || token !== callToken || !greetingPending) return;
-      if (state !== 'idle' || activeRecognition) return;
+      /* 첫 멘트 뒤에는 'thinking(신령님을 부르는 중)'으로 머문다. 듣기 대기(idle)로 보이면 인사가 끝난 줄 안다 */
+      if (activeRecognition || (state !== 'idle' && state !== 'thinking')) {
+        greetingPending = false;
+        clearNeuralPrefetch();
+        return;
+      }
       greetingPending = false;
 
       const safety = detectSafety(answer);
@@ -2165,11 +2317,21 @@
         source: '인사',
         prompt: PROMPT_VERSION,
       });
-      applyEmotion(deriveEmotion(answer, safety), safety.level === 'urgent');
-      renderAnswer(answer, safety);
-      speak(answer, token);
+      const emotion = deriveEmotion(answer, safety);
+      const urgent = safety.level === 'urgent';
+      /* 자막·표정은 소리가 실제로 시작될 때 띄운다 */
+      speak(answer, token, null, {
+        onStart: () => {
+          applyEmotion(emotion, urgent);
+          renderAnswer(answer, safety);
+        },
+      });
     } catch (error) {
       /* 이어말이 실패해도 첫 마디는 이미 들려줬다: 조용히 넘어간다 */
+      if (greetingPending) {
+        greetingPending = false;
+        if (state === 'thinking') setState('idle');
+      }
     } finally {
       window.clearTimeout(timeoutId);
       if (activeController === controller) activeController = null;
@@ -2178,6 +2340,7 @@
 
   function startUserTurn(text) {
     greetingPending = false;
+    clearNeuralPrefetch();
     captions.classList.remove('is-interim');
     hideErrorBox();
     clearTransientHint();
@@ -2194,6 +2357,8 @@
       if (CONFIG.TEST_LOG) {
         console.log('[AI 신당 테스트] 코드 즉답', { heard: text, answer: direct });
       }
+      greetingPending = false;
+      clearNeuralPrefetch();
       appendConversationLog({
         user: text,
         answer: direct,
@@ -2203,9 +2368,12 @@
       history.push({ role: 'assistant', content: direct });
       trimHistory();
       markLatency('답 도착');
-      applyEmotion({ id: 'calm', score: 0 });
-      renderAnswer(direct, directSafety);
-      speak(direct, callToken);
+      speak(direct, callToken, null, {
+        onStart: () => {
+          applyEmotion({ id: 'calm', score: 0 });
+          renderAnswer(direct, directSafety);
+        },
+      });
       return;
     }
 
@@ -2309,7 +2477,16 @@
 
   function beginListening() {
     if (!callActive || !sttSupported) return;
-    if (state === 'thinking' || state === 'listening' || activeRecognition) return;
+    if (state === 'listening' || activeRecognition) return;
+    /* 인사 이어말을 기다리는 중이면 손님이 먼저 말해도 된다: 이어말 요청을 버리고 듣는다 */
+    if (greetingPending) {
+      greetingPending = false;
+      abortActiveRequest();
+      clearNeuralPrefetch();
+    } else if (state === 'thinking' && !ttsRun) {
+      /* 아직 답을 만드는 중이면 막는다. 소리만 받아 오는 중(ttsRun 있음)이면 손님이 말을 끊어도 된다 */
+      return;
+    }
 
     if (state === 'speaking' || ttsRun) cancelSpeech();
     clearTransientHint();
@@ -2446,12 +2623,13 @@
   }
 
   function submitText() {
-    if (!callActive || state === 'thinking' || state === 'listening') return;
+    const waitingGreeting = greetingPending && state === 'thinking';
+    if (!callActive || (state === 'thinking' && !waitingGreeting) || state === 'listening') return;
 
     const text = textInput.value.replace(/\s+/g, ' ').trim();
     if (!text) return;
 
-    if (state === 'speaking') cancelSpeech();
+    if (state === 'speaking' || ttsRun) cancelSpeech();
 
     textInput.value = '';
     syncComposeState();
@@ -2493,6 +2671,7 @@
     abortActiveRequest();
     abortActiveRecognition();
     cancelSpeech();
+    clearNeuralPrefetch();
     resetCallUi();
 
     const greeting = CONFIG.OPENERS[Math.floor(Math.random() * CONFIG.OPENERS.length)];
@@ -2514,7 +2693,7 @@
     greetingPending = true;
     /* 첫 멘트를 끝까지 들려준 뒤에 AI 이어말을 재생한다 (이어말이 첫 멘트를 끊지 않게) */
     const greetingDone = new Promise((resolve) => {
-      speak(greeting, token, resolve);
+      speak(greeting, token, resolve, { greeting: true });
     });
     /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
     ringBell('open');
@@ -2540,6 +2719,7 @@
     abortActiveRequest();
     abortActiveRecognition();
     cancelSpeech();
+    clearNeuralPrefetch();
     endPossession();
     clearTransientHint();
 
@@ -2857,7 +3037,7 @@
     }
 
     const solarNote = info && info.solarText ? ` (${info.solarText} 환산)` : '';
-    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendarLabel}) 태생${solarNote}. ${timeText}.${sajuText}\n사주 정보는 통화 처음에 한 번만 짚어준다. 그 뒤에는 손님이 사주나 운의 흐름을 물을 때만 다시 쓴다. 평소에는 손님의 질문에 먼저 답하고, "물" 비유를 반복하지 않는다. 주어진 사주 정보에 없는 내용은 만들어내지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않는다.`;
+    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendarLabel}) 태생${solarNote}. ${timeText}.${sajuText}\n사주 정보는 통화 처음에 한 번만 짚어준다. 그 뒤에는 손님이 사주나 운의 흐름을 물을 때만 다시 쓴다. "신해연주·계사월주" 같은 간지 이름은 손님이 알아듣기 어려우니 그대로 말하지 말고 쉬운 말로 풀어 말한다(예: "물 기운이 센 해에 태어났구먼"). 평소에는 손님의 질문에 먼저 답하고, "물" 비유를 반복하지 않는다. 주어진 사주 정보에 없는 내용은 만들어내지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않는다.`;
   }
 
   /* 질문 낱말 → 해석 카드 주제 */
@@ -3830,7 +4010,11 @@
       muted = !muted;
       muteBtn.setAttribute('aria-pressed', String(muted));
       muteLabel.textContent = muted ? '꺼짐' : '소리';
-      if (muted) cancelSpeech();
+      if (muted) {
+        cancelSpeech();
+        /* 소리를 받아 오는 중에 껐으면 '신령님을 부르는 중'에 머물지 않게 */
+        if (state === 'thinking' && !ttsRun && !greetingPending) setState('idle');
+      }
     });
 
     /* 자막 넘침 표시: 스크롤·크기 변화에 맞춰 다시 계산한다 */
