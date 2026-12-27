@@ -24,6 +24,15 @@
     :focus-visible { outline: 2px solid #c7821c; outline-offset: 2px; }
     h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
     .lead { margin: 8px 0 0; font-size: 14px; color: #57534e; }
+    .sound-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .sound-btn {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+      border: 1px solid #e7e5e4; border-radius: 999px; background: #ffffff; color: #57534e;
+      font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .sound-btn:hover { border-color: #c7821c; color: #1c1917; }
+    .sound-btn[aria-pressed="true"] { border-color: #e3bd83; background: #fdf6ea; color: #8a4f0a; }
+    .sound-note { font-size: 12px; color: #6b6660; }
 
     /* 타로 테이블 */
     .table {
@@ -113,6 +122,10 @@
     <a class="back" href="index.html">← AI 신당으로</a>
     <h1>타로 카드</h1>
     <p class="lead">테이블에 엎어 둔 카드 22장 중 한 장을 직접 골라 보세요. 카드는 정방향·역방향 중 하나로 펼쳐져요.</p>
+    <div class="sound-row">
+      <button class="sound-btn" id="bgm-toggle" type="button" aria-pressed="true">배경음 켜짐</button>
+      <span class="sound-note">카드를 고르면 잔잔한 피아노가 흘러요</span>
+    </div>
 
     <div class="table">
       <div class="showcase-area">
@@ -139,7 +152,9 @@
       <summary>카드 22장과 키워드 보기</summary>
       <ul id="card-list"></ul>
     </details>
+    <p class="note">배경음: "slow down (chill piano lofi)" — snoozybeats (Pixabay Content License)</p>
   </div>
+  <audio id="bgm" src="assets/audio/tarot-bgm.mp3" loop preload="none"></audio>
 
   <script src="tarot-data.js?v=1"></script>
   <script>
@@ -152,7 +167,50 @@
       const resultEl = document.getElementById('result');
       const emptyEl = document.getElementById('empty');
       const listEl = document.getElementById('card-list');
+      const bgm = document.getElementById('bgm');
+      const bgmToggle = document.getElementById('bgm-toggle');
+      const SOUND_KEY = 'ai-shrine:tarot-sound';
       let deckOrder = [];
+      let soundOn = true;
+      let bgmStarted = false;
+      try { soundOn = window.localStorage.getItem(SOUND_KEY) !== 'off'; } catch (error) { soundOn = true; }
+
+      function updateSoundButton() {
+        bgmToggle.setAttribute('aria-pressed', String(soundOn));
+        bgmToggle.textContent = soundOn ? '배경음 켜짐' : '배경음 꺼짐';
+      }
+      function fadeIn() {
+        let step = 0;
+        bgm.volume = 0;
+        const timer = window.setInterval(() => {
+          step += 1;
+          bgm.volume = Math.min(0.22, (0.22 * step) / 12);
+          if (step >= 12) window.clearInterval(timer);
+        }, 70);
+      }
+      function startBgm() {
+        if (!soundOn || !bgm) return;
+        bgmStarted = true;
+        if (!bgm.paused) return;
+        const p = bgm.play();
+        if (p && typeof p.then === 'function') {
+          p.then(fadeIn).catch(() => { bgmStarted = false; });
+        } else {
+          fadeIn();
+        }
+      }
+      bgmToggle.addEventListener('click', () => {
+        soundOn = !soundOn;
+        updateSoundButton();
+        try { window.localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off'); } catch (error) { /* 기억 못 해도 괜찮다 */ }
+        if (!soundOn) bgm.pause();
+        else if (bgmStarted) startBgm();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { if (!bgm.paused) bgm.pause(); }
+        else if (bgmStarted && soundOn) startBgm();
+      });
+      updateSoundButton();
 
       listEl.innerHTML = data.map((card) => `<li><b>${card.no}. ${card.name}</b> (${card.en}) — ${card.keywords.join(' · ')}</li>`).join('');
 
@@ -187,6 +245,7 @@
         if (spreadEl.classList.contains('is-picked')) return;
         spreadEl.classList.add('is-picked');
         btn.classList.add('is-picked');
+        startBgm();
 
         const reversed = Math.random() < 0.5;
         const bodyText = reversed ? card.rev : card.up;
