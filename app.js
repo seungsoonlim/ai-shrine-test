@@ -3174,6 +3174,44 @@
   const ELEMENT_NEXT = Object.freeze({ 목: '화', 화: '토', 토: '금', 금: '수', 수: '목' });
   const ELEMENT_OVERCOMES = Object.freeze({ 목: '토', 토: '수', 수: '화', 화: '금', 금: '목' });
 
+  /* 명당 자리(가벼운 풍수 통설): 오행 방위 목=동·화=남·토=중앙·금=서·수=북 */
+  const PLACE_BY_ELEMENT = Object.freeze({
+    목: { dir: '동쪽', spot: '해 뜨는 창가' },
+    화: { dir: '남쪽', spot: '햇살 드는 쪽' },
+    토: { dir: '집 가운데', spot: '방 한복판' },
+    금: { dir: '서쪽', spot: '해 지는 창가' },
+    수: { dir: '북쪽', spot: '조용한 안쪽' },
+  });
+  const PLACE_TIPS = [
+    '책상은 문이 보이는 자리로.',
+    '앉을 때 등은 벽 쪽이 마음 놓여요.',
+    '출입문 바로 앞은 비워 두면 좋아요.',
+  ];
+
+  /* 오늘의 자리 한 줄: 손님에게 필요한 오행의 방위(없으면 오늘 기운을 받아 주는 방향). 해석은 가볍게, 단정하지 않는다 */
+  function todayPlaceInfo(todayElement, better) {
+    const tip = PLACE_TIPS[new Date().getDate() % PLACE_TIPS.length];
+    if (better) {
+      const good = PLACE_BY_ELEMENT[better.needed];
+      if (!good) return null;
+      let line = '';
+      if (better.relation === 'boost') {
+        line = `오늘 ${better.todayElement} 기운이 ${better.needed} 기운을 북돋아요. ${good.dir}, ${good.spot} 자리가 좋아요.`;
+      } else if (better.relation === 'clash') {
+        const avoid = PLACE_BY_ELEMENT[better.todayElement];
+        line = `오늘 ${better.todayElement} 기운이 세니 ${avoid ? avoid.dir + '은' : '그 방향은'} 쉬어 가요. 자리는 ${good.dir}(${good.spot})이 편해요.`;
+      } else {
+        line = `손님에게 필요한 ${better.needed} 기운은 ${good.dir}. 오늘은 ${good.dir}, ${good.spot}에 앉아 보세요.`;
+      }
+      return { line, tip };
+    }
+    if (!todayElement) return null;
+    const next = ELEMENT_NEXT[todayElement];
+    const target = PLACE_BY_ELEMENT[next || todayElement];
+    if (!target) return null;
+    return { line: `오늘 ${todayElement} 기운을 받아 주는 곳은 ${target.dir}. ${target.spot}에 앉아 보세요.`, tip };
+  }
+
   /* 오늘 일진과 손님 사주를 견줘 입을 색을 정한다 (용신 단정 대신 '부족한 오행 보완') */
   function todayColorInfo(info) {
     if (!info || !sajuLib) return null;
@@ -3206,7 +3244,19 @@
   function colorNote() {
     const info = computeSajuInfo();
     const better = todayColorInfo(info);
-    if (!better) return '';
+    let todayElement = better ? better.todayElement : '';
+    if (!todayElement && sajuLib) {
+      try {
+        todayElement = sajuLib.calculateFourPillars(todayInput()).dayElement.stem || '';
+      } catch (error) {
+        todayElement = '';
+      }
+    }
+    const place = todayElement ? todayPlaceInfo(todayElement, better) : null;
+    if (!better) {
+      if (!place) return '';
+      return `\n\n[오늘의 자리] ${place.line}\n자리·방향 얘기가 나올 때만 한 줄로 가볍게 쓴다. 매 답변에 붙이지 않는다.`;
+    }
 
     let line = `[오늘의 색] 손님에게 필요한 오행은 ${better.needed}(부족). 입기 좋은 색: ${better.good.name}(${better.good.examples}).`;
     if (better.bad) line += ` 피할 색: ${better.bad.name}(${better.bad.examples}).`;
@@ -3217,7 +3267,8 @@
     } else {
       line += ` 오늘 일진은 ${better.todayElement}.`;
     }
-    return `\n\n${line}\n색은 옷차림·행운·하루를 여는 말에서만 한 줄로 가볍게 쓴다. 매 답변에 붙이지 않는다.`;
+    if (place) line += `\n[오늘의 자리] ${place.line}`;
+    return `\n\n${line}\n색은 옷차림·행운·하루를 여는 말에서만 한 줄로 가볍게 쓴다. 자리는 앉는 방향 얘기가 나올 때만 한 줄로. 매 답변에 붙이지 않는다.`;
   }
 
   function todayInput() {
@@ -3535,7 +3586,16 @@
 
     const better = hasDate ? todayColorInfo(info) : null;
     if (!better) {
-      todayLuck.hidden = true;
+      /* 손님 정보가 없어도 오늘의 자리 한 줄은 보여 준다 */
+      const place = todayPlaceInfo(todayElement, null);
+      if (!place) {
+        todayLuck.hidden = true;
+        return;
+      }
+      const placeEl = makeEl('p', 'luck-place');
+      placeEl.append(makeEl('b', '', '오늘의 자리'), document.createTextNode(` ${place.line} ${place.tip}`));
+      todayLuck.append(placeEl);
+      todayLuck.hidden = false;
       return;
     }
 
@@ -3583,6 +3643,13 @@
       colorList.append(li);
     });
     todayLuck.append(colorList);
+
+    const place = todayPlaceInfo(todayElement, better);
+    if (place) {
+      const placeEl = makeEl('p', 'luck-place');
+      placeEl.append(makeEl('b', '', '오늘의 자리'), document.createTextNode(` ${place.line} ${place.tip}`));
+      todayLuck.append(placeEl);
+    }
     todayLuck.hidden = false;
   }
 

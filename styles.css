@@ -815,6 +815,19 @@ h4 {
   word-break: keep-all;
 }
 
+.luck-place {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--mist-300);
+  word-break: keep-all;
+}
+
+.luck-place b {
+  margin-right: 4px;
+  font-weight: 600;
+  color: var(--paper-100);
+}
+
 .luck-colors {
   list-style: none;
   margin: 0;
@@ -3254,6 +3267,18 @@ select.profile-input {
   font-size: 12.5px;
   line-height: 1.65;
   color: #57534e;
+}
+
+.start-screen .luck-place {
+  padding-top: 8px;
+  border-top: 1px solid #f0ede9;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #57534e;
+}
+
+.start-screen .luck-place b {
+  color: #1c1917;
 }
 
 .start-screen .luck-colors li {
