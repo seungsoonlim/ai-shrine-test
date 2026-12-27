@@ -774,6 +774,19 @@ h4 {
   box-shadow: 0 0 8px rgba(255, 162, 63, 0.8);
 }
 
+.today-date {
+  position: relative;
+  margin-top: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--mist-300);
+}
+
+.today-date + .today-headline {
+  margin-top: 4px;
+}
+
 .today-headline {
   position: relative;
   margin-top: 12px;
@@ -3238,6 +3251,15 @@ select.profile-input {
   height: 8px;
   background: #c7821c;
   box-shadow: none;
+}
+
+.start-screen .today-date {
+  margin-top: 10px;
+  color: #57534e;
+}
+
+.start-screen .today-date + .today-headline {
+  margin-top: 4px;
 }
 
 .start-screen .today-headline {

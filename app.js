@@ -288,6 +288,7 @@
   const profileClosers = Array.from(document.querySelectorAll('[data-close-profile]'));
   const tabGotoButtons = Array.from(document.querySelectorAll('[data-goto-tab]'));
   const callStartButtons = Array.from(document.querySelectorAll('[data-start-call]'));
+  const todayDate = $('today-date');
   const todayHeadline = $('today-headline');
   const todayLine = $('today-line');
   const todayLuck = $('today-luck');
@@ -3544,6 +3545,11 @@
   /* 홈 첫 카드: 오늘 일진과 (손님 정보가 있으면) 오늘 입기 좋은 색 */
   function renderToday() {
     if (!todayHeadline || !todayLine || !todayLuck || !todayEmpty) return;
+    if (todayDate) {
+      const now = new Date();
+      const week = ['일', '월', '화', '수', '목', '금', '토'][now.getDay()];
+      todayDate.textContent = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${week})`;
+    }
     const hasDate = hasBirthDate();
     const info = hasDate ? computeSajuInfo() : null;
 
