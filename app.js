@@ -453,7 +453,16 @@
     bellpose: [0, 820, 756, 524],
     /* 방울을 위로 든 왼팔(방울 뭉치가 손 위): 손이 막대를 자연스럽게 쥔 파츠 */
     'arm-bell': [0, 600, 256, 505],
+    /* 방울을 올리고 내리는 동작 그림: 원본 756×1344에서 y600부터 744px(팔을 드는 만큼 위쪽까지) */
+    bellmove: [0, 600, 756, 744],
   });
+
+  /* 방울 동작 그림 8장: 0=책상에 손 모은 자세(평소) … 7=방울을 든 자세(유지) */
+  const BELL_MOVE_LAST = 7;
+  const BELL_MOVE_VERSION = 1;
+  function bellMoveSrc(frame) {
+    return `assets/rig/bellmove-${frame}.webp?v=${BELL_MOVE_VERSION}`;
+  }
 
   /* 감정별 표정 세트: 입은 말하지 않을 때만 이 값을 쓴다 */
   const RIG_EXPRESSIONS = Object.freeze({
@@ -483,14 +492,14 @@
     bellpose: '2',
   });
 
-  function createRigLayer(name, className) {
+  function createRigLayer(name, className, srcOverride) {
     const rect = RIG_PARTS[name];
     const img = document.createElement('img');
     img.className = `rig-layer ${className}`;
     img.dataset.rig = name;
     /* 바뀐 조각은 캐시된 옛 그림이 남지 않게 버전을 붙인다 */
     const partVersion = RIG_PART_VERSIONS[name];
-    img.src = `assets/rig/${name}.webp${partVersion ? `?v=${partVersion}` : ''}`;
+    img.src = srcOverride || `assets/rig/${name}.webp${partVersion ? `?v=${partVersion}` : ''}`;
     img.alt = '';
     img.draggable = false;
     img.decoding = 'async';
@@ -553,6 +562,11 @@
       arm.className = 'rig-arm rig-arm-bell';
       add(arm, 'arm-bell', 'rig-arm-img');
       frame.appendChild(arm);
+
+      /* 방울을 올리고 내리는 동안에만 켜는 동작 그림(한 장씩 바꿔 끼운다) */
+      const bellMove = createRigLayer('bellmove', 'rig-bellmove', bellMoveSrc(0));
+      bellMove.dataset.frame = '0';
+      frame.appendChild(bellMove);
 
       const glowA = document.createElement('span');
       glowA.className = 'candle-glow candle-a';
@@ -717,18 +731,126 @@
     }
   }
 
+  /* ── 방울 들기: 8장의 동작 그림을 차례로 넘겨 팔이 실제로 오르내리는 것처럼 보여 준다.
+     0=책상에 손 모은 자세(평소) … 7=방울을 든 자세(유지) ── */
+  const BELL_STEP_UP_MS = 58;   // 올라가는 그림 한 장에 머무는 시간(7장 ≈ 0.41초)
+  const BELL_STEP_DOWN_MS = 66; // 내려가는 그림 한 장(7장 ≈ 0.46초)
+  let bellFrame = 0;
+  let bellRaf = null;
+  let bellPhase = 'rest'; // 'rest' | 'moving' | 'up'
+  let bellDir = null;     // 'up' | 'down' | null(멈춰 있음)
+
+  function stopBellMove() {
+    if (bellRaf !== null) {
+      window.cancelAnimationFrame(bellRaf);
+      bellRaf = null;
+    }
+  }
+
+  function setBellFrame(frame) {
+    bellFrame = frame;
+    const key = String(frame);
+    photoEls.forEach((el) => {
+      const img = el.querySelector('.rig-bellmove');
+      if (!img || img.dataset.frame === key) return;
+      img.dataset.frame = key;
+      img.src = bellMoveSrc(frame);
+    });
+  }
+
+  /* from → to 까지 stepMs 간격으로 그림을 넘기고, 다 넘기면 onDone을 부른다 */
+  function playBellMove(from, to, stepMs, onDone) {
+    stopBellMove();
+    const dir = to > from ? 1 : -1;
+    const steps = Math.abs(to - from);
+    setPhotoState('bellmove', 'on');
+    setBellFrame(from);
+    if (steps === 0) {
+      onDone();
+      return;
+    }
+    const startedAt = performance.now();
+    let shown = from;
+    const tick = (now) => {
+      /* rAF 시각이 시작 시각보다 살짝 이른 경우가 있어 0 아래로는 내려가지 않게 막는다 */
+      const passed = Math.max(0, Math.min(steps, Math.floor((now - startedAt) / stepMs)));
+      const frame = from + dir * passed;
+      if (frame !== shown) {
+        shown = frame;
+        setBellFrame(frame);
+      }
+      if (passed >= steps) {
+        bellRaf = null;
+        onDone();
+        return;
+      }
+      bellRaf = window.requestAnimationFrame(tick);
+    };
+    bellRaf = window.requestAnimationFrame(tick);
+  }
+
+  /* 방울을 들어 올린다. 이미 들고 있으면 유지 시간만 새로 센다.
+     내려가는 중에 다시 불리면 지금 그림에서 거꾸로 올라간다 */
+  function raiseBell() {
+    if (bellPhase === 'up' || bellDir === 'up') return;
+    bellPhase = 'moving';
+    bellDir = 'up';
+    playBellMove(bellFrame, BELL_MOVE_LAST, BELL_STEP_UP_MS, () => {
+      bellDir = null;
+      bellPhase = 'up';
+      setPhotoState('prop', 'bell');
+      setPhotoState('bellmove', '');
+    });
+  }
+
+  /* 방울을 내려놓는다. 들고 있던 자세는 바로 끄고(밑에 책상 자세가 깔림),
+     그 위로 내려가는 동작 그림을 덮어 그린 다음, 마지막 그림이 책상 자세와 같으므로 이어서 끈다 */
+  function lowerBell() {
+    if (bellPhase === 'rest' || bellDir === 'down') return;
+    bellPhase = 'moving';
+    bellDir = 'down';
+    setPhotoState('prop', 'none');
+    playBellMove(bellFrame, 0, BELL_STEP_DOWN_MS, () => {
+      bellDir = null;
+      bellPhase = 'rest';
+      setPhotoState('bellmove', '');
+    });
+  }
+
   /* 방울은 평소 손에 들지 않는다. 필요할 때만 잠깐 들어 보이고 다시 내려놓는다 */
   function hideProp() {
     if (propTimer !== null) {
       window.clearTimeout(propTimer);
       propTimer = null;
     }
-    setPhotoState('prop', 'none');
+    if (prefersReducedMotion()) {
+      stopBellMove();
+      bellDir = null;
+      bellPhase = 'rest';
+      bellFrame = 0;
+      setPhotoState('prop', 'none');
+      setPhotoState('bellmove', '');
+      return;
+    }
+    lowerBell();
   }
 
   function showProp(kind, ms) {
     if (prefersReducedMotion()) return;
-    if (propTimer !== null) window.clearTimeout(propTimer);
+    if (propTimer !== null) {
+      window.clearTimeout(propTimer);
+      propTimer = null;
+    }
+    if (kind === 'bell') {
+      raiseBell();
+      /* 올라오는 동작이 끝나고 잠깐 들고 있는 시간을 더해 내려가기 시작한다 */
+      const holdMs = Math.max(ms, BELL_MOVE_LAST * BELL_STEP_UP_MS + 260);
+      propTimer = window.setTimeout(() => {
+        propTimer = null;
+        lowerBell();
+      }, holdMs);
+      return;
+    }
     setPhotoState('prop', kind);
     propTimer = window.setTimeout(() => {
       propTimer = null;
@@ -1021,6 +1143,16 @@
         });
       });
     });
+    /* 방울 동작 그림은 한 장씩 갈아 끼우므로 미리 다 풀어 둔다(바꿀 때 깜빡임 방지) */
+    for (let i = 1; i <= BELL_MOVE_LAST; i += 1) {
+      const img = new Image();
+      img.src = bellMoveSrc(i);
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {
+          /* 미리 못 풀어도 그려질 때 불러온다 */
+        });
+      }
+    }
   }
 
   /* ───────────── 6. 상태 표시 ───────────── */
@@ -1651,7 +1783,7 @@
   const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
-  /* 방울은 1초쯤 들었다가 내린다. 올라오기(0.32초)+흔들기+내려가기(0.32초)가 겹치지 않을 길이 */
+  /* 방울은 1초쯤 들었다가 내린다. 올라오기(동작 그림 7장 ≈ 0.41초)+흔들기+내려가기(7장 ≈ 0.46초)가 겹치지 않을 길이 */
   const BELL_SHOW_MS = 1000;
 
   /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
