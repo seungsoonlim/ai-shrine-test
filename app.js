@@ -3247,6 +3247,7 @@
   function syncConversationLogHint() {
     if (!logHint) return;
     const count = readConversationLog().length;
+    if (logClearBtn) logClearBtn.disabled = count === 0;
     logHint.textContent = count ? `이 브라우저에 남은 대화 ${count}개` : '아직 남은 대화가 없어요';
     renderRecordList();
   }
