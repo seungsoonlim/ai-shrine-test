@@ -3174,6 +3174,8 @@
   /* 상생: 목→화→토→금→수→목 · 상극: 목→토→수→화→금→목 */
   const ELEMENT_NEXT = Object.freeze({ 목: '화', 화: '토', 토: '금', 금: '수', 수: '목' });
   const ELEMENT_OVERCOMES = Object.freeze({ 목: '토', 토: '수', 수: '화', 화: '금', 금: '목' });
+  const ELEMENT_PREV = Object.freeze({ 목: '수', 화: '목', 토: '화', 금: '토', 수: '금' });
+  const ELEMENT_OVERCOMER = Object.freeze({ 목: '금', 화: '수', 토: '목', 금: '화', 수: '토' });
 
   /* 명당 자리(가벼운 풍수 통설): 오행 방위 목=동·화=남·토=중앙·금=서·수=북 */
   const PLACE_BY_ELEMENT = Object.freeze({
@@ -3213,7 +3215,10 @@
     return { line: `오늘 ${todayElement} 기운을 받아 주는 곳은 ${target.dir}. ${target.spot}에 앉아 보세요.`, tip };
   }
 
-  /* 오늘 일진과 손님 사주를 견줘 입을 색을 정한다 (용신 단정 대신 '부족한 오행 보완') */
+  /* 오늘 일진과 손님 사주를 견줘 '오늘의 색'을 정한다 (용신 단정 대신 '부족한 오행 보완').
+     손님에게 부족한 오행(needed)을 기준으로 하되, 오늘 일진과의 관계에 따라 입기 좋은 색이 날마다 바뀐다.
+     - same: 오늘=필요 / boost: 오늘→필요 / reverse: 필요→오늘 / clash: 오늘⇢필요 / overcome: 필요⇢오늘
+     피할 색은 '필요한 오행을 극하는 오행' 하나로 고정. */
   function todayColorInfo(info) {
     if (!info || !sajuLib) return null;
 
@@ -3229,17 +3234,28 @@
       return null;
     }
 
-    const good = COLOR_BY_ELEMENT[needed];
-    /* 피할 색: 오늘 기운이 필요 오행을 극하면 오늘 기운의 색, 아니면 필요 오행을 극하는 오행의 색 */
-    const avoidElement =
-      ELEMENT_OVERCOMES[todayElement] === needed
-        ? todayElement
-        : Object.keys(ELEMENT_OVERCOMES).find((element) => ELEMENT_OVERCOMES[element] === needed);
+    let relation = 'same';
+    let goodElement = needed;
+    if (todayElement === needed) {
+      relation = 'same';
+      goodElement = needed;
+    } else if (ELEMENT_NEXT[todayElement] === needed) {
+      relation = 'boost';
+      goodElement = needed;
+    } else if (ELEMENT_NEXT[needed] === todayElement) {
+      relation = 'reverse';
+      goodElement = todayElement;
+    } else if (ELEMENT_OVERCOMES[todayElement] === needed) {
+      relation = 'clash';
+      goodElement = ELEMENT_PREV[needed];
+    } else {
+      relation = 'overcome';
+      goodElement = todayElement;
+    }
+    const good = COLOR_BY_ELEMENT[goodElement];
+    const avoidElement = ELEMENT_OVERCOMER[needed];
     const bad = COLOR_BY_ELEMENT[avoidElement] || null;
-    let relation = 'neutral';
-    if (ELEMENT_NEXT[todayElement] === needed) relation = 'boost';
-    else if (ELEMENT_OVERCOMES[todayElement] === needed) relation = 'clash';
-    return { needed, todayElement, good, bad, avoidElement: bad ? avoidElement : '', relation };
+    return { needed, todayElement, goodElement, good, bad, avoidElement: bad ? avoidElement : '', relation };
   }
 
   function colorNote() {
@@ -3261,12 +3277,16 @@
 
     let line = `[오늘의 색] 손님에게 필요한 오행은 ${better.needed}(부족). 입기 좋은 색: ${better.good.name}(${better.good.examples}).`;
     if (better.bad) line += ` 피할 색: ${better.bad.name}(${better.bad.examples}).`;
-    if (better.relation === 'boost') {
+    if (better.relation === 'same') {
+      line += ` 오늘 일진도 ${better.todayElement} 기운이라 같은 기운이 겹친다.`;
+    } else if (better.relation === 'boost') {
       line += ` 오늘 일진(${better.todayElement})이 그 기운을 북돋우니 특히 좋다.`;
+    } else if (better.relation === 'reverse') {
+      line += ` 오늘 일진(${better.todayElement})은 손님이 필요한 기운이 키워 주는 기운이라 오늘은 ${better.good.name}이 좋다.`;
     } else if (better.relation === 'clash') {
-      line += ` 오늘 일진(${better.todayElement})이 그 기운을 누르니 오늘은 피하고 내일 입는 게 낫다.`;
+      line += ` 오늘 일진(${better.todayElement})이 그 기운을 누르니, ${better.good.name}으로 받친다.`;
     } else {
-      line += ` 오늘 일진은 ${better.todayElement}.`;
+      line += ` 오늘 일진(${better.todayElement})이 필요한 기운에 눌리는 날이라 ${better.good.name}으로 오늘 기운을 도와준다.`;
     }
     if (place) line += `\n[오늘의 자리] ${place.line}`;
     return `\n\n${line}\n색은 옷차림·행운·하루를 여는 말에서만 한 줄로 가볍게 쓴다. 자리는 앉는 방향 얘기가 나올 때만 한 줄로. 매 답변에 붙이지 않는다.`;
@@ -3620,12 +3640,16 @@
     }
 
     let relationText = `손님에게 필요한 오행은 ${better.needed}예요.`;
-    if (better.relation === 'boost') {
+    if (better.relation === 'same') {
+      relationText += ` 오늘 일진도 ${better.todayElement} 기운이라 같은 기운이 겹쳐요.`;
+    } else if (better.relation === 'boost') {
       relationText += ` 오늘 ${better.todayElement} 기운이 그 기운을 북돋아요.`;
+    } else if (better.relation === 'reverse') {
+      relationText += ` 오늘 ${better.todayElement} 기운은 필요한 ${better.needed} 기운이 키워 주는 기운이라, 오늘은 ${better.good.name}을 입어 보세요.`;
     } else if (better.relation === 'clash') {
-      relationText += ` 오늘 ${better.todayElement} 기운이 그 기운을 누르니, 색은 내일 입는 게 나아요.`;
+      relationText += ` 오늘 ${better.todayElement} 기운이 필요한 ${better.needed} 기운을 누르니, ${better.good.name}으로 받쳐요.`;
     } else {
-      relationText += ` 오늘 일진은 ${better.todayElement} 기운이에요.`;
+      relationText += ` 오늘 ${better.todayElement} 기운이 필요한 ${better.needed} 기운에 눌리는 날이라, ${better.good.name}으로 오늘 기운을 보태 줘요.`;
     }
     todayLuck.append(makeEl('p', 'luck-relation', relationText));
 
@@ -3634,7 +3658,7 @@
       {
         label: '입기 좋은 색',
         color: better.good,
-        element: better.needed,
+        element: better.goodElement,
         avoid: false,
         note: '옷·소품·가방처럼 눈에 띄는 곳에 하나면 충분해요.',
       },
