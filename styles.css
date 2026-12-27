@@ -828,14 +828,16 @@ h4 {
   word-break: keep-all;
 }
 
-.luck-place {
+.luck-place,
+.luck-extra {
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--mist-300);
   word-break: keep-all;
 }
 
-.luck-place b {
+.luck-place b,
+.luck-extra b {
   margin-right: 4px;
   font-weight: 600;
   color: var(--paper-100);
@@ -3291,7 +3293,8 @@ select.profile-input {
   color: #57534e;
 }
 
-.start-screen .luck-place {
+.start-screen .luck-place,
+.start-screen .luck-extra {
   padding-top: 8px;
   border-top: 1px solid #f0ede9;
   font-size: 13px;
@@ -3299,7 +3302,8 @@ select.profile-input {
   color: #57534e;
 }
 
-.start-screen .luck-place b {
+.start-screen .luck-place b,
+.start-screen .luck-extra b {
   color: #1c1917;
 }
 

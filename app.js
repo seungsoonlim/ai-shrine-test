@@ -3191,6 +3191,60 @@
     '출입문 바로 앞은 비워 두면 좋아요.',
   ];
 
+  /* 오늘의 시간(시진)·한마디: 오행별 대표 시간대(낮에 쓰기 좋은 한 칸)와 짧은 행동 지침 */
+  const TIME_BY_ELEMENT = Object.freeze({
+    목: { key: '묘시', label: '아침 5~7시' },
+    화: { key: '사시', label: '오전 9~11시' },
+    토: { key: '진시', label: '오전 7~9시' },
+    금: { key: '신시', label: '오후 3~5시' },
+    수: { key: '해시', label: '밤 9~11시' },
+  });
+  const WORD_BY_ELEMENT = Object.freeze({
+    목: '새로운 걸 하나 시작하기 좋은 날이에요. 미뤄 둔 연락 하나만 해 보세요.',
+    화: '표현이 잘 통하는 날이에요. 고맙다는 말 한마디를 먼저 꺼내 보세요.',
+    토: '중심을 잡기 좋은 날이에요. 책상 한쪽만 정리해도 마음이 놓여요.',
+    금: '정리하고 결단하기 좋은 날이에요. 미룬 결정 하나만 딱 정해 보세요.',
+    수: '흐름을 타기 좋은 날이에요. 조급해하지 말고 하나만 천천히 해 보세요.',
+  });
+  /* 오행 수(하도): 수 1·6, 화 2·7, 목 3·8, 금 4·9, 토 5·10 */
+  const NUMBER_BY_ELEMENT = Object.freeze({
+    목: [3, 8],
+    화: [2, 7],
+    토: [5, 10],
+    금: [4, 9],
+    수: [1, 6],
+  });
+
+  function todayTimeInfo(todayElement, better) {
+    if (better) {
+      const good = TIME_BY_ELEMENT[better.needed];
+      if (!good) return null;
+      const avoid = TIME_BY_ELEMENT[ELEMENT_OVERCOMER[better.needed]];
+      let line = `손님에게 필요한 ${better.needed} 기운이 도는 ${good.label}(${good.key})이 좋아요.`;
+      if (avoid) line += ` ${avoid.label}은 살짝 쉬어 가요.`;
+      return {
+        line,
+        word: WORD_BY_ELEMENT[better.needed] || '',
+        nums: NUMBER_BY_ELEMENT[better.needed] || [],
+      };
+    }
+    if (!todayElement) return null;
+    const slot = TIME_BY_ELEMENT[todayElement];
+    if (!slot) return null;
+    return {
+      line: `오늘 ${todayElement} 기운이 도는 ${slot.label}(${slot.key})에 중요한 걸 꺼내 보세요.`,
+      word: WORD_BY_ELEMENT[todayElement] || '',
+      nums: NUMBER_BY_ELEMENT[todayElement] || [],
+    };
+  }
+
+  function appendExtraLine(root, label, text) {
+    if (!text) return;
+    const p = makeEl('p', 'luck-extra');
+    p.append(makeEl('b', '', label), document.createTextNode(` ${text}`));
+    root.append(p);
+  }
+
   /* 오늘의 자리 한 줄: 손님에게 필요한 오행의 방위(없으면 오늘 기운을 받아 주는 방향). 해석은 가볍게, 단정하지 않는다 */
   function todayPlaceInfo(todayElement, better) {
     const tip = PLACE_TIPS[new Date().getDate() % PLACE_TIPS.length];
@@ -3270,9 +3324,16 @@
       }
     }
     const place = todayElement ? todayPlaceInfo(todayElement, better) : null;
+    const extra = todayElement ? todayTimeInfo(todayElement, better) : null;
+    const extraLines = extra
+      ? `\n[오늘의 시간] ${extra.line}\n[오늘의 숫자] ${(extra.nums || []).join(', ')}\n[오늘의 한마디] ${extra.word}`
+      : '';
     if (!better) {
-      if (!place) return '';
-      return `\n\n[오늘의 자리] ${place.line}\n자리·방향 얘기가 나올 때만 한 줄로 가볍게 쓴다. 매 답변에 붙이지 않는다.`;
+      if (!place && !extra) return '';
+      let text = '';
+      if (place) text += `\n[오늘의 자리] ${place.line}`;
+      text += extraLines;
+      return `\n\n${text.replace(/^\n/, '')}\n자리·방향·시간·숫자·한마디는 그 주제가 나올 때만 한 줄로 가볍게 쓴다. 매 답변에 붙이지 않는다.`;
     }
 
     let line = `[오늘의 색] 손님에게 필요한 오행은 ${better.needed}(부족). 입기 좋은 색: ${better.good.name}(${better.good.examples}).`;
@@ -3289,7 +3350,8 @@
       line += ` 오늘 일진(${better.todayElement})이 필요한 기운에 눌리는 날이라 ${better.good.name}으로 오늘 기운을 도와준다.`;
     }
     if (place) line += `\n[오늘의 자리] ${place.line}`;
-    return `\n\n${line}\n색은 옷차림·행운·하루를 여는 말에서만 한 줄로 가볍게 쓴다. 자리는 앉는 방향 얘기가 나올 때만 한 줄로. 매 답변에 붙이지 않는다.`;
+    line += extraLines;
+    return `\n\n${line}\n색은 옷차림·행운·하루를 여는 말에서만 한 줄로 가볍게 쓴다. 자리·시간·숫자·한마디는 그 주제가 나올 때만 한 줄로. 매 답변에 붙이지 않는다.`;
   }
 
   function todayInput() {
@@ -3635,6 +3697,12 @@
       const placeEl = makeEl('p', 'luck-place');
       placeEl.append(makeEl('b', '', '오늘의 자리'), document.createTextNode(` ${place.line} ${place.tip}`));
       todayLuck.append(placeEl);
+      const extra = todayTimeInfo(todayElement, null);
+      if (extra) {
+        appendExtraLine(todayLuck, '오늘의 시간', extra.line);
+        appendExtraLine(todayLuck, '오늘의 숫자', extra.nums && extra.nums.length ? `${extra.nums.join('·')} — 오늘 눈에 들어오는 숫자예요.` : '');
+        appendExtraLine(todayLuck, '오늘의 한마디', extra.word);
+      }
       todayLuck.hidden = false;
       return;
     }
@@ -3693,6 +3761,12 @@
       const placeEl = makeEl('p', 'luck-place');
       placeEl.append(makeEl('b', '', '오늘의 자리'), document.createTextNode(` ${place.line} ${place.tip}`));
       todayLuck.append(placeEl);
+    }
+    const extra = todayTimeInfo(todayElement, better);
+    if (extra) {
+      appendExtraLine(todayLuck, '오늘의 시간', extra.line);
+      appendExtraLine(todayLuck, '오늘의 숫자', extra.nums && extra.nums.length ? `${extra.nums.join('·')} — 오늘 눈에 들어오는 숫자예요.` : '');
+      appendExtraLine(todayLuck, '오늘의 한마디', extra.word);
     }
     todayLuck.hidden = false;
   }
