@@ -40,6 +40,7 @@
     .stage { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid #e7e5e4; background: #ffffff; }
     .stage canvas { display: block; width: 100%; height: auto; }
     .result { margin-top: 16px; padding: 16px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04); }
+    .result-kicker { margin: 0 0 6px; font-size: 12.5px; font-weight: 700; color: #8a4f0a; }
     .result-lead { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; color: #0f172a; }
     .summary-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .summary-list li { position: relative; padding-left: 14px; font-size: 13.5px; line-height: 1.6; color: #44403c; }
@@ -96,6 +97,7 @@
     <div class="stage" id="stage" hidden><canvas id="canvas" width="640" height="480"></canvas></div>
 
     <section class="result" id="result-box" hidden aria-live="polite">
+      <p class="result-kicker">종합 손금</p>
       <p class="result-lead" id="summary-lead"></p>
       <ul class="summary-list" id="summary-list"></ul>
       <div class="key-grid" id="key-grid"></div>
@@ -275,15 +277,22 @@
 
   const palmText = (v) => (v >= 1.32 ? '길쭉한 편' : v <= 1.18 ? '네모에 가까운 편' : '보통 비율');
   const fingerText = (v) => (v >= 0.75 ? '긴 편' : v <= 0.66 ? '짧은 편' : '보통 길이');
+  const SHAPE_ADVICE = {
+    wood: '생각이 많고 꼼꼼한 결이에요. 계획을 세워 차근차근 움직일 때 잘 맞아요.',
+    fire: '추진력과 표현이 살아 있어요. 시작한 일을 끝까지 챙기면 더 좋아요.',
+    earth: '현실적이고 중심을 잡는 결이에요. 꾸준함이 가장 큰 무기예요.',
+    metal: '결단과 정리가 빠른 편이에요. 가끔은 여유를 섞으면 좋아요.',
+    water: '상황을 읽는 감각이 좋아요. 흐름을 타되 기준 하나는 챙기면 좋아요.',
+  };
 
   function renderSummary(sample) {
     const m = sample.metrics;
     const mixedText = sample.shape.mixed ? ` (${sample.shape.second.label} 기운이 조금 섞임)` : '';
-    summaryLead.textContent = `손 모양은 ${sample.shape.top.label}${mixedText}이에요.`;
+    summaryLead.textContent = `전체로는 ${sample.shape.top.label}${mixedText}의 결이에요.`;
     const bullets = [
       `손바닥 세로/가로 ${m.palmRatio.toFixed(2)} — ${palmText(m.palmRatio)}.`,
       `손가락/손바닥 ${m.fingerRatio.toFixed(2)} — 손가락이 ${fingerText(m.fingerRatio)}이에요.`,
-      '손금은 변할 수 있어요. 이 결과는 전해 내려오는 통설을 가볍게 정리한 오락이며, 운명을 단정하지 않아요.',
+      `한마디: ${SHAPE_ADVICE[sample.shape.top.key] || '손금은 변할 수 있어요. 가볍게 참고해요.'} (오락으로 읽고 운명·건강을 단정하지 않아요.)`,
     ];
     summaryList.innerHTML = bullets.map((text) => `<li>${text}</li>`).join('');
     const keys = [

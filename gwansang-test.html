@@ -40,6 +40,7 @@
     .stage { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid #e7e5e4; background: #ffffff; }
     .stage canvas { display: block; width: 100%; height: auto; }
     .result { margin-top: 16px; padding: 16px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff; box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04); }
+    .result-kicker { margin: 0 0 6px; font-size: 12.5px; font-weight: 700; color: #8a4f0a; }
     .result-lead { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; color: #0f172a; }
     .summary-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
     .summary-list li { position: relative; padding-left: 14px; font-size: 13.5px; line-height: 1.6; color: #44403c; }
@@ -99,12 +100,13 @@
     <div class="stage" id="stage" hidden><canvas id="canvas" width="640" height="480"></canvas></div>
 
     <section class="result" id="result-box" hidden aria-live="polite">
+      <p class="result-kicker">종합 관상</p>
       <p class="result-lead" id="summary-lead"></p>
       <ul class="summary-list" id="summary-list"></ul>
       <div class="key-grid" id="key-grid"></div>
     </section>
 
-    <h2>이 얼굴에서 걸리는 옛 해석</h2>
+    <h2>옛 문헌에서 찾은 이 얼굴의 해석</h2>
     <div class="cards" id="cards"><p class="note">사진을 고르면 잰 부위에 맞는 카드만 보여줍니다.</p></div>
     <p class="note">관상은 변할 수 있습니다: 「有心無相，相逐心生；有相無心，相隨心滅。」 이 결과는 전해 내려오는 통설을 가볍게 정리한 오락이며, 사람을 평가하거나 운명을 단정하지 않아요.</p>
 
@@ -203,6 +205,29 @@
     '턱 폭/얼굴 폭': { 높음: '턱이 넓은 편', 낮음: '턱이 좁은 편' },
     '눈썹 높이/얼굴 세로': { 높음: '눈썹이 높은 편', 낮음: '눈썹이 눈에 가까운 편' },
   };
+  /* 얼굴형 오행 분류(형태 비율 기준 참고) + 종합 한마디 */
+  const FACE_TYPES = {
+    목: { label: '목(木)형', title: '차분하고 생각이 깊어 보이는 인상', advice: '생각이 앞서 지치기 쉬우니 하나씩 차분히 풀어 보세요.' },
+    화: { label: '화(火)형', title: '표현이 살아 있고 재빠른 인상', advice: '말이 빠른 만큼 한 박자 쉬어 건네면 더 좋아요.' },
+    토: { label: '토(土)형', title: '넉넉하고 믿음 가는 인상', advice: '남의 몫까지 떠안기 쉬우니 내 몫 경계를 챙겨 보세요.' },
+    금: { label: '금(金)형', title: '단단하고 정돈된 인상', advice: '기준이 분명한 대신 가끔은 대충 넘겨도 괜찮아요.' },
+    수: { label: '수(水)형', title: '부드럽고 융통성 있는 인상', advice: '흐름을 잘 타니 결정할 때 한 번만 더 확인해 보세요.' },
+  };
+  const TOP_PHRASES = {
+    '이마': '이마가 길어 앞일을 내다보는 결이 강조돼요',
+    '중안부(눈썹~코끝)': '중안부가 길어 마음과 주관이 또렷해 보여요',
+    '아래(코끝~턱)': '아래(코끝~턱)가 길어 끈기와 마무리 힘이 있어 보여요',
+  };
+  function faceTypeOf(r) {
+    const shape = bandFor('얼굴 세로/가로', r['얼굴 세로/가로']);
+    const jaw = bandFor('턱 폭/얼굴 폭', r['턱 폭/얼굴 폭']);
+    const lower = bandFor('삼정:아래', r['삼정:아래']);
+    if (shape === '높음') return '목';
+    if (shape === '낮음') return jaw === '높음' || lower === '높음' ? '토' : '수';
+    if (jaw === '높음' || lower === '높음') return '토';
+    if (jaw === '낮음') return '화';
+    return '금';
+  }
 
   let landmarker = null;
   const samples = [];
@@ -298,9 +323,9 @@
 
   function renderSummary(sample) {
     const r = sample.ratios;
-    const shapeBand = bandFor('얼굴 세로/가로', r['얼굴 세로/가로']);
-    const shapeText = shapeBand === '높음' ? '조금 길쭉한' : shapeBand === '낮음' ? '조금 둥근' : '고른';
-    summaryLead.textContent = `이 얼굴은 ${shapeText} 얼굴이에요.`;
+    const typeKey = faceTypeOf(r);
+    const type = FACE_TYPES[typeKey];
+    summaryLead.textContent = `전체 인상은 ${type.title}이에요.`;
 
     const sam = [['이마', r['삼정:이마']], ['중안부(눈썹~코끝)', r['삼정:중안']], ['아래(코끝~턱)', r['삼정:아래']]];
     const top = sam.slice().sort((a, b) => b[1] - a[1])[0];
@@ -312,13 +337,12 @@
       .filter(Boolean)
       .slice(0, 3);
     const bullets = [
-      `삼정(이마·중안부·아래) 중 ${top[0]}가 가장 길어요 (${top[1].toFixed(1)}%).`,
-      notable.length ? `두드러진 점: ${notable.join(', ')}.` : '비율이 전반적으로 고른 편이에요.',
-      '관상은 변해요. 오늘의 표정과 마음가짐이 인상을 바꾸고, 이 결과는 참고·오락으로 읽어요.',
+      `삼정 중 ${top[0]}가 가장 길어요 (${top[1].toFixed(1)}%). ${TOP_PHRASES[top[0]] || ''}.`,
+      `${type.label} 결로 읽혀요. ${notable.length ? `두드러진 점은 ${notable.join(', ')}.` : '비율은 전반적으로 고른 편이에요.'}`,
+      `한마디: ${type.advice} (형태 비율로 뽑은 가벼운 종합이라 기색·귀는 사진에 따라 못 볼 수 있어요.)`,
     ];
     summaryList.innerHTML = bullets.map((text) => `<li>${text}</li>`).join('');
 
-    const keyMetrics = ['얼굴 세로/가로', '눈 길이/얼굴 폭', '입 폭/얼굴 폭', '얼굴 가로 대비 세로'];
     const keys = [
       { metric: '얼굴 세로/가로', name: '얼굴형', value: r['얼굴 세로/가로'] },
       { metric: '눈 길이/얼굴 폭', name: '눈매', value: r['눈 길이/얼굴 폭'] },
@@ -357,16 +381,36 @@
     jsonEl.textContent = JSON.stringify(samples, null, 1);
   }
 
-  function renderCards() {
+  function renderCards(sample) {
     const cards = window.GWANSANG_CARDS || [];
-    const wanted = ['기본', '12궁', '오관', '기색', '심상'];
+    const r = sample && sample.ratios;
     const picked = [];
-    for (const category of wanted) {
-      const card = cards.find((item) => item.category === category);
-      if (card) picked.push(card);
+    const add = (card) => { if (card && !picked.includes(card)) picked.push(card); };
+    add(cards.find((card) => card.category === '기본' && card.tags && card.tags.includes('부위:삼정')));
+    if (r) {
+      const typeKey = faceTypeOf(r);
+      add(cards.find((card) => card.tags && card.tags.includes('형:' + typeKey)));
+      const notable = Object.keys(FEATURE_PHRASES).filter((metric) => {
+        const band = bandFor(metric, r[metric]);
+        return band !== '보통' && FEATURE_PHRASES[metric][band];
+      });
+      const featureCard = {
+        '눈 길이/얼굴 폭': ['오관', '부위:눈'],
+        '눈 간격/얼굴 폭': ['오관', '부위:눈'],
+        '코 길이/얼굴 세로': ['오관', '부위:코'],
+        '입 폭/얼굴 폭': ['오관', '부위:입'],
+        '눈썹 높이/얼굴 세로': ['오관', '부위:눈썹'],
+        '턱 폭/얼굴 폭': ['12궁', '부위:턱'],
+      };
+      let extra = 0;
+      for (const metric of notable) {
+        const rule = featureCard[metric];
+        if (!rule) continue;
+        add(cards.find((card) => card.category === rule[0] && card.tags && card.tags.includes(rule[1])));
+        if (++extra >= 2) break;
+      }
     }
-    const mind = cards.find((card) => card.id === 'mind-first');
-    if (mind && !picked.includes(mind)) picked.push(mind);
+    add(cards.find((card) => card.id === 'mind-first'));
     cardsEl.innerHTML = picked
       .map((card) => `<article class="card"><h3>${card.title}</h3><blockquote>${card.quote}</blockquote><p>${card.ko}</p></article>`)
       .join('');
@@ -394,8 +438,9 @@
         samples.push({ name: file.name.replace(/\.[^.]+$/, ''), ratios });
         draw(bitmap, landmarks);
         render();
-        renderSummary(samples[samples.length - 1]);
-        renderCards();
+        const latest = samples[samples.length - 1];
+        renderSummary(latest);
+        renderCards(latest);
         statusEl.textContent = `${file.name} 처리 완료 (${samples.length}개)`;
       } catch (error) {
         statusEl.textContent = `${file.name}: ${error.message || error}`;
