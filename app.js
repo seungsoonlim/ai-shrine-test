@@ -485,6 +485,10 @@
     bellpose: '2',
   });
 
+  /* 방울 흔들기 영상(4초, 무음 — 소리는 기존 방울 wav가 맡는다). 방울 소리 나는 순간 프레임 위로 겹쳐 재생한다 */
+  const BELL_VIDEO_URL = 'assets/video/bell-shake-v3.mp4';
+  const bellVideos = [];
+
   function createRigLayer(name, className) {
     const rect = RIG_PARTS[name];
     const img = document.createElement('img');
@@ -556,6 +560,21 @@
       add(arm, 'arm-bell', 'rig-arm-img');
       frame.appendChild(arm);
 
+      /* 방울 흔들기 영상(4초·무음): 방울 소리가 나는 순간에만 현재 프레임 위로 겹쳐 재생한다 */
+      const video = document.createElement('video');
+      video.className = 'rig-video rig-video-bell';
+      video.src = BELL_VIDEO_URL;
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.setAttribute('playsinline', '');
+      video.setAttribute('aria-hidden', 'true');
+      video.addEventListener('ended', () => {
+        el.classList.remove('is-bell-video');
+      });
+      frame.appendChild(video);
+      bellVideos.push({ el, video });
+
       const glowA = document.createElement('span');
       glowA.className = 'candle-glow candle-a';
       glowA.setAttribute('aria-hidden', 'true');
@@ -585,6 +604,32 @@
 
   function prefersReducedMotion() {
     return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+  }
+
+  /* ── 방울 흔들기 영상: 방울 소리에 맞춰 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다 ── */
+  function playBellVideo() {
+    if (prefersReducedMotion()) return;
+    bellVideos.forEach(({ el, video }) => {
+      try {
+        video.currentTime = 0;
+        const played = video.play();
+        if (played && typeof played.catch === 'function') played.catch(() => {});
+      } catch (error) {
+        /* 영상이 안 나와도 방울 소리와 점사는 그대로 진행한다 */
+      }
+      el.classList.add('is-bell-video');
+    });
+  }
+
+  function hideBellVideo() {
+    bellVideos.forEach(({ el, video }) => {
+      el.classList.remove('is-bell-video');
+      try {
+        video.pause();
+      } catch (error) {
+        /* 이미 멈춘 영상은 그대로 둔다 */
+      }
+    });
   }
 
   function randomBetween(min, max) {
@@ -1800,6 +1845,7 @@
     } catch (error) {
       /* 소리가 안 나도 점사는 그대로 진행한다 */
     }
+    playBellVideo();
   }
 
   function endPossession() {
@@ -1809,14 +1855,15 @@
     }
     callScreen.classList.remove('is-channeling');
     hideProp();
+    hideBellVideo();
   }
 
   /* 말을 마치고 보낸 순간: 방울을 짧게 흔들고 초상화가 잠깐 신을 받는다.
      방울은 0.6초쯤만 들고 흔든 뒤 내려놓는다(화면 흔들림은 POSSESSION_MS 동안) */
   function beginPossession() {
     if (!callActive) return;
-    ringBell('channel');
     endPossession();
+    ringBell('channel');
     stopMotionClip();
     /* 같은 애니메이션을 처음부터 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
     void callScreen.offsetWidth;

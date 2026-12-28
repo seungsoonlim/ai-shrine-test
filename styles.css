@@ -3,30 +3,33 @@
    ══════════════════════════════════════════════ */
 
 :root {
-  /* 밤과 등불 */
+  /* 밤(다크: 통화 화면) — 푸른 기 없이 중성에 가까운 어두운 방 */
   --ink-line: #2a1d33;
-  --night-950: #040713;
-  --night-900: #070c1e;
-  --night-850: #091127;
-  --night-800: #0c1530;
-  --night-700: #142247;
-  --night-600: #1e3160;
-  --lantern-300: #ffe0af;
-  --lantern-400: #ffc46b;
-  --lantern-500: #ffa23f;
-  --ember-500: #f47b35;
-  --ember-600: #dc5e27;
-  --paper-50: #fff8ec;
-  --paper-100: #fff2df;
-  --paper-200: #f2dcc0;
-  --mist-300: #b9c4dd;
-  --mist-400: #96a4c2;
-  --mist-500: #7888ab;
+  --night-950: #08080a;
+  --night-900: #101012;
+  --night-850: #151517;
+  --night-800: #1c1c1f;
+  --night-700: #252529;
+  --night-600: #313032;
+  --lantern-300: #f7f4ef;
+  --lantern-400: #eae6dc;
+  --lantern-500: #b8b5ad;
+  --ember-500: #e3b98a;
+  --ember-600: #c9915f;
+  --paper-50: #f7f4ef;
+  --paper-100: #ece8df;
+  --paper-200: #c9c6be;
+  --mist-300: #b9b7b0;
+  --mist-400: #9d9b95;
+  --mist-500: #8a8780;
 
-  /* 글꼴: 경쟁사 4곳 모두처럼 산세리프(Pretendard) 하나만 쓴다. --font-display는 옛 코드 호환용 */
+  /* 글꼴: 본문·버튼은 Pretendard(산스), 제목·해석문은 기존 --font-display 자리에 명조 계열을 둔다.
+     새 웹폰트를 불러오지 않고 기기에 있는 명조(AppleMyungjo·Nanum Myeongjo·Batang)를 먼저 쓴다 */
   --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", sans-serif;
-  --font-display: var(--font-ui);
+  --font-serif: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR",
+    "Source Han Serif K", "SamsungMyungjo", Batang, "바탕", "Times New Roman", Georgia, serif;
+  --font-display: var(--font-serif);
 
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --shell-w: 410px;
@@ -48,9 +51,8 @@ body {
   min-height: 100dvh;
   font-family: var(--font-ui);
   color: var(--paper-100);
-  background-color: #f1efec;
-  background-image:
-    radial-gradient(70% 54% at 50% 34%, rgba(255, 255, 255, 0.8), transparent 74%);
+  background-color: #e9e7e0;
+  background-image: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -86,8 +88,8 @@ h2 {
 }
 
 ::selection {
-  background: rgba(255, 178, 74, 0.35);
-  color: var(--paper-50);
+  background: #e8e6dc;
+  color: #141413;
 }
 
 :where(button, a, input):focus-visible {
@@ -143,9 +145,8 @@ h2 {
   color: var(--paper-100);
   background-color: var(--night-900);
   background-image:
-    radial-gradient(110% 52% at 80% 24%, rgba(244, 123, 53, 0.14), transparent 58%),
-    radial-gradient(92% 48% at 10% 98%, rgba(34, 66, 136, 0.46), transparent 66%),
-    linear-gradient(180deg, #0b122b 0%, #080e22 56%, #050915 100%);
+    radial-gradient(120% 56% at 50% 0%, rgba(247, 244, 239, 0.05), transparent 64%),
+    linear-gradient(180deg, #131315 0%, #101012 58%, #0c0c0e 100%);
 }
 
 /* 종이 결 같은 미세한 노이즈 */
@@ -155,7 +156,7 @@ h2 {
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  opacity: 0.07;
+  opacity: 0.05;
   mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
   background-size: 160px 160px;
@@ -168,7 +169,7 @@ h2 {
   inset: 0;
   z-index: 41;
   pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 45%, transparent 70%, rgba(40, 30, 15, 0.05) 100%);
+  background: radial-gradient(120% 90% at 50% 45%, transparent 74%, rgba(0, 0, 0, 0.06) 100%);
 }
 
 .screen {
@@ -322,7 +323,7 @@ h2 {
 }
 
 /* 평소 자세(rest)만 보여 준다. 방울 든 자세(bellpose)와 잘라낸 팔 조각(arm-bell)은
-   새 동작 그림(영상)을 만들기 전까지 쓰지 않는다 — 잘린 소매·겹침·순간이동이 생겨서 꺼 둔다 */
+   잘린 소매·겹침·순간이동이 생겨서 꺼 둔다 — 방울 드는 모습은 영상(rig-video)이 맡는다 */
 .rig-bellpose,
 .rig-arm {
   opacity: 0;
@@ -390,7 +391,24 @@ h2 {
   animation-delay: -4.1s;
 }
 
-/* 방울 흔들기(rigBellShake)는 새 동작 그림이 들어오면 다시 연결한다. 지금은 방울 소리만 낸다 */
+/* 방울 흔들기 영상: 방울 소리가 나는 순간에만 프레임 전체에 겹쳐 보이고, 끝나면 서서히 사라진다.
+   720×1280(9:16)이라 756×1344 프레임과 비율이 같다. 촛불 반짝임(candle-glow)은 그 위에 남는다 */
+.rig-video {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms ease-out;
+}
+
+.photo-portrait.is-bell-video .rig-video {
+  opacity: 1;
+  transition-duration: 60ms;
+}
 
 /* 촛불이 살아 있는 느낌: 불꽃 자리에 따뜻한 빛을 얹고 천천히 흔든다 */
 .candle-glow {
@@ -463,19 +481,19 @@ h2 {
   z-index: 2;
   pointer-events: none;
   background:
-    radial-gradient(74% 56% at 50% 32%, rgba(255, 196, 107, 0.12), transparent 66%),
-    radial-gradient(116% 94% at 50% 42%, transparent 56%, rgba(4, 7, 19, 0.36) 100%);
+    radial-gradient(74% 56% at 50% 32%, rgba(247, 244, 239, 0.07), transparent 66%),
+    radial-gradient(116% 94% at 50% 42%, transparent 56%, rgba(8, 8, 10, 0.38) 100%);
 }
 
 /* 부드럽게 떠다니는 등불 티끌 */
 .ember {
   position: absolute;
   z-index: 0;
-  width: 4px;
-  height: 4px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
-  background: var(--lantern-400);
-  box-shadow: 0 0 9px 2px rgba(255, 162, 63, 0.65);
+  background: var(--paper-50);
+  box-shadow: none;
   opacity: 0;
   pointer-events: none;
   animation: drift 10s linear infinite;
@@ -2142,7 +2160,7 @@ select.profile-input {
 .call-screen {
   display: grid;
   grid-template-rows: auto minmax(0, 45fr) minmax(0, 25fr) auto;
-  background-image: radial-gradient(100% 44% at 50% 34%, rgba(244, 123, 53, 0.1), transparent 66%);
+  background-image: none;
 }
 
 .call-screen:not([hidden]) {
@@ -2174,17 +2192,17 @@ select.profile-input {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 196, 107, 0.42);
-  background: rgba(255, 178, 74, 0.12);
-  color: var(--lantern-400);
+  border: 1px solid transparent;
+  background: var(--lantern-300);
+  color: var(--night-900);
   font-family: var(--font-display);
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
-  transform: rotate(-3deg);
+  transform: none;
 }
 
 .call-who-text {
@@ -2192,10 +2210,11 @@ select.profile-input {
 }
 
 .call-name {
-  font-size: 16.5px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   color: var(--paper-50);
 }
 
@@ -2222,7 +2241,7 @@ select.profile-input {
 }
 
 .call-screen[data-state="listening"] .call-status {
-  color: var(--lantern-300);
+  color: var(--paper-50);
 }
 
 .call-screen[data-state="listening"] .status-dot {
@@ -2264,7 +2283,7 @@ select.profile-input {
 
 .call-screen[data-state="speaking"] .status-dot {
   background: var(--ember-500);
-  box-shadow: 0 0 0 3px rgba(244, 123, 53, 0.2);
+  box-shadow: 0 0 0 3px rgba(227, 185, 138, 0.2);
 }
 
 .btn-end {
@@ -2272,13 +2291,13 @@ select.profile-input {
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  height: 38px;
-  padding: 0 13px 0 10px;
+  height: 44px;
+  padding: 0 15px 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 180, 130, 0.28);
-  background: rgba(10, 17, 38, 0.55);
-  color: var(--paper-200);
-  font-size: 12.5px;
+  border: 1px solid rgba(247, 244, 239, 0.2);
+  background: var(--night-800);
+  color: var(--paper-50);
+  font-size: 13px;
   font-weight: 600;
   line-height: 1;
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
@@ -2296,26 +2315,26 @@ select.profile-input {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 224, 176, 0.16);
-  background: rgba(10, 17, 38, 0.55);
-  color: var(--paper-200);
+  border: 1px solid rgba(247, 244, 239, 0.14);
+  background: var(--night-800);
+  color: var(--paper-50);
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease,
     transform 0.15s ease;
 }
 
 .btn-look .icon {
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   stroke-width: 1.6;
 }
 
 .btn-look:hover {
-  border-color: rgba(255, 196, 107, 0.5);
-  background: rgba(255, 178, 74, 0.12);
-  color: var(--lantern-300);
+  border-color: rgba(247, 244, 239, 0.36);
+  background: var(--night-700);
+  color: var(--paper-50);
 }
 
 .btn-look:active {
@@ -2323,19 +2342,19 @@ select.profile-input {
 }
 
 .btn-look[data-state="ink"] {
-  color: var(--lantern-400);
-  border-color: rgba(255, 196, 107, 0.34);
+  color: var(--paper-50);
+  border-color: rgba(247, 244, 239, 0.42);
 }
 
 .btn-end .icon {
   width: 17px;
   height: 17px;
-  color: #ffb08a;
+  color: #e7b29c;
 }
 
 .btn-end:hover {
-  border-color: rgba(255, 180, 130, 0.55);
-  background: rgba(244, 123, 53, 0.16);
+  border-color: rgba(247, 244, 239, 0.36);
+  background: var(--night-700);
   color: var(--paper-50);
 }
 
@@ -2349,7 +2368,7 @@ select.profile-input {
   z-index: 1;
   min-height: 0;
   overflow: hidden;
-  background: radial-gradient(76% 64% at 50% 52%, rgba(244, 123, 53, 0.08), transparent 70%);
+  background: radial-gradient(76% 64% at 50% 52%, rgba(247, 244, 239, 0.045), transparent 72%);
 }
 
 .stage-aura {
@@ -2360,7 +2379,7 @@ select.profile-input {
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(244, 123, 53, 0.24), rgba(244, 123, 53, 0.06) 52%, transparent 72%);
+  background: radial-gradient(closest-side, rgba(247, 244, 239, 0.1), rgba(247, 244, 239, 0.03) 52%, transparent 72%);
   pointer-events: none;
 }
 
@@ -2396,7 +2415,7 @@ select.profile-input {
   aspect-ratio: 1;
   transform: translate(-50%, -50%) scale(0.92);
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 196, 107, 0.55);
+  border: 1.5px solid rgba(247, 244, 239, 0.42);
   opacity: 0;
   pointer-events: none;
 }
@@ -2440,8 +2459,8 @@ select.profile-input {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  border-top: 1px solid rgba(255, 178, 74, 0.22);
-  background: linear-gradient(180deg, rgba(255, 178, 74, 0.05), rgba(255, 178, 74, 0) 70%);
+  border-top: 1px solid rgba(247, 244, 239, 0.16);
+  background: linear-gradient(180deg, rgba(247, 244, 239, 0.04), rgba(247, 244, 239, 0) 70%);
   transition: border-color 0.25s ease, background 0.25s ease;
 }
 
@@ -2456,8 +2475,8 @@ select.profile-input {
 }
 
 .captions.is-safety {
-  border-top-color: var(--lantern-400);
-  background: linear-gradient(180deg, rgba(255, 178, 74, 0.16), rgba(255, 178, 74, 0.02) 70%);
+  border-top-color: var(--ember-500);
+  background: linear-gradient(180deg, rgba(227, 185, 138, 0.13), rgba(227, 185, 138, 0.02) 70%);
 }
 
 .caption-meta {
@@ -2474,7 +2493,7 @@ select.profile-input {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0.01em;
   color: var(--lantern-400);
@@ -2566,15 +2585,14 @@ select.profile-input {
 .subtitle {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 17.5px;
-  line-height: 1.68;
+  font-size: 18.5px;
+  line-height: 1.66;
   letter-spacing: -0.012em;
   color: var(--paper-50);
   white-space: pre-wrap;
   word-break: keep-all;
   overflow-wrap: anywhere;
   text-wrap: pretty;
-  text-shadow: 0 1px 0 rgba(4, 7, 19, 0.35);
   transition: opacity 0.22s ease;
 }
 
@@ -2597,11 +2615,11 @@ select.profile-input {
 }
 
 .hotline-link {
-  color: var(--lantern-400);
+  color: var(--paper-50);
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
-  text-decoration-color: rgba(255, 196, 107, 0.55);
+  text-decoration-color: rgba(247, 244, 239, 0.55);
   text-underline-offset: 4px;
   white-space: nowrap;
   border-radius: 4px;
@@ -2609,7 +2627,7 @@ select.profile-input {
 }
 
 .hotline-link:hover {
-  color: #ffe0af;
+  color: #fffdf8;
 }
 
 .caption-error {
@@ -2630,21 +2648,21 @@ select.profile-input {
 
 .btn-retry {
   flex: 0 0 auto;
-  height: 34px;
-  padding: 0 13px;
+  height: 44px;
+  padding: 0 16px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 196, 107, 0.5);
-  background: rgba(255, 178, 74, 0.12);
-  color: var(--lantern-300);
-  font-size: 12.5px;
-  font-weight: 700;
+  border: 1px solid rgba(247, 244, 239, 0.34);
+  background: transparent;
+  color: var(--paper-50);
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .btn-retry:hover {
-  border-color: rgba(255, 196, 107, 0.8);
-  background: rgba(255, 178, 74, 0.2);
+  border-color: rgba(247, 244, 239, 0.6);
+  background: var(--night-700);
 }
 
 .btn-retry:active {
@@ -2657,10 +2675,10 @@ select.profile-input {
   gap: 7px;
   flex: 0 0 auto;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
-  line-height: 1.4;
-  color: var(--lantern-300);
+  line-height: 1.45;
+  color: var(--paper-50);
   word-break: keep-all;
 }
 
@@ -2668,15 +2686,15 @@ select.profile-input {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 196, 107, 0.6);
-  background: rgba(255, 178, 74, 0.2);
+  border: 1px solid rgba(227, 185, 138, 0.7);
+  background: rgba(227, 185, 138, 0.18);
   font-size: 12px;
   font-weight: 800;
   line-height: 1;
-  color: var(--lantern-300);
+  color: var(--ember-500);
 }
 
 /* 하단 조작 영역 */
@@ -2684,7 +2702,7 @@ select.profile-input {
   position: relative;
   z-index: 4;
   padding: 2px 20px max(16px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(5, 9, 21, 0) 0%, rgba(5, 9, 21, 0.72) 34%, rgba(5, 9, 21, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(16, 16, 18, 0) 0%, rgba(16, 16, 18, 0.74) 34%, rgba(16, 16, 18, 0.96) 100%);
 }
 
 .dock-hint {
@@ -2702,7 +2720,7 @@ select.profile-input {
 
 .call-screen[data-state="listening"] .dock-hint,
 .call-screen[data-state="speaking"] .dock-hint {
-  color: var(--lantern-300);
+  color: var(--paper-50);
 }
 
 .call-screen[data-state="thinking"] .dock-hint {
@@ -2714,24 +2732,24 @@ select.profile-input {
   align-items: center;
   gap: 8px;
   margin-bottom: 11px;
-  padding: 5px 5px 5px 14px;
-  border-radius: 15px;
-  border: 1px solid rgba(255, 214, 160, 0.2);
-  background: rgba(12, 21, 46, 0.93);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px rgba(0, 0, 0, 0.22);
+  padding: 5px 5px 5px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 244, 239, 0.16);
+  background: var(--night-800);
+  box-shadow: none;
   animation: composeIn 0.22s var(--ease-out) both;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .compose:focus-within {
-  border-color: rgba(255, 196, 107, 0.5);
-  box-shadow: 0 0 0 3px rgba(255, 178, 74, 0.12), 0 10px 24px rgba(0, 0, 0, 0.22);
+  border-color: rgba(247, 244, 239, 0.48);
+  box-shadow: 0 0 0 3px rgba(247, 244, 239, 0.08);
 }
 
 .compose-input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 38px;
+  height: 40px;
   padding: 0;
   border: 0;
   outline: 0;
@@ -2740,7 +2758,7 @@ select.profile-input {
   font-size: 16px;
   line-height: 1.4;
   letter-spacing: -0.01em;
-  caret-color: var(--lantern-400);
+  caret-color: var(--paper-50);
 }
 
 .compose-input::placeholder {
@@ -2754,26 +2772,25 @@ select.profile-input {
 
 .btn-send {
   flex: 0 0 auto;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #ffcf84, #ff9e3d);
-  color: #24130a;
-  font-size: 13px;
-  font-weight: 700;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--paper-50);
+  color: var(--night-900);
+  font-size: 13.5px;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.01em;
   transition: filter 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
 }
 
 .btn-send:disabled {
-  opacity: 0.34;
-  filter: saturate(0.4);
+  opacity: 0.4;
   cursor: default;
 }
 
 .btn-send:not(:disabled):hover {
-  filter: brightness(1.05);
+  background: #fffdf8;
 }
 
 .btn-send:not(:disabled):active {
@@ -2802,11 +2819,11 @@ select.profile-input {
 .side-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 224, 176, 0.12);
-  background: rgba(10, 17, 38, 0.55);
+  border: 1px solid rgba(247, 244, 239, 0.14);
+  background: var(--night-800);
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 
@@ -2823,12 +2840,12 @@ select.profile-input {
 }
 
 .dock-side:hover {
-  color: var(--paper-100);
+  color: var(--paper-50);
 }
 
 .dock-side:hover .side-icon {
-  border-color: rgba(255, 224, 176, 0.24);
-  background: rgba(22, 36, 70, 0.8);
+  border-color: rgba(247, 244, 239, 0.3);
+  background: var(--night-700);
 }
 
 .dock-side:active .side-icon {
@@ -2852,18 +2869,18 @@ select.profile-input {
 }
 
 #btn-mute[aria-pressed="true"] .side-icon {
-  border-color: rgba(255, 224, 176, 0.08);
+  border-color: rgba(247, 244, 239, 0.08);
   color: var(--mist-400);
 }
 
 #btn-text-toggle[aria-expanded="true"] {
-  color: var(--lantern-300);
+  color: var(--paper-50);
 }
 
 #btn-text-toggle[aria-expanded="true"] .side-icon {
-  border-color: rgba(255, 196, 107, 0.5);
-  background: rgba(255, 178, 74, 0.12);
-  color: var(--lantern-400);
+  border-color: rgba(247, 244, 239, 0.5);
+  background: var(--night-700);
+  color: var(--paper-50);
 }
 
 /* 탭투톡 마이크: 한 번 누르면 듣기 시작, 다시 누르면 바로 보내기 */
@@ -2875,12 +2892,9 @@ select.profile-input {
   height: 82px;
   border-radius: 50%;
   border: 1.5px solid transparent;
-  background: linear-gradient(150deg, #ffd58c 0%, #ffaa4a 48%, #f17b31 100%);
-  color: #22120a;
-  box-shadow:
-    0 16px 36px rgba(240, 112, 47, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -2px 0 rgba(150, 62, 20, 0.28);
+  background: var(--paper-50);
+  color: var(--night-900);
+  box-shadow: none;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -2916,7 +2930,7 @@ select.profile-input {
   position: absolute;
   inset: -6px;
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 196, 107, 0.6);
+  border: 1.5px solid rgba(247, 244, 239, 0.5);
   opacity: 0;
   pointer-events: none;
 }
@@ -2926,17 +2940,14 @@ select.profile-input {
 }
 
 .call-screen[data-state="idle"] .mic-btn:hover {
-  filter: brightness(1.03);
+  background: #fffdf8;
   transform: translateY(-1px);
 }
 
 .call-screen[data-state="listening"] .mic-btn {
   transform: scale(1.06);
-  background: linear-gradient(150deg, #fff6e4 0%, #ffcc7a 50%, #ff9e3d 100%);
-  box-shadow:
-    0 0 0 7px rgba(255, 178, 74, 0.14),
-    0 18px 42px rgba(240, 112, 47, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  background: #fffdf8;
+  box-shadow: 0 0 0 6px rgba(247, 244, 239, 0.14);
 }
 
 .call-screen[data-state="listening"] .mic-rings::before {
@@ -2948,36 +2959,36 @@ select.profile-input {
 }
 
 .call-screen[data-state="thinking"] .mic-btn {
-  background: rgba(18, 31, 62, 0.92);
-  border-color: rgba(255, 214, 160, 0.18);
+  background: var(--night-800);
+  border-color: rgba(247, 244, 239, 0.18);
   color: var(--paper-200);
   box-shadow: none;
-  opacity: 0.78;
+  opacity: 0.82;
   cursor: progress;
 }
 
 .call-screen[data-state="thinking"] .mic-rings::before {
   inset: -8px;
   border: 2px solid transparent;
-  border-top-color: var(--lantern-400);
-  border-right-color: rgba(255, 196, 107, 0.25);
+  border-top-color: var(--paper-50);
+  border-right-color: rgba(247, 244, 239, 0.25);
   opacity: 1;
   animation: spin 1s linear infinite;
 }
 
 .call-screen[data-state="speaking"] .mic-btn {
-  background: rgba(11, 20, 44, 0.9);
-  border-color: rgba(255, 178, 74, 0.65);
-  color: var(--lantern-400);
-  box-shadow: 0 0 0 6px rgba(255, 178, 74, 0.08), 0 12px 30px rgba(0, 0, 0, 0.28);
+  background: var(--night-800);
+  border-color: rgba(247, 244, 239, 0.3);
+  color: var(--paper-50);
+  box-shadow: none;
 }
 
 .call-screen .mic-btn:disabled {
-  background: rgba(18, 31, 62, 0.9);
-  border-color: rgba(255, 224, 176, 0.12);
+  background: var(--night-800);
+  border-color: rgba(247, 244, 239, 0.1);
   color: var(--mist-400);
   box-shadow: none;
-  opacity: 0.62;
+  opacity: 0.7;
   cursor: not-allowed;
 }
 
@@ -3014,8 +3025,8 @@ select.profile-input {
 }
 
 @keyframes statusPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 178, 74, 0.5); }
-  50% { box-shadow: 0 0 0 4px rgba(255, 178, 74, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(247, 244, 239, 0.45); }
+  50% { box-shadow: 0 0 0 4px rgba(247, 244, 239, 0); }
 }
 
 @keyframes micRing {
@@ -3124,34 +3135,40 @@ select.profile-input {
 }
 
 /* ══════════════════════════════════════════════
-   밝은 테마 — 경쟁사 4곳 디자인 조사 + Stitch "신당 종이" 반영
-   Pretendard 하나 · 무채색 종이 바탕 · 앰버 포인트 하나 · 진한 먹빛 CTA 하나
-   4px 배수 간격 · 카드 16px / 버튼 12px / 칩 pill
-   통화 화면(선녀보살)은 밤 그대로 둔다
+   밝은 테마 — 따뜻한 종이(아이보리) 바탕의 편집 디자인
+   canvas #faf9f5 · oat 면 #f5f4ed/#e8e6dc · 헤어라인 #dedcd1 · 먹빛 #141413
+   제목·읽는 글은 명조(--font-serif), 버튼·칩·메타는 Pretendard(산스)
+   주요 행동 버튼은 먹빛 알약 하나 · 카드 16px / 칩·버튼 pill
+   색은 '지금 열림' 점 하나에만 남긴다
+   통화 화면(선녀보살)은 중성 near-black + 아이보리 알약으로 따로 둔다
    ══════════════════════════════════════════════ */
 
 .start-screen {
-  /* 밤 토큰을 밝은 종이 위 글자색으로 다시 정의한다 (안쪽 요소가 같은 변수를 그대로 쓴다) */
-  --paper-50: #0f172a;
-  --paper-100: #1f2430;
-  --paper-200: #3f4657;
-  --mist-300: #57534e;
-  --mist-400: #78716c;
-  --mist-500: #a8a29e;
-  --lantern-300: #9a5b0c;
-  --lantern-400: #b8730f;
-  --lantern-500: #c7821c;
+  /* 밝은 종이 토큰 — 따뜻한 아이보리 종이(#faf9f5) · oat 표면 · 먹빛 글자.
+     색은 '문 여는 중' 상태 점 하나에만 쓴다 */
+  --paper-50: #141413;
+  --paper-100: #30302e;
+  --paper-200: #44433f;
+  --mist-300: #5e5d59;
+  --mist-400: #66655f;
+  --mist-500: #6f6e68;
+  --lantern-300: #141413;
+  --lantern-400: #141413;
+  --lantern-500: #4f7a3c;
+  --open-ink: #3f6b33;
+  --open-dot: #4f7a3c;
 
   color: var(--paper-100);
-  background-color: #f8f7f6;
+  background-color: #faf9f5;
   background-image: none;
+  color-scheme: light;
 }
 
 /* ── 상단 헤더·손님 정보 칩 ── */
 
 .start-screen .app-top {
-  border-bottom-color: rgba(28, 25, 23, 0.06);
-  background: rgba(248, 247, 246, 0.92);
+  border-bottom-color: #dedcd1;
+  background: #faf9f5;
 }
 
 .start-screen .brand-mini {
@@ -3162,65 +3179,70 @@ select.profile-input {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  background: #1c1917;
-  color: #fafaf9;
+  background: #141413;
+  color: #faf9f5;
   font-size: 17px;
   transform: none;
   box-shadow: none;
 }
 
 .start-screen .brand-title {
-  font-size: 18px;
-  letter-spacing: -0.02em;
-  color: #0f172a;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #141413;
 }
 
 .start-screen .brand-sub {
   margin-top: 2px;
   font-size: 12px;
   font-weight: 400;
-  color: #6b6660;
+  color: #66655f;
 }
 
 .start-screen .profile-chip {
   padding: 0 14px;
-  border-color: #e7e5e4;
-  background: #ffffff;
-  color: #334155;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #30302e;
   font-size: 12.5px;
+  font-weight: 600;
   box-shadow: none;
 }
 
 .start-screen .profile-chip .icon {
-  color: #6b6660;
+  color: #30302e;
 }
 
 .start-screen .profile-chip:hover {
-  border-color: #d6d3d1;
+  border-color: #c2c0b6;
+  background: #e8e6dc;
+  color: #141413;
 }
 
 .start-screen .profile-chip.has-profile {
-  border-color: #e3bd83;
-  background: #fdf6ea;
-  color: #8a4f0a;
+  border-color: #c2c0b6;
+  background: #e8e6dc;
+  color: #141413;
 }
 
 .start-screen .profile-chip.has-profile .icon {
-  color: #9a5b0c;
+  color: #141413;
 }
 
 .start-screen .open-badge {
-  border-color: transparent;
-  background: #f1efec;
-  color: #57534e;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #30302e;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   box-shadow: none;
 }
 
 .start-screen .open-badge .open-dot {
   width: 6px;
   height: 6px;
+  background: var(--open-dot);
   box-shadow: none;
 }
 
@@ -3229,11 +3251,11 @@ select.profile-input {
 .start-screen .today-card {
   overflow: hidden;
   margin-top: 12px;
-  padding: 20px 18px 18px;
+  padding: 22px 18px 20px;
   border-radius: 16px;
-  border: 1px solid #e7e5e4;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+  border: 1px solid #e4e2d8;
+  background: #f5f4ed;
+  box-shadow: none;
 }
 
 .start-screen .today-card::before {
@@ -3245,19 +3267,19 @@ select.profile-input {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0;
-  color: #57534e;
+  color: #30302e;
 }
 
 .start-screen .today-label::before {
-  width: 8px;
-  height: 8px;
-  background: #c7821c;
+  width: 6px;
+  height: 6px;
+  background: #141413;
   box-shadow: none;
 }
 
 .start-screen .today-date {
-  margin-top: 10px;
-  color: #57534e;
+  margin-top: 12px;
+  color: var(--mist-300);
 }
 
 .start-screen .today-date + .today-headline {
@@ -3266,104 +3288,108 @@ select.profile-input {
 
 .start-screen .today-headline {
   margin-top: 12px;
-  font-size: clamp(21px, 6vw, 23px);
-  line-height: 1.4;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 6.6vw, 27px);
+  font-weight: 500;
+  line-height: 1.38;
   letter-spacing: -0.02em;
-  color: #0f172a;
+  color: #141413;
   text-shadow: none;
 }
 
 .start-screen .today-line {
-  margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: #57534e;
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.75;
+  color: #30302e;
 }
 
 .start-screen .today-luck {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #f0ede9;
+  border-top: 1px solid #dedcd1;
   gap: 8px;
 }
 
 .start-screen .luck-relation {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.65;
-  color: #57534e;
+  color: #5e5d59;
 }
 
 .start-screen .luck-place,
 .start-screen .luck-extra {
   padding-top: 8px;
-  border-top: 1px solid #f0ede9;
+  border-top: 1px solid #dedcd1;
   font-size: 13px;
   line-height: 1.6;
-  color: #57534e;
+  color: #5e5d59;
 }
 
 .start-screen .luck-place b,
 .start-screen .luck-extra b {
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .luck-colors li {
-  font-size: 12.5px;
-  color: #6b6660;
+  font-size: 13px;
+  color: #5e5d59;
 }
 
 .start-screen .luck-copy b {
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .luck-copy small {
   font-size: 12px;
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .luck-dot {
-  border-color: rgba(28, 25, 23, 0.14);
-  box-shadow: 0 0 0 3px rgba(28, 25, 23, 0.05);
+  border-color: rgba(20, 20, 19, 0.18);
+  box-shadow: none;
 }
 
 .start-screen .luck-dot.is-avoid::after {
-  background: rgba(28, 25, 23, 0.86);
+  background: #141413;
 }
 
 .start-screen .today-empty {
   margin-top: 16px;
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid #e7e5e4;
-  background: #faf9f7;
+  border: 1px solid #dedcd1;
+  background: #faf9f5;
 }
 
 .start-screen .today-empty p {
   font-size: 13px;
   line-height: 1.6;
-  color: #6b6660;
+  color: #5e5d59;
 }
 
 .start-screen .btn-ghost {
-  border-color: #d6d3d1;
-  border-radius: 10px;
-  background: #ffffff;
-  color: #334155;
-  font-weight: 500;
+  border-color: #d5d2c5;
+  border-radius: 999px;
+  background: #e8e6dc;
+  color: #30302e;
+  font-size: 13px;
+  font-weight: 600;
   box-shadow: none;
 }
 
 .start-screen .btn-ghost:hover {
-  border-color: #a8a29e;
-  background: #fafaf9;
-  color: #1c1917;
+  border-color: #b8b5a8;
+  background: #dedcd1;
+  color: #141413;
 }
 
 /* ── 홈: 내 사주 요약·상담 안내 ── */
 
 .start-screen .home-section {
   padding-top: 20px;
-  border-top-color: rgba(28, 25, 23, 0.08);
+  border-top-color: #dedcd1;
 }
 
 .start-screen .home-section + .home-section {
@@ -3371,39 +3397,45 @@ select.profile-input {
 }
 
 .start-screen .section-label {
-  font-family: var(--font-ui);
-  font-size: 15px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
   letter-spacing: -0.01em;
-  color: #0f172a;
+  color: #141413;
 }
 
 .start-screen .section-aside {
   font-size: 12px;
-  color: #6b6660;
+  color: #66655f;
 }
 
 .start-screen .link-btn {
-  color: #57534e;
+  color: #30302e;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #c2c0b6;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
 .start-screen .link-btn:hover {
-  color: #1c1917;
+  color: #141413;
+  text-decoration-color: #141413;
 }
 
 .start-screen .empty-note {
   padding: 16px;
-  border-radius: 16px;
-  border: 1px dashed #d6d3d1;
-  background: #ffffff;
+  border-radius: 12px;
+  border: 1px dashed #c2c0b6;
+  background: transparent;
 }
 
 .start-screen .empty-note p {
   font-size: 13.5px;
   line-height: 1.6;
-  color: #6b6660;
+  color: #5e5d59;
 }
 
 .start-screen .brief-pillars {
@@ -3411,28 +3443,28 @@ select.profile-input {
 }
 
 .start-screen .brief-pillar {
-  padding: 6px 10px;
-  border-radius: 8px;
-  border-color: #e7e5e4;
-  background: #ffffff;
-  color: #1c1917;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #141413;
   box-shadow: none;
 }
 
 .start-screen .brief-pillar small {
   font-weight: 500;
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .brief-pillar.is-day {
-  border-color: #dfb57a;
-  background: #fdf6ea;
-  color: #9a5b0c;
+  border-color: #c2c0b6;
+  background: #e8e6dc;
+  color: #141413;
 }
 
 .start-screen .brief-pillar.is-missing {
   font-weight: 500;
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .brief-lines {
@@ -3441,51 +3473,54 @@ select.profile-input {
 }
 
 .start-screen .brief-line {
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 14.5px;
   line-height: 1.65;
-  color: #57534e;
+  color: #30302e;
 }
 
 .start-screen .brief-line b {
-  color: #1c1917;
+  font-weight: 600;
+  color: #141413;
 }
 
 .start-screen .consult-lead {
-  font-size: 18px;
+  font-size: 21px;
+  font-weight: 500;
   line-height: 1.45;
   letter-spacing: -0.02em;
-  color: #0f172a;
+  color: #141413;
 }
 
 .start-screen .consult-sub {
   margin-top: 8px;
   font-size: 13.5px;
   line-height: 1.6;
-  color: #6b6660;
+  color: #5e5d59;
 }
 
-/* 주 행동 버튼은 모두 같은 먹빛(짙은 검정) 하나 — 홈·전화·저장 공통 */
+/* 주 행동 버튼은 모두 같은 먹빛 알약 하나 — 홈·전화·저장 공통 */
 .start-screen .btn-door {
   min-height: 52px;
-  padding: 6px 16px;
+  padding: 6px 18px 6px 14px;
   gap: 10px;
   border-color: transparent;
-  border-radius: 12px;
-  background: #1c1917;
-  color: #fafaf9;
+  border-radius: 999px;
+  background: #141413;
+  color: #faf9f5;
   box-shadow: none;
 }
 
 .start-screen .btn-door:hover {
   border-color: transparent;
-  background: #292524;
+  background: #2b2a28;
 }
 
 .start-screen .door-icon {
   width: 28px;
   height: 28px;
   background: transparent;
-  color: #d6d3d1;
+  color: #faf9f5;
 }
 
 .start-screen .door-text {
@@ -3494,17 +3529,17 @@ select.profile-input {
 }
 
 .start-screen .door-chevron {
-  color: #706a64;
+  color: #b0aea5;
 }
 
 .start-screen .disclaimer {
-  border-top-color: rgba(28, 25, 23, 0.08);
+  border-top-color: #dedcd1;
 }
 
 .start-screen .disclaimer p {
   font-size: 12px;
   text-align: center;
-  color: #706a64;
+  color: #66655f;
 }
 
 /* ── 탭 공통 제목 ── */
@@ -3514,16 +3549,19 @@ select.profile-input {
 }
 
 .start-screen .view-title {
-  font-size: 26px;
-  letter-spacing: -0.025em;
-  color: #0f172a;
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #141413;
 }
 
 .start-screen .view-lead {
   margin-top: 8px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: #57534e;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.7;
+  color: #5e5d59;
 }
 
 /* ── 상담: 분야·상담사 ── */
@@ -3547,9 +3585,9 @@ select.profile-input {
   width: 64px;
   height: 64px;
   border-radius: 16px;
-  border-color: #e7e5e4;
-  background: #ffffff;
-  color: #706a64;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #66655f;
   box-shadow: none;
 }
 
@@ -3559,58 +3597,58 @@ select.profile-input {
 }
 
 .start-screen .cat-btn:not(:disabled):hover .cat-icon {
-  border-color: #d6d3d1;
-  color: #57534e;
+  border-color: #c2c0b6;
+  color: #5e5d59;
 }
 
 .start-screen .cat-btn.is-open .cat-icon {
-  border-color: #e3bd83;
-  background: #fdf6ea;
-  color: #9a5b0c;
+  border-color: #141413;
+  background: #e8e6dc;
+  color: #141413;
   box-shadow: none;
 }
 
 .start-screen .cat-name {
   font-size: 13.5px;
   font-weight: 600;
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .cat-state {
   font-size: 12px;
   font-weight: 500;
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .cat-btn.is-open .cat-state {
   font-weight: 600;
-  color: #9a5b0c;
+  color: var(--open-ink);
 }
 
 .start-screen .cat-btn.is-open .cat-state::before {
-  background: #c7821c;
+  background: var(--open-dot);
   box-shadow: none;
 }
 
 .start-screen .cat-btn:disabled .cat-icon {
-  border-color: #efedea;
-  background: #faf9f7;
-  color: #c7c2bb;
+  border-color: #e8e6dc;
+  background: transparent;
+  color: #87867f;
   box-shadow: none;
 }
 
 .start-screen .cat-btn:disabled .cat-name {
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .cat-btn:disabled .cat-state {
-  color: #c0bab2;
+  color: #66655f;
 }
 
 .start-screen .counselor-section {
   margin-top: 20px;
   padding-top: 20px;
-  border-top-color: rgba(28, 25, 23, 0.08);
+  border-top-color: #dedcd1;
 }
 
 .start-screen .view-lead + .counselor-section {
@@ -3624,9 +3662,9 @@ select.profile-input {
   margin-top: 12px;
   padding: 16px;
   border-radius: 16px;
-  border-color: #e7e5e4;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+  border-color: #e4e2d8;
+  background: #f5f4ed;
+  box-shadow: none;
 }
 
 .start-screen .counselor-card::before {
@@ -3637,54 +3675,56 @@ select.profile-input {
   width: 96px;
   height: 170px;
   border-radius: 12px;
-  background: #f4f1ec;
+  background: #e8e6dc;
   overflow: hidden;
 }
 
 .start-screen .counselor-name {
-  font-size: 20px;
-  color: #0f172a;
+  font-size: 22px;
+  font-weight: 600;
+  color: #141413;
 }
 
 .start-screen .counselor-fields {
   margin-top: 4px;
   font-size: 12.5px;
   font-weight: 500;
-  color: #6b6660;
+  color: #66655f;
 }
 
 .start-screen .counselor-line {
   margin-top: 8px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #57534e;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #30302e;
 }
 
 .start-screen .counselor-state {
   margin-top: 8px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #9a5b0c;
+  color: var(--open-ink);
 }
 
 .start-screen .counselor-state .open-dot {
-  background: #c7821c;
+  background: var(--open-dot);
   box-shadow: none;
 }
 
 .start-screen .btn-start {
-  min-height: 50px;
+  min-height: 52px;
   margin-top: 12px;
-  border-radius: 12px;
-  background: #1c1917;
-  color: #fafaf9;
-  font-size: 14.5px;
+  border-radius: 999px;
+  background: #141413;
+  color: #faf9f5;
+  font-size: 15px;
   font-weight: 600;
   box-shadow: none;
 }
 
 .start-screen .btn-start:hover {
-  background: #292524;
+  background: #2b2a28;
   box-shadow: none;
 }
 
@@ -3694,45 +3734,45 @@ select.profile-input {
 }
 
 .start-screen .counselor-row + .counselor-row {
-  border-top-color: rgba(28, 25, 23, 0.07);
+  border-top-color: #dedcd1;
 }
 
 .start-screen .counselor-seal {
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  border-color: #e7e5e4;
-  background: #ffffff;
-  color: #6b6660;
-  font-size: 15px;
-  font-weight: 700;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #5e5d59;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .start-screen .counselor-row-name {
-  font-family: var(--font-ui);
-  font-size: 15px;
+  font-family: var(--font-display);
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #44403c;
+  color: #30302e;
 }
 
 .start-screen .counselor-row-field {
   margin-top: 2px;
   font-size: 12.5px;
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .soon-badge {
-  border-color: #e7e5e4;
-  background: #fafaf9;
-  color: #6b6660;
+  border-color: transparent;
+  background: #e8e6dc;
+  color: #5e5d59;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .start-screen .view-note {
   font-size: 12.5px;
-  color: #706a64;
+  color: #66655f;
   text-align: center;
 }
 
@@ -3740,159 +3780,165 @@ select.profile-input {
 
 .start-screen .record-empty {
   padding: 16px;
-  border-radius: 16px;
-  border: 1px dashed #d6d3d1;
-  background: #ffffff;
-  color: #6b6660;
+  border-radius: 12px;
+  border: 1px dashed #c2c0b6;
+  background: transparent;
+  color: #5e5d59;
   font-size: 13px;
 }
 
 .start-screen .record-item + .record-item {
-  border-top-color: rgba(28, 25, 23, 0.08);
+  border-top-color: #dedcd1;
 }
 
 .start-screen .record-meta {
-  color: #706a64;
+  color: #66655f;
   font-size: 12px;
 }
 
 .start-screen .record-text {
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: #44403c;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.7;
+  color: #30302e;
 }
 
 .start-screen .record-text.is-error {
-  color: #706a64;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: #5e5d59;
 }
 
 .start-screen .settings-section,
 .start-screen .log-tools {
-  border-top-color: rgba(28, 25, 23, 0.08);
+  border-top-color: #dedcd1;
 }
 
 .start-screen .look-switch {
-  border-color: #e7e5e4;
-  border-radius: 10px;
-  background: #f1efec;
+  border-color: #dedcd1;
+  border-radius: 999px;
+  background: #e8e6dc;
 }
 
 .start-screen .look-option {
-  color: #6b6660;
+  color: #5e5d59;
 }
 
 .start-screen .look-option[aria-pressed="true"] {
-  background: #ffffff;
-  color: #1c1917;
-  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.12);
+  background: #faf9f5;
+  color: #141413;
+  box-shadow: none;
 }
 
 .start-screen .look-option:hover {
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .btn-line {
-  border-color: #e7e5e4;
-  border-radius: 10px;
-  background: #ffffff;
-  color: #44403c;
-  font-weight: 500;
+  border-color: #d5d2c5;
+  border-radius: 999px;
+  background: #e8e6dc;
+  color: #30302e;
+  font-size: 13.5px;
+  font-weight: 600;
   box-shadow: none;
 }
 
 .start-screen .btn-line:hover {
-  border-color: #a8a29e;
-  color: #1c1917;
+  border-color: #b8b5a8;
+  background: #dedcd1;
+  color: #141413;
 }
 
 .start-screen .btn-line.btn-danger {
-  color: #b91c1c;
+  color: #9c3a2e;
 }
 
 .start-screen .btn-line.btn-danger:hover {
-  border-color: #fca5a5;
-  color: #991b1b;
+  border-color: #c9a79d;
+  background: #f5f4ed;
+  color: #84291f;
 }
 
 .start-screen .btn-line:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: default;
 }
 
 .start-screen .log-hint {
-  color: #706a64;
+  color: #66655f;
 }
 
 /* ── 내 사주 ── */
 
 .start-screen .saju-origin {
-  border-color: #dfb57a;
-  background: #fdf8ef;
-  color: #6b6660;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #5e5d59;
 }
 
 .start-screen .saju-block {
-  border-top-color: rgba(28, 25, 23, 0.08);
+  border-top-color: #dedcd1;
 }
 
 .start-screen .saju-block-title {
-  font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-family: var(--font-display);
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: 0;
-  color: #6b6660;
+  letter-spacing: -0.01em;
+  color: #141413;
 }
 
 .start-screen .pillar {
-  border-color: #e7e5e4;
+  border-color: #dedcd1;
   border-radius: 12px;
-  background: #ffffff;
+  background: #f5f4ed;
   box-shadow: none;
 }
 
 .start-screen .pillar small {
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .pillar b {
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .pillar.is-day {
-  border-color: #dfb57a;
-  background: #fdf6ea;
+  border-color: #c2c0b6;
+  background: #e8e6dc;
 }
 
 .start-screen .pillar.is-day b {
-  color: #9a5b0c;
+  color: #141413;
 }
 
 .start-screen .pillar.is-missing b {
-  color: #c0bab2;
+  color: #66655f;
 }
 
 .start-screen .saju-day-char {
-  border: 1px solid #e7e5e4;
+  border: 1px solid #dedcd1;
   border-radius: 12px;
-  background: #ffffff;
-  color: #1c1917;
+  background: #f5f4ed;
+  color: #141413;
   box-shadow: none;
 }
 
 .start-screen .saju-day-text {
-  color: #44403c;
+  color: #30302e;
 }
 
 .start-screen .saju-day-text b {
-  color: #6b6660;
+  color: #66655f;
 }
 
 .start-screen .el-track {
-  background: #e7e5e4;
+  background: #dedcd1;
 }
 
 .start-screen .el-row.is-empty .el-track {
-  background: #efedea;
+  background: #efede4;
 }
 
 .start-screen .el-fill {
@@ -3900,88 +3946,88 @@ select.profile-input {
 }
 
 .start-screen .el-name {
-  color: #44403c;
+  color: #30302e;
 }
 
 .start-screen .el-count {
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .el-row.is-empty .el-count {
-  color: #c0bab2;
+  color: #66655f;
 }
 
 .start-screen .saju-elements-note {
-  color: #6b6660;
+  color: #66655f;
 }
 
 .start-screen .chip {
-  border-color: #e7e5e4;
-  background: #ffffff;
-  color: #44403c;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #30302e;
 }
 
 .start-screen .chips-empty {
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .luck-chip {
-  border-color: #e7e5e4;
-  background: #ffffff;
-  color: #44403c;
+  border-color: #dedcd1;
+  background: #f5f4ed;
+  color: #30302e;
 }
 
 .start-screen .luck-chip small {
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .luck-chip.is-current {
-  border-color: #dfb57a;
-  background: #fdf6ea;
-  color: #9a5b0c;
+  border-color: #c2c0b6;
+  background: #e8e6dc;
+  color: #141413;
 }
 
 .start-screen .luck-chip.is-current small {
-  color: #9a5b0c;
+  color: #141413;
   opacity: 1;
 }
 
 .start-screen .luck-empty {
-  color: #706a64;
+  color: #66655f;
 }
 
 .start-screen .saju-year {
-  color: #57534e;
+  color: #5e5d59;
 }
 
 .start-screen .saju-year b {
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .saju-note {
-  color: #706a64;
+  color: #66655f;
 }
 
 /* ── 하단 탭바 ── */
 
 .start-screen .tab-bar {
-  border-top-color: #e7e5e4;
-  background: rgba(248, 247, 246, 0.96);
-  box-shadow: 0 -4px 20px -4px rgba(28, 33, 48, 0.05);
+  border-top-color: #dedcd1;
+  background: #faf9f5;
+  box-shadow: none;
 }
 
 .start-screen .tab-btn {
-  color: #6b6660;
+  color: #5e5d59;
   font-size: 12px;
   font-weight: 500;
 }
 
 .start-screen .tab-btn:hover {
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .tab-btn[aria-selected="true"] {
-  color: #c7821c;
+  color: #141413;
   font-weight: 600;
 }
 
@@ -3997,57 +4043,62 @@ select.profile-input {
 /* ── 손님 정보 바텀 시트 ── */
 
 .start-screen .profile-sheet-backdrop {
-  background: rgba(28, 25, 23, 0.38);
+  background: rgba(20, 20, 19, 0.42);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .start-screen .profile-sheet {
-  border-top-color: #e7e5e4;
+  border-top-color: #dedcd1;
   border-radius: 20px 20px 0 0;
-  background: #ffffff;
-  box-shadow: 0 -16px 40px rgba(28, 25, 23, 0.16);
+  background: #faf9f5;
+  box-shadow: 0 -12px 32px rgba(20, 20, 19, 0.14);
 }
 
 .start-screen .sheet-title {
-  color: #0f172a;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #141413;
 }
 
 .start-screen .sheet-close {
-  color: #6b6660;
+  color: #66655f;
 }
 
 .start-screen .sheet-close:hover {
-  color: #1c1917;
+  color: #141413;
 }
 
 .start-screen .sheet-lead {
-  color: #6b6660;
+  color: #66655f;
 }
 
 .start-screen .profile-field {
-  border-color: #e7e5e4;
+  border-color: #dedcd1;
   border-radius: 10px;
-  background: #ffffff;
+  background: #f5f4ed;
   box-shadow: none;
 }
 
 .start-screen .profile-label {
-  color: #6b6660;
+  color: #5e5d59;
 }
 
 .start-screen .profile-input {
-  color: #0f172a;
+  color: #141413;
   color-scheme: light;
 }
 
 .start-screen .profile-hint {
-  color: #706a64;
+  color: #5e5d59;
 }
 
 .start-screen .btn-sheet-done {
-  min-height: 50px;
-  border-radius: 12px;
-  background: #1c1917;
-  color: #fafaf9;
+  min-height: 52px;
+  border-radius: 999px;
+  background: #141413;
+  color: #faf9f5;
+  font-size: 15px;
   font-weight: 600;
   box-shadow: none;
 }
@@ -4057,7 +4108,7 @@ select.profile-input {
 .start-screen .tool-section {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid rgba(28, 25, 23, 0.08);
+  border-top: 1px solid #dedcd1;
 }
 
 .start-screen .home-section.tool-section {
@@ -4084,11 +4135,11 @@ select.profile-input {
   align-items: center;
   gap: 7px;
   min-height: 44px;
-  padding: 0 13px 0 8px;
+  padding: 0 14px 0 8px;
   border-radius: 999px;
-  border: 1px solid #e7e5e4;
-  background: #ffffff;
-  color: #6b6660;
+  border: 1px dashed #c2c0b6;
+  background: transparent;
+  color: #5e5d59;
   font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
@@ -4100,22 +4151,26 @@ select.profile-input {
   cursor: default;
 }
 
-/* 지금 바로 열 수 있는 가볍게 보기(관상·손금) — 링크 칩 */
+/* 지금 바로 열 수 있는 가볍게 보기(관상·손금) — 먹빛 테두리 알약 */
 .start-screen a.tool-chip {
-  border-color: #e3bd83;
-  background: #fffdf8;
-  color: #1c1917;
+  border-style: solid;
+  border-color: #141413;
+  background: #faf9f5;
+  color: #141413;
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .start-screen a.tool-chip .tool-icon {
-  background: #fdf6ea;
-  color: #9a5b0c;
+  background: #141413;
+  color: #faf9f5;
 }
 
 .start-screen a.tool-chip:hover {
-  border-color: #c7821c;
+  border-color: #141413;
+  background: #e8e6dc;
 }
 
 .start-screen .tool-chip .tool-icon {
@@ -4124,8 +4179,8 @@ select.profile-input {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #faf9f7;
-  color: #706a64;
+  background: #e8e6dc;
+  color: #5e5d59;
 }
 
 .start-screen .tool-chip .tool-icon .icon {
@@ -4148,10 +4203,10 @@ select.profile-input {
   gap: 8px;
   min-height: 86px;
   padding: 12px 6px 10px;
-  border-radius: 12px;
-  border: 1px solid #e7e5e4;
-  background: #ffffff;
-  color: #57534e;
+  border-radius: 16px;
+  border: 1px solid #e4e2d8;
+  background: #f5f4ed;
+  color: #5e5d59;
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -4162,8 +4217,8 @@ select.profile-input {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #faf9f7;
-  color: #706a64;
+  background: #e8e6dc;
+  color: #30302e;
 }
 
 .start-screen .tool-btn .tool-icon .icon {
@@ -4254,11 +4309,10 @@ select.profile-input {
   .app-shell {
     height: min(860px, calc(100dvh - 40px));
     border-radius: 40px;
-    border: 1px solid rgba(255, 224, 176, 0.14);
+    border: 1px solid rgba(247, 244, 239, 0.12);
     box-shadow:
-      0 40px 100px rgba(0, 0, 0, 0.62),
-      0 0 0 8px rgba(255, 255, 255, 0.025),
-      0 0 130px rgba(244, 123, 53, 0.1);
+      0 40px 100px rgba(0, 0, 0, 0.55),
+      0 0 0 8px rgba(255, 255, 255, 0.025);
   }
 }
 
