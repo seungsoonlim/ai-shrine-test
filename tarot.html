@@ -37,7 +37,7 @@
 
     /* 타로 테이블 */
     .table {
-      margin-top: 16px; padding: 18px 12px 16px; border-radius: 20px;
+      margin-top: 12px; padding: 12px 12px 14px; border-radius: 20px;
       background:
         radial-gradient(120% 85% at 50% 0%, rgba(120, 74, 150, 0.55) 0%, transparent 55%),
         radial-gradient(120% 90% at 50% 100%, rgba(60, 30, 80, 0.6) 0%, transparent 60%),
@@ -48,18 +48,18 @@
     .showcase-area { display: flex; flex-direction: column; align-items: center; }
     .showcase { display: flex; justify-content: center; }
     .show-card {
-      position: relative; width: 168px; aspect-ratio: 300 / 520; border-radius: 12px;
-      border: 4px solid #eadcbd; overflow: hidden; background: #f5ead3 url('assets/tarot/back.svg') center / cover;
-      box-shadow: 0 2px 0 #b9974f, 0 16px 30px rgba(0, 0, 0, 0.45);
+      position: relative; width: 108px; aspect-ratio: 300 / 520; border-radius: 10px;
+      border: 3px solid #eadcbd; overflow: hidden; background: #f5ead3 url('assets/tarot/back.svg') center / cover;
+      box-shadow: 0 2px 0 #b9974f, 0 10px 20px rgba(0, 0, 0, 0.4);
     }
     .show-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
     .show-card.is-rev img { transform: rotate(180deg); }
     .show-card.is-empty::after {
       content: "?"; position: absolute; inset: 0; display: grid; place-items: center;
-      font-family: Georgia, "Times New Roman", serif; font-size: 44px; font-weight: 700; color: rgba(255, 215, 140, 0.9);
+      font-family: Georgia, "Times New Roman", serif; font-size: 30px; font-weight: 700; color: rgba(255, 215, 140, 0.9);
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
     }
-    .show-hint { margin: 10px 0 0; min-height: 20px; text-align: center; font-size: 12.5px; font-weight: 600; color: #f0dfb8; }
+    .show-hint { margin: 8px 0 0; min-height: 18px; text-align: center; font-size: 12px; font-weight: 600; color: #f0dfb8; }
 
     .spread-area { display: flex; flex-direction: column; align-items: center; }
     .spread { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 340px; }
@@ -112,7 +112,7 @@
     @keyframes sparkOut { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.2); } }
 
     .flip { position: relative; z-index: 2; width: 180px; aspect-ratio: 300 / 520; perspective: 1000px; }
-    .flip-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .flip-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 1.05s cubic-bezier(0.32, 0.72, 0.2, 1); }
     .flip.is-flipped .flip-inner { transform: rotateY(180deg); }
     .flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 12px; overflow: hidden; border: 4px solid #eadcbd; box-shadow: 0 2px 0 #b9974f, 0 16px 30px rgba(0, 0, 0, 0.45); background: #f5ead3 url('assets/tarot/back.svg') center / cover; }
     .flip-front { transform: rotateY(180deg); background: #f5ead3; }
@@ -252,7 +252,70 @@
       let deckOrder = [];
       let soundOn = true;
       let bgmStarted = false;
+      let flipTimer = 0;
+      let audioCtx = null;
       try { soundOn = window.localStorage.getItem(SOUND_KEY) !== 'off'; } catch (error) { soundOn = true; }
+
+      /* 효과음: 파일 없이 Web Audio로 합성 (카드 넘김 사각 + 하프 3음 차임) */
+      function getAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          return audioCtx;
+        } catch (error) {
+          return null;
+        }
+      }
+      function playFlipSfx() {
+        if (!soundOn) return;
+        const ctx = getAudio();
+        if (!ctx) return;
+        try {
+          const dur = 0.16;
+          const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < data.length; i += 1) {
+            const t = i / data.length;
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2) * Math.sin(Math.PI * t) * 0.7;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1800, ctx.currentTime);
+          filter.frequency.exponentialRampToValueAtTime(700, ctx.currentTime + dur);
+          filter.Q.value = 0.8;
+          const gain = ctx.createGain();
+          gain.gain.value = 0.16;
+          src.connect(filter).connect(gain).connect(ctx.destination);
+          src.start();
+        } catch (error) { /* 소리 실패는 조용히 넘어감 */ }
+      }
+      function playChimeSfx() {
+        if (!soundOn) return;
+        const ctx = getAudio();
+        if (!ctx) return;
+        try {
+          const notes = [523.25, 659.25, 783.99, 1046.5]; /* 도-미-솔-도 */
+          notes.forEach((freq, i) => {
+            const t0 = ctx.currentTime + i * 0.085;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = i === notes.length - 1 ? 'sine' : 'triangle';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.exponentialRampToValueAtTime(0.065, t0 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 1.0);
+          });
+        } catch (error) { /* 소리 실패는 조용히 넘어감 */ }
+      }
 
       listEl.innerHTML = data.map((card) => `<li><b>${card.no}. ${card.name}</b> (${card.en}) — ${card.keywords.join(' · ')}</li>`).join('');
 
@@ -373,12 +436,17 @@
         sheet.scrollTop = 0;
         sheetCard.classList.remove('is-flipped');
         restartEffect();
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => sheetCard.classList.add('is-flipped'));
-        });
+        playFlipSfx();
+        window.clearTimeout(flipTimer);
+        /* 카드 뒷면을 잠깐 보여 준 뒤 천천히 뒤집는다 + 차임 */
+        flipTimer = window.setTimeout(() => {
+          sheetCard.classList.add('is-flipped');
+          playChimeSfx();
+        }, 300);
       }
 
       function closeSheet() {
+        window.clearTimeout(flipTimer);
         sheet.hidden = true;
         backdrop.hidden = true;
         document.body.classList.remove('sheet-open');
