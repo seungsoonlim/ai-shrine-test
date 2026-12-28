@@ -159,6 +159,14 @@
       .sheet { bottom: auto; top: 50%; transform: translate(-50%, -50%); border-radius: 20px; max-height: 90vh; width: min(92vw, 430px); animation: popIn 0.25s ease; }
       @keyframes popIn { from { transform: translate(-50%, -46%) scale(0.97); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
     }
+    /* 작은 폰(360px 이하): 여백을 줄여 카드 47px로 6장씩 유지(터치 44px 이상·4줄) */
+    @media (max-width: 360px) {
+      .wrap { padding-left: 14px; padding-right: 14px; }
+      .table { padding-left: 10px; padding-right: 10px; }
+      .spread { max-width: 310px; gap: 5px; }
+      .spread-card { width: 47px; }
+      .show-card { width: 92px; }
+    }
     @media (prefers-reduced-motion: reduce) {
       .sheet { animation: none; }
       .flip-inner { transition: none; }
