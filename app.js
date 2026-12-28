@@ -485,8 +485,8 @@
     bellpose: '2',
   });
 
-  /* 방울 흔들기 영상(4초, 무음 — 소리는 기존 방울 wav가 맡는다). 방울 소리 나는 순간 프레임 위로 겹쳐 재생한다 */
-  const BELL_VIDEO_URL = 'assets/video/bell-shake-v3.mp4';
+  /* 방울 흔들기 영상(6초). 방울 소리도 영상에 담긴 소리를 쓴다. 방울 소리 나는 순간 프레임 위로 겹쳐 재생한다 */
+  const BELL_VIDEO_URL = 'assets/video/bell-shake-v4.mp4';
   const bellVideos = [];
 
   function createRigLayer(name, className) {
@@ -606,19 +606,24 @@
     return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
   }
 
-  /* ── 방울 흔들기 영상: 방울 소리에 맞춰 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다 ── */
+  /* ── 방울 흔들기 영상: 방울 집기·흔들기·내려놓기 6초 영상. 방울 소리도 영상에 담긴 소리를 쓴다 ── */
   function playBellVideo() {
-    if (prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return false;
+    let playedAny = false;
     bellVideos.forEach(({ el, video }) => {
       try {
+        video.muted = false;
+        video.volume = 0.65;
         video.currentTime = 0;
         const played = video.play();
         if (played && typeof played.catch === 'function') played.catch(() => {});
+        playedAny = true;
       } catch (error) {
-        /* 영상이 안 나와도 방울 소리와 점사는 그대로 진행한다 */
+        /* 영상이 안 나와도 점사는 그대로 진행한다 */
       }
       el.classList.add('is-bell-video');
     });
+    return playedAny;
   }
 
   function hideBellVideo() {
@@ -1836,6 +1841,8 @@
   /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
   function ringBell(mode) {
     if (!callActive || muted || !BELL_AUDIO) return;
+    /* 방울 영상이 있으면 방울 소리는 그 영상에 담긴 소리가 맡는다(동작과 소리가 맞도록) */
+    if (playBellVideo()) return;
     try {
       BELL_AUDIO.pause();
       BELL_AUDIO.currentTime = 0;
@@ -1845,7 +1852,6 @@
     } catch (error) {
       /* 소리가 안 나도 점사는 그대로 진행한다 */
     }
-    playBellVideo();
   }
 
   function endPossession() {
@@ -2457,6 +2463,8 @@
     [/최여분/g, '취업운'],
     /* 문장 첫머리의 "쟤"는 "제"의 오인식 */
     [/^쟤(?=\s)/, '제'],
+    /* "그녀가 바람폈어요"를 "나 그녀가 잘못했어요"로 잘못 들었다(실제 통화 녹음) */
+    [/(?:나\s+)?그녀가\s+잘못했어요/g, '그녀가 바람폈어요'],
   ];
 
   function fixSttText(text) {
