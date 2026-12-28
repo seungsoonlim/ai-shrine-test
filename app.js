@@ -1855,7 +1855,6 @@
     }
     callScreen.classList.remove('is-channeling');
     hideProp();
-    hideBellVideo();
   }
 
   /* 말을 마치고 보낸 순간: 방울을 짧게 흔들고 초상화가 잠깐 신을 받는다.
@@ -2769,6 +2768,7 @@
     cancelSpeech();
     clearNeuralPrefetch();
     endPossession();
+    hideBellVideo();
     clearTransientHint();
 
     history = [];
