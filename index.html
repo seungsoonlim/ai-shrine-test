@@ -14,13 +14,13 @@
   <noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=52">
+  <link rel="stylesheet" href="styles.css?v=53">
   <script src="saju-classics.js?v=1" defer></script>
   <script src="saju-cards.js?v=1" defer></script>
   <script src="motion-clips.js?v=2" defer></script>
   <script src="gwansang-norms.js?v=1" defer></script>
   <script src="gwansang-data.js?v=1" defer></script>
-  <script src="app.js?v=79" defer></script>
+  <script src="app.js?v=80" defer></script>
 </head>
 <body>
   <!-- Shared paint recipes for both illustration instances -->
@@ -163,7 +163,13 @@
                 <h2 class="section-label" id="home-tools-label">가볍게 보기</h2>
                 <span class="section-aside">띠·별자리·혈액형·MBTI 열려 있어요</span>
               </div>
-              <div class="tool-strip">
+              <div class="tool-rail" id="tool-rail">
+                <button class="tool-arrow tool-arrow-prev" type="button" aria-label="가볍게 보기 왼쪽으로 넘기기" aria-controls="tool-strip" disabled>
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m14.5 6-6 6 6 6"/>
+                  </svg>
+                </button>
+                <div class="tool-strip" id="tool-strip">
                 <a class="tool-chip" href="tti.html">
                   <span class="tool-icon" aria-hidden="true">
                     <svg class="icon" viewBox="0 0 24 24" focusable="false">
@@ -261,6 +267,12 @@
                     </svg>
                   </span>
                   <span class="tool-name">신년운세</span>
+                </button>
+                </div>
+                <button class="tool-arrow tool-arrow-next" type="button" aria-label="가볍게 보기 오른쪽으로 넘기기" aria-controls="tool-strip" disabled>
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="m9.5 6 6 6-6 6"/>
+                  </svg>
                 </button>
               </div>
             </section>

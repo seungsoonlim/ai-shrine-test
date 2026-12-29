@@ -4668,10 +4668,47 @@
 
   /* ───────────── 14. 시작 ───────────── */
 
+  /* 가볍게 보기 칩 줄: PC에서는 양옆 화살표로 넘기고, 넘길 칸이 없으면 화살표를 숨긴다 */
+  function bindToolRail() {
+    const rail = document.getElementById('tool-rail');
+    const strip = document.getElementById('tool-strip');
+    if (!rail || !strip) return;
+    const prev = rail.querySelector('.tool-arrow-prev');
+    const next = rail.querySelector('.tool-arrow-next');
+    if (!prev || !next) return;
+
+    const sync = () => {
+      const max = strip.scrollWidth - strip.clientWidth;
+      rail.classList.toggle('is-scrollable', max > 4);
+      prev.disabled = strip.scrollLeft <= 2;
+      next.disabled = strip.scrollLeft >= max - 2;
+    };
+
+    const nudge = (dir) => {
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const step = Math.max(160, Math.round(strip.clientWidth * 0.7));
+      strip.scrollBy({ left: dir * step, behavior: reduce ? 'auto' : 'smooth' });
+    };
+
+    prev.addEventListener('click', () => nudge(-1));
+    next.addEventListener('click', () => nudge(1));
+    strip.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    if (typeof window.ResizeObserver === 'function') {
+      new ResizeObserver(sync).observe(strip);
+    }
+
+    sync();
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(sync);
+    }
+  }
+
   function init() {
     mountPortraits();
     mountPhotoRigs();
     bindEvents();
+    bindToolRail();
 
     /* 사진 초상화: 저장해 둔 그림 방식으로 시작하고, 숨쉬기 주기를 무작위로 정하며,
        깜빡임과 미리 디코딩을 걸어 둔다 */
