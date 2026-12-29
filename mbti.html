@@ -48,6 +48,29 @@
     }
     .chip:hover { border-color: #c7821c; color: #1c1917; }
     .chip[aria-pressed="true"] { border-color: #c7821c; background: #fdf6ea; color: #8a4f0a; font-weight: 700; }
+    .quiz-open {
+      display: block; width: 100%; min-height: 44px; margin-top: 10px; padding: 0 14px;
+      border: 1px solid #d6d3d1; border-radius: 999px; background: #ffffff; color: #44403c;
+      font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease;
+    }
+    .quiz-open:hover { border-color: #c7821c; color: #1c1917; }
+    .quiz { margin-top: 14px; padding: 14px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff; }
+    .quiz-count { margin: 0; font-size: 12px; font-weight: 700; color: #8a4f0a; }
+    .quiz-q { margin: 6px 0 0; font-size: 15.5px; font-weight: 700; line-height: 1.45; color: #0f172a; }
+    .quiz-opts { display: grid; gap: 8px; margin-top: 12px; }
+    .quiz-opt {
+      min-height: 48px; padding: 10px 14px; border: 1px solid #d6d3d1; border-radius: 12px;
+      background: #ffffff; color: #1c1917; font: inherit; font-size: 14px; font-weight: 500;
+      line-height: 1.4; text-align: left; cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .quiz-opt:hover { border-color: #c7821c; background: #fdf6ea; }
+    .quiz-close {
+      margin-top: 10px; padding: 6px 4px; border: 0; background: none; color: #6b6660;
+      font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      text-decoration: underline; text-underline-offset: 2px;
+    }
     .result { margin-top: 18px; }
     .empty {
       margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px;
@@ -87,10 +110,12 @@
   <div class="wrap">
     <a class="back" href="index.html">← AI 신당으로</a>
     <h1>MBTI 운세</h1>
-    <p class="lead">내 성격 유형을 고르면 오늘의 기운을 가볍게 짚어 드려요. 날짜가 바뀌면 풀이도 새로 바뀌어요.</p>
+    <p class="lead">내 성격 유형을 고르면 오늘의 기운을 가볍게 짚어 드려요. 유형을 모르면 네 가지 질문으로 찾아 볼 수 있어요.</p>
     <p class="today" id="today"></p>
 
     <div class="chips" id="chips" role="group" aria-label="MBTI 유형 고르기"></div>
+    <button type="button" class="quiz-open" id="quiz-open">MBTI 몰라요 · 4개 질문으로 찾기</button>
+    <div class="quiz" id="quiz" hidden></div>
 
     <div class="result" id="result" aria-live="polite">
       <p class="empty" id="empty">유형을 고르면 오늘의 기운이 여기 나와요.</p>
@@ -106,6 +131,8 @@
       const chipsEl = document.getElementById('chips');
       const resultEl = document.getElementById('result');
       const todayEl = document.getElementById('today');
+      const quizEl = document.getElementById('quiz');
+      const quizOpenEl = document.getElementById('quiz-open');
       if (!data || !chipsEl || !resultEl) return;
 
       const ORDER = data.order;
@@ -157,6 +184,87 @@
         chipsEl.querySelectorAll('.chip').forEach((chip) => {
           chip.setAttribute('aria-pressed', String(chip.dataset.type === key));
         });
+      }
+
+      /* MBTI를 모르는 사람을 위한 네 가지 질문: 고른 답의 알파벳을 이어 유형을 찾는다 */
+      const QUIZ = [
+        { q: '주말에 기운을 채우는 방법은?', a: ['사람들을 만나면 기운이 나요', 'E'], b: ['혼자 조용히 쉬어야 기운이 나요', 'I'] },
+        { q: '새로운 걸 볼 때 나는?', a: ['눈에 보이는 사실과 경험을 먼저 믿어요', 'S'], b: ['그 너머의 가능성과 의미를 먼저 상상해요', 'N'] },
+        { q: '친구가 고민을 털어놓으면?', a: ['어떻게 풀지 방법을 먼저 찾아요', 'T'], b: ['먼저 마음을 헤아리고 위로해요', 'F'] },
+        { q: '여행을 갈 때 나는?', a: ['일정과 동선을 미리 정해 두는 게 편해요', 'J'], b: ['그때그때 마음 가는 대로 움직여요', 'P'] },
+      ];
+      const quizState = { step: 0, answers: [] };
+
+      function closeQuiz() {
+        if (!quizEl || !quizOpenEl) return;
+        quizEl.hidden = true;
+        quizEl.replaceChildren();
+        chipsEl.hidden = false;
+        quizOpenEl.hidden = false;
+      }
+
+      function finishQuiz() {
+        const key = quizState.answers.join('');
+        closeQuiz();
+        if (TYPES[key]) {
+          show(key);
+        } else {
+          resultEl.replaceChildren();
+          const empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = '유형을 찾지 못했어요. 위에서 직접 골라 주세요.';
+          resultEl.append(empty);
+        }
+      }
+
+      function renderQuiz() {
+        if (!quizEl) return;
+        const item = QUIZ[quizState.step];
+        const card = document.createElement('div');
+        card.className = 'quiz-step';
+        const count = document.createElement('p');
+        count.className = 'quiz-count';
+        count.textContent = `MBTI 몰라요 · ${quizState.step + 1} / ${QUIZ.length}`;
+        const q = document.createElement('p');
+        q.className = 'quiz-q';
+        q.textContent = item.q;
+        const opts = document.createElement('div');
+        opts.className = 'quiz-opts';
+        [item.a, item.b].forEach(([text, letter]) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'quiz-opt';
+          b.textContent = text;
+          b.addEventListener('click', () => answerQuiz(letter));
+          opts.append(b);
+        });
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'quiz-close';
+        close.textContent = '그만두기';
+        close.addEventListener('click', closeQuiz);
+        card.append(count, q, opts, close);
+        quizEl.replaceChildren(card);
+      }
+
+      function answerQuiz(letter) {
+        quizState.answers.push(letter);
+        quizState.step += 1;
+        if (quizState.step < QUIZ.length) {
+          renderQuiz();
+        } else {
+          finishQuiz();
+        }
+      }
+
+      function openQuiz() {
+        if (!quizEl || !quizOpenEl) return;
+        quizState.step = 0;
+        quizState.answers = [];
+        chipsEl.hidden = true;
+        quizOpenEl.hidden = true;
+        quizEl.hidden = false;
+        renderQuiz();
       }
 
       function show(key) {
@@ -235,6 +343,7 @@
 
       renderToday();
       makeChips();
+      if (quizOpenEl) quizOpenEl.addEventListener('click', openQuiz);
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') renderToday();

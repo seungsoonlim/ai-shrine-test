@@ -50,6 +50,20 @@
     .chip .ani { width: 26px; height: 26px; flex: 0 0 auto; }
     .chip:hover { border-color: #c7821c; color: #1c1917; }
     .chip[aria-pressed="true"] { border-color: #c7821c; background: #fdf6ea; color: #8a4f0a; font-weight: 700; }
+    .birth {
+      margin-top: 14px; padding: 12px 14px 14px; border: 1px solid #e7e5e4; border-radius: 16px;
+      background: #ffffff;
+    }
+    .birth-label { margin: 0; font-size: 13px; font-weight: 600; color: #44403c; }
+    .birth-label span { margin-left: 4px; font-weight: 500; color: #6b6660; }
+    .birth-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+    .birth select {
+      width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid #d6d3d1; border-radius: 12px;
+      background: #ffffff; color: #1c1917; font: inherit; font-size: 14px; font-weight: 500;
+      cursor: pointer;
+    }
+    .birth select:focus-visible { border-color: #c7821c; }
+    .birth select:invalid { color: #6b6660; }
     .result { margin-top: 18px; }
     .empty {
       margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px;
@@ -95,8 +109,20 @@
   <div class="wrap">
     <a class="back" href="index.html">← AI 신당으로</a>
     <h1>별자리 운세</h1>
-    <p class="lead">태어난 날의 별자리를 고르면 오늘의 기운을 가볍게 짚어 드려요. 날짜가 바뀌면 풀이도 새로 바뀌어요.</p>
+    <p class="lead">태어난 달·날을 고르면 별자리를 찾아 오늘의 기운을 가볍게 짚어 드려요. 날짜가 바뀌면 풀이도 새로 바뀌어요.</p>
     <p class="today" id="today"></p>
+
+    <div class="birth" role="group" aria-labelledby="birth-title">
+      <p class="birth-label" id="birth-title">태어난 달·날로 별자리 찾기 <span>고르면 바로 나와요</span></p>
+      <div class="birth-row">
+        <select id="birth-month" aria-label="태어난 달" required>
+          <option value="" selected>달</option>
+        </select>
+        <select id="birth-day" aria-label="태어난 일" required>
+          <option value="" selected>일</option>
+        </select>
+      </div>
+    </div>
 
     <div class="chips" id="chips" role="group" aria-label="태어난 별자리 고르기"></div>
 
@@ -115,6 +141,8 @@
       const chipsEl = document.getElementById('chips');
       const resultEl = document.getElementById('result');
       const todayEl = document.getElementById('today');
+      const monthSel = document.getElementById('birth-month');
+      const daySel = document.getElementById('birth-day');
       if (!data || !chipsEl || !resultEl) return;
 
       const ORDER = data.order;
@@ -172,6 +200,58 @@
           b.addEventListener('click', () => show(key, true));
           return b;
         }));
+      }
+
+      /* 태어난 달·날로 별자리 찾기 */
+      function daysInMonth(month) {
+        if (month === 2) return 29;
+        return [4, 6, 9, 11].includes(month) ? 30 : 31;
+      }
+
+      function fillDays(month, keep) {
+        const max = month ? daysInMonth(month) : 31;
+        const prev = keep ? Number(daySel.value) || 0 : 0;
+        daySel.replaceChildren(new Option('일', ''));
+        for (let d = 1; d <= max; d += 1) daySel.append(new Option(`${d}일`, String(d)));
+        daySel.value = prev && prev <= max ? String(prev) : '';
+      }
+
+      function rangeOf(key) {
+        const m = SIGNS[key].period.match(/^(\d+)월 (\d+)일 ~ (\d+)월 (\d+)일$/);
+        if (!m) return null;
+        return {
+          start: Number(m[1]) * 100 + Number(m[2]),
+          end: Number(m[3]) * 100 + Number(m[4]),
+        };
+      }
+
+      function signFor(month, day) {
+        const v = month * 100 + day;
+        return ORDER.find((key) => {
+          const r = rangeOf(key);
+          if (!r) return false;
+          return r.start <= r.end ? v >= r.start && v <= r.end : v >= r.start || v <= r.end;
+        }) || null;
+      }
+
+      function pickBirth() {
+        const m = Number(monthSel.value);
+        const d = Number(daySel.value);
+        if (!m || !d) return;
+        const key = signFor(m, d);
+        if (key) show(key, true);
+      }
+
+      function buildBirth() {
+        if (!monthSel || !daySel) return;
+        monthSel.replaceChildren(new Option('달', ''));
+        for (let m = 1; m <= 12; m += 1) monthSel.append(new Option(`${m}월`, String(m)));
+        fillDays(0, false);
+        monthSel.addEventListener('change', () => {
+          fillDays(Number(monthSel.value) || 0, true);
+          pickBirth();
+        });
+        daySel.addEventListener('change', pickBirth);
       }
 
       let currentKey = null;
@@ -264,6 +344,7 @@
       }
 
       renderToday();
+      buildBirth();
       makeChips();
 
       document.addEventListener('visibilitychange', () => {
