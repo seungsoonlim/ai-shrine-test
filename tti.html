@@ -41,13 +41,23 @@
       margin-top: 14px;
     }
     .chip {
-      min-height: 44px; padding: 0 4px; border: 1px solid #e7e5e4; border-radius: 999px;
-      background: #ffffff; color: #44403c; font: inherit; font-size: 13px; font-weight: 500;
-      white-space: nowrap; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      min-height: 64px; padding: 7px 3px; border: 1px solid #e7e5e4; border-radius: 16px;
+      background: #ffffff; color: #44403c; font: inherit; font-size: 12.5px; font-weight: 500;
+      letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; cursor: pointer;
       transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
     }
+    .chip .ani { width: 26px; height: 26px; flex: 0 0 auto; }
     .chip:hover { border-color: #c7821c; color: #1c1917; }
     .chip[aria-pressed="true"] { border-color: #c7821c; background: #fdf6ea; color: #8a4f0a; font-weight: 700; }
+    .year-block { margin-top: 14px; }
+    .year-label { margin: 0; font-size: 12.5px; font-weight: 600; color: #57534e; }
+    .year-label span { font-weight: 500; color: #8a8378; }
+    .year-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
+    .year-chip {
+      flex-direction: row; gap: 5px; min-height: 44px; padding: 0 6px;
+      border-radius: 999px; font-size: 12.5px; letter-spacing: 0;
+    }
     .result { margin-top: 18px; }
     .empty {
       margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px;
@@ -58,6 +68,12 @@
       box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
     }
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .card-icon {
+      display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+      width: 32px; height: 32px; border-radius: 999px; background: #f5f4ed; color: #44403c;
+    }
+    .card-icon .ani { width: 22px; height: 22px; }
     .kicker { margin: 0; font-size: 12.5px; font-weight: 700; color: #8a4f0a; }
     .tone { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .tone-good { background: #fdf6ea; color: #8a4f0a; }
@@ -65,6 +81,9 @@
     .tone-care { background: #fef2f2; color: #b91c1c; }
     .card-title { margin: 10px 0 0; font-size: 20px; font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; color: #0f172a; }
     .summary { margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: #44403c; }
+    .stem { margin: 12px 0 0; padding: 11px 12px; border: 1px solid #f0ede9; border-radius: 12px; background: #fbfaf8; }
+    .stem span { display: block; font-size: 12px; font-weight: 600; color: #6b6660; }
+    .stem b { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 600; line-height: 1.55; color: #0f172a; }
     .rows { margin: 14px 0 0; padding: 0; border-top: 1px solid #f0ede9; }
     .row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0ede9; }
     .row dt { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.7; color: #6b6660; }
@@ -87,33 +106,44 @@
   <div class="wrap">
     <a class="back" href="index.html">← AI 신당으로</a>
     <h1>띠 운세</h1>
-    <p class="lead">태어난 해의 띠를 고르면 오늘의 기운을 가볍게 짚어 드려요. 날짜가 바뀌면 풀이도 새로 바뀌어요.</p>
+    <p class="lead">태어난 띠를 고르면 오늘의 기운을 가볍게 짚어 드려요. 태어난 해까지 고르면 그 해의 천간 기운을 더해 풀어 드려요.</p>
     <p class="today" id="today"></p>
 
     <div class="chips" id="chips" role="group" aria-label="태어난 띠 고르기"></div>
+
+    <div class="year-block" id="year-block" hidden>
+      <p class="year-label">태어난 해 <span>모르면 그냥 넘어가도 돼요</span></p>
+      <div class="chips year-chips" id="year-chips" role="group" aria-label="태어난 해 고르기"></div>
+    </div>
 
     <div class="result" id="result" aria-live="polite">
       <p class="empty" id="empty">띠를 고르면 오늘의 기운이 여기 나와요.</p>
     </div>
 
-    <p class="note">띠 운세는 전통 사주명리의 지지 관계(육합·삼합·충·형·해)를 오늘 일진과 견주어 가볍게 풀어낸 오락이에요. 날짜를 기준으로 매일 바뀌며, 운명·건강·돈을 단정하지 않아요.</p>
+    <p class="note">띠 운세는 전통 사주명리의 지지 관계(육합·삼합·충·형·해)에 태어난 해의 천간(갑·을·병…) 성향을 더해 오늘 일진과 견주어 가볍게 풀어낸 오락이에요. 날짜를 기준으로 매일 바뀌며, 운명·건강·돈을 단정하지 않아요.</p>
   </div>
 
-  <script src="tti-data.js?v=1"></script>
+  <script src="tti-data.js?v=2"></script>
   <script>
     (function () {
       const data = window.TTI_DATA;
       const chipsEl = document.getElementById('chips');
+      const yearBlock = document.getElementById('year-block');
+      const yearChipsEl = document.getElementById('year-chips');
       const resultEl = document.getElementById('result');
       const todayEl = document.getElementById('today');
-      if (!data || !chipsEl || !resultEl) return;
+      if (!data || !chipsEl || !yearBlock || !yearChipsEl || !resultEl) return;
 
       const ORDER = data.order;
+      const STEM_ORDER = data.stemOrder;
+      const STEMS = data.stems;
       const ZODIAC = data.zodiac;
       const PAIRS = data.pairs;
       const RELATIONS = data.relations;
+      const ICONS = data.icons || {};
       const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-      const EMPTY_TEXT = '띠를 고르면 오늘의 기운이 여기 나와요.';
+
+      const state = { branch: null, year: null };
 
       /* 오늘 날짜(기기 기준)와 오늘 일진의 지지.
          일진은 율리우스일(JDN)로 구한다: 2000-01-01(戊午)을 기준으로 60갑자 순서를 센다 */
@@ -155,17 +185,31 @@
       /* '보통'은 한날에 여러 띠가 겹쳐도 문구가 최대한 겹치지 않게 띠마다 돌려 주는 순서(5벌 기준) */
       const PLAIN_SHIFT = [2, 4, 2, 3, 4, 3, 0, 1, 1, 0, 3, 0];
 
+      /* 60갑자: 서기 4년이 갑자년이라 (해 - 4)를 10(천간)·12(지지)로 나눈 자리가 그 해의 간지다 */
+      function stemFor(year) {
+        const index = (((year - 4) % 10) + 10) % 10;
+        const stem = STEM_ORDER[index];
+        return { index, stem, info: STEMS[stem] };
+      }
+
       /* 띠에 맞는 최근 출생년도 8개(올해 이전까지). 2020년이 쥐띠(자) 기준 */
       function yearsFor(branch, fromYear) {
         const index = ORDER.indexOf(branch);
-        if (index < 0) return '';
-        let year = fromYear - (((fromYear - 4 - index) % 12) + 12) % 12;
+        if (index < 0) return [];
+        let year = fromYear - ((((fromYear - 4 - index) % 12) + 12) % 12);
         const years = [];
         for (let i = 0; i < 8; i++) {
-          years.push(year);
+          const s = stemFor(year);
+          years.push({ year, stem: s.stem });
           year -= 12;
         }
-        return years.join(' · ');
+        return years;
+      }
+
+      function iconMarkup(branch) {
+        const inner = ICONS[branch];
+        if (!inner) return '';
+        return `<svg class="ani" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
       }
 
       function renderToday() {
@@ -179,10 +223,14 @@
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'chip';
-          b.textContent = info.name;
           b.dataset.branch = branch;
           b.setAttribute('aria-pressed', 'false');
-          b.addEventListener('click', () => show(branch));
+          b.setAttribute('aria-label', info.name);
+          const name = document.createElement('span');
+          name.textContent = info.name;
+          b.innerHTML = iconMarkup(branch);
+          b.append(name);
+          b.addEventListener('click', () => selectBranch(branch));
           return b;
         }));
       }
@@ -193,29 +241,87 @@
         });
       }
 
-      function show(branch) {
+      function buildYearChips() {
+        const list = yearsFor(state.branch, new Date().getFullYear());
+        yearBlock.hidden = false;
+        const chips = list.map(({ year, stem }) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chip year-chip';
+          b.dataset.year = String(year);
+          b.textContent = `${year} · ${stem}${state.branch}`;
+          b.setAttribute('aria-label', `${year}년생 ${stem}${state.branch}`);
+          b.setAttribute('aria-pressed', 'false');
+          b.addEventListener('click', () => selectYear(year));
+          return b;
+        });
+        const unknown = document.createElement('button');
+        unknown.type = 'button';
+        unknown.className = 'chip year-chip';
+        unknown.dataset.year = '';
+        unknown.textContent = '모름';
+        unknown.setAttribute('aria-pressed', 'false');
+        unknown.addEventListener('click', () => selectYear(null));
+        chips.push(unknown);
+        yearChipsEl.replaceChildren(...chips);
+        markYear();
+      }
+
+      function markYear() {
+        yearChipsEl.querySelectorAll('.year-chip').forEach((chip) => {
+          const value = chip.dataset.year;
+          const pressed = state.year === null ? value === '' : value === String(state.year);
+          chip.setAttribute('aria-pressed', String(pressed));
+        });
+      }
+
+      function selectBranch(branch) {
+        state.branch = branch;
+        state.year = null;
+        markChip(branch);
+        buildYearChips();
+        show(true);
+      }
+
+      function selectYear(year) {
+        state.year = year;
+        markYear();
+        show(true);
+      }
+
+      function show(scroll) {
+        const branch = state.branch;
+        if (!branch) return;
         const zodiac = ZODIAC[branch];
         if (!zodiac) return;
-        markChip(branch);
         const { jdn, dayBranch, label } = todayInfo();
         const kind = relationFor(dayBranch, branch);
         const rel = RELATIONS[kind];
-        /* 같은 관계의 띠들이 같은 문구를 받지 않도록 띠마다 다른 값을 날짜 씨앗에 더한다 */
+        /* 같은 관계의 띠들이 같은 문구를 받지 않도록 띠마다 다른 값을 날짜 씨앗에 더한다.
+           태어난 해를 골랐으면 천간 자리만큼 더 밀어 해마다 다른 문구가 나오게 한다 */
         const branchIndex = ORDER.indexOf(branch);
-        const seed = jdn + (kind === 'plain' ? PLAIN_SHIFT[branchIndex] : branchIndex);
+        const yearInfo = state.year !== null ? stemFor(state.year) : null;
+        const seed = jdn + (kind === 'plain' ? PLAIN_SHIFT[branchIndex] : branchIndex) + (yearInfo ? yearInfo.index + 1 : 0);
+        const years = yearsFor(branch, new Date().getFullYear());
 
         const card = document.createElement('article');
         card.className = 'card';
 
         const head = document.createElement('div');
         head.className = 'card-head';
+        const meta = document.createElement('div');
+        meta.className = 'card-meta';
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'card-icon';
+        iconWrap.innerHTML = iconMarkup(branch);
         const kicker = document.createElement('p');
         kicker.className = 'kicker';
         kicker.textContent = `${label} · ${zodiac.name}`;
+        meta.append(iconWrap, kicker);
         const tone = document.createElement('span');
         tone.className = `tone tone-${rel.tone}`;
         tone.textContent = rel.label;
-        head.append(kicker, tone);
+        head.append(meta, tone);
 
         const title = document.createElement('h2');
         title.className = 'card-title';
@@ -251,27 +357,47 @@
         tipText.textContent = pick(rel.tip, seed + 5);
         tip.append(tipLabel, tipText);
 
-        const years = document.createElement('p');
-        years.className = 'years';
-        years.textContent = `${zodiac.name}는 ${yearsFor(branch, new Date().getFullYear())}년생이에요.`;
+        const yearsEl = document.createElement('p');
+        yearsEl.className = 'years';
+        yearsEl.textContent = `${zodiac.name}는 ${years.map((y) => y.year).join(' · ')}년생이에요.`;
 
         const cta = document.createElement('a');
         cta.className = 'cta';
         cta.href = 'index.html#consult';
         cta.textContent = '더 깊게 보고 싶다면 · 선녀보살에게 전화';
 
-        card.append(head, title, summary, rows, tip, years, cta);
+        const parts = [head, title, summary];
+
+        if (yearInfo && yearInfo.info) {
+          const stemBox = document.createElement('div');
+          stemBox.className = 'stem';
+          const stemLabel = document.createElement('span');
+          stemLabel.textContent = `타고난 결 · ${state.year}년생 ${yearInfo.stem}${branch}(${yearInfo.info.element})`;
+          const stemText = document.createElement('b');
+          stemText.textContent = `${yearInfo.info.trait}. ${yearInfo.info.advice}`;
+          stemBox.append(stemLabel, stemText);
+          parts.push(stemBox);
+        }
+
+        parts.push(rows, tip, yearsEl, cta);
+        card.append(...parts);
         resultEl.replaceChildren(card);
-        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        resultEl.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+
+        if (scroll) {
+          const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          resultEl.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+        }
       }
 
       renderToday();
       makeChips();
 
-      /* 자정을 넘겨도 날짜가 바뀌면 오늘 표시를 새로 고친다 */
+      /* 자정을 넘겨도 날짜가 바뀌면 오늘 표시와 보고 있던 풀이를 새로 고친다 */
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') renderToday();
+        if (document.visibilityState === 'visible') {
+          renderToday();
+          if (state.branch) show(false);
+        }
       });
     })();
   </script>

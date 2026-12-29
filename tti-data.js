@@ -4,6 +4,39 @@
 window.TTI_DATA = {
   order: ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'],
 
+  /* 10천간: 갑·을… 순서는 60갑자와 같다(서기 4년이 갑자년) */
+  stemOrder: ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'],
+
+  /* 천간 성향: 타고난 결(한 줄) + 오늘의 조언 */
+  stems: {
+    갑: { element: '목', trait: '곧게 뻗는 나무 기운으로 앞장서서 길을 열어요', advice: '오늘은 내가 방향을 정해 먼저 나서 보세요.' },
+    을: { element: '목', trait: '부드럽게 감아 오르는 풀 기운으로 틈을 잘 찾아요', advice: '오늘은 부드럽게 따라가며 틈을 이어 보세요.' },
+    병: { element: '화', trait: '환하게 타오르는 해 기운으로 밝게 드러내고 북돋워요', advice: '오늘은 좋은 생각을 숨기지 말고 밝혀 보세요.' },
+    정: { element: '화', trait: '조용히 켜 둔 등불 기운으로 가까운 곳을 따뜻하게 밝혀요', advice: '오늘은 가까운 사람에게 따뜻한 말 한마디를 건네요.' },
+    무: { element: '토', trait: '넓게 버티는 산 기운으로 든든하게 받쳐 줘요', advice: '오늘은 서두르기보다 자리를 지키며 버텨요.' },
+    기: { element: '토', trait: '고이 품는 밭 기운으로 현실감 있게 키워요', advice: '오늘은 작은 것부터 차근히 챙겨 키워요.' },
+    경: { element: '금', trait: '단단한 쇠 기운으로 결단이 빠르고 깔끔해요', advice: '오늘은 미룬 결정 하나를 깔끔히 정리해요.' },
+    신: { element: '금', trait: '곱게 다듬은 보석 기운으로 섬세하고 야무져요', advice: '오늘은 작은 디테일 하나를 곱게 다듬어요.' },
+    임: { element: '수', trait: '큰 강물 기운으로 흐름을 넓게 보고 밀고 나가요', advice: '오늘은 큰 흐름을 보고 넓게 움직여요.' },
+    계: { element: '수', trait: '이슬비 기운으로 섬세하게 살피고 스며들어요', advice: '오늘은 조용히 살피며 한 박자 늦춰 움직여요.' },
+  },
+
+  /* 12띠 선 아이콘(24×24): 먹빛 선(currentColor)으로 그린다 */
+  icons: {
+    자: '<circle cx="10.4" cy="14" r="5"/><circle cx="14.4" cy="9" r="2.6"/><circle cx="18.8" cy="14.8" r=".9" fill="currentColor" stroke="none"/><circle cx="12.4" cy="12.8" r=".7" fill="currentColor" stroke="none"/><path d="M17.8 13.8 20.6 12.8M18 15.8 20.8 16.6"/><path d="M5.6 16.8c-1.8.7-2.4 2.4-1.4 3.8"/>',
+    축: '<circle cx="12" cy="14.4" r="5.2"/><path d="M8 10.6C6 9.8 5.2 7.8 6.2 6.2M16 10.6c2-.8 2.8-2.8 1.8-4.4"/><path d="M6.6 13.4 4.4 12.4M17.4 13.4l2.2-1"/><ellipse cx="12" cy="16.8" rx="2.7" ry="1.8"/><circle cx="11.1" cy="16.8" r=".55" fill="currentColor" stroke="none"/><circle cx="12.9" cy="16.8" r=".55" fill="currentColor" stroke="none"/><circle cx="10" cy="12.9" r=".7" fill="currentColor" stroke="none"/><circle cx="14" cy="12.9" r=".7" fill="currentColor" stroke="none"/>',
+    인: '<circle cx="12" cy="13.2" r="6"/><path d="M7.4 9 6 5.8l3 .9M16.6 9l1.4-3.2-3 .9"/><path d="M12 7.8v2.2M10.1 8.4l.5 1.7M13.9 8.4l-.5 1.7"/><circle cx="9.8" cy="12.8" r=".8" fill="currentColor" stroke="none"/><circle cx="14.2" cy="12.8" r=".8" fill="currentColor" stroke="none"/><path d="M11.2 14.8h1.6l-.8 1.2z" fill="currentColor" stroke="none"/><path d="M6.6 14 8.4 14.6M6.8 16 8.6 15.9M17.4 14 15.6 14.6M17.2 16 15.4 15.9"/>',
+    묘: '<ellipse cx="9.6" cy="6" rx="1.7" ry="3.4"/><ellipse cx="14.4" cy="6" rx="1.7" ry="3.4"/><circle cx="12" cy="14.2" r="5.2"/><circle cx="10" cy="13.2" r=".7" fill="currentColor" stroke="none"/><circle cx="14" cy="13.2" r=".7" fill="currentColor" stroke="none"/><path d="M11 15.4h2l-1 1.2z" fill="currentColor" stroke="none"/><path d="M12 16.6v1M10.4 18.2c.5.5 1 .7 1.6.7s1.1-.2 1.6-.7"/>',
+    진: '<circle cx="12" cy="13.4" r="5.4"/><path d="M8.4 9.4C7 7.4 7 5 8.6 3.4c.2 1.4.6 2.6 1.6 3.4M15.6 9.4c1.4-2 1.4-4.4-.2-6-.2 1.4-.6 2.6-1.6 3.4"/><path d="M6.8 15.2C5 15.4 3.6 16.4 3 18M17.2 15.2c1.8.2 3.2 1.2 3.8 2.8"/><circle cx="9.8" cy="12.6" r=".75" fill="currentColor" stroke="none"/><circle cx="14.2" cy="12.6" r=".75" fill="currentColor" stroke="none"/><circle cx="10.9" cy="15.2" r=".55" fill="currentColor" stroke="none"/><circle cx="13.1" cy="15.2" r=".55" fill="currentColor" stroke="none"/><path d="M10 16.4c.6.6 1.3.9 2 .9s1.4-.3 2-.9"/>',
+    사: '<path d="M4 20c4.4 0 6.4-2.2 6.4-4.8S8 10.8 8 8.4 9.6 4.4 13 4.4c2.6 0 4.4 1.4 4.4 3.4 0 1.7-1.2 2.9-2.8 3.3"/><circle cx="16.6" cy="8.8" r=".7" fill="currentColor" stroke="none"/><path d="M15.4 10.8c.8.4 1.2 1 1.2 2M15.4 10.8l-1.6.4"/>',
+    오: '<path d="M16.6 20.4c.8-4.4-.2-8.4-2.8-11.4L11 4.2 9 7.6c-1.2 1-2.4 1.8-3.8 2.4 1.4.4 2.8 1 3.8 1.8.4 2.8 0 5.8-1 8.6"/><path d="M16.6 20.4H8"/><circle cx="10" cy="9.6" r=".7" fill="currentColor" stroke="none"/>',
+    미: '<path d="M7.8 11.6c-1.2-1-1.4-2.8-.4-4 .8-1 2-1.2 3-.8.6-1.2 2-1.8 3.2-1.8s2.6.6 3.2 1.8c1-.4 2.2-.2 3 .8 1 1.2.8 3-.4 4"/><path d="M8 11.8c-1.2-.2-2.2-.8-2.8-1.6M16 11.8c1.2-.2 2.2-.8 2.8-1.6"/><ellipse cx="12" cy="14.8" rx="4.4" ry="4.8"/><circle cx="10.4" cy="13.8" r=".7" fill="currentColor" stroke="none"/><circle cx="13.6" cy="13.8" r=".7" fill="currentColor" stroke="none"/><path d="M11.2 16.4h1.6M12 16.4v1"/>',
+    신: '<circle cx="5.2" cy="12.8" r="2.6"/><circle cx="18.8" cy="12.8" r="2.6"/><circle cx="12" cy="12.8" r="6"/><ellipse cx="12" cy="15.8" rx="3.4" ry="2.2"/><circle cx="9.9" cy="11.4" r=".7" fill="currentColor" stroke="none"/><circle cx="14.1" cy="11.4" r=".7" fill="currentColor" stroke="none"/><circle cx="11" cy="15.8" r=".5" fill="currentColor" stroke="none"/><circle cx="13" cy="15.8" r=".5" fill="currentColor" stroke="none"/>',
+    유: '<circle cx="11" cy="14.4" r="4.8"/><path d="M8.4 9.8c-.4-1.6.6-2.8 1.8-2.2.4-1.6 2-1.6 2.6-.2 1-.6 2.2.4 2 2"/><path d="M14.6 13.4 19.4 14.4l-4.6 1.6"/><circle cx="12.6" cy="13.6" r=".7" fill="currentColor" stroke="none"/><path d="M14.2 16.2c.8.6 1 1.6.6 2.6"/>',
+    술: '<circle cx="12" cy="12.6" r="5.6"/><path d="M7.6 8.4C5.4 9.8 4.8 12.6 5.8 15c1.4-1 2.2-2.6 2.4-4.4M16.4 8.4c2.2 1.4 2.8 4.2 1.8 6.6-1.4-1-2.2-2.6-2.4-4.4"/><circle cx="10" cy="12" r=".7" fill="currentColor" stroke="none"/><circle cx="14" cy="12" r=".7" fill="currentColor" stroke="none"/><circle cx="12" cy="14.2" r=".9" fill="currentColor" stroke="none"/><path d="M10.4 15.4c.4.8 1 1.2 1.6 1.2s1.2-.4 1.6-1.2"/>',
+    해: '<circle cx="12" cy="13" r="6"/><path d="M8 7.8 6.4 4.4l3.6 1.2M16 7.8l1.6-3.4-3.6 1.2"/><ellipse cx="12" cy="14.8" rx="3.4" ry="2.4"/><circle cx="10.8" cy="14.8" r=".55" fill="currentColor" stroke="none"/><circle cx="13.2" cy="14.8" r=".55" fill="currentColor" stroke="none"/><circle cx="9.2" cy="11" r=".7" fill="currentColor" stroke="none"/><circle cx="14.8" cy="11" r=".7" fill="currentColor" stroke="none"/>',
+  },
+
   /* 12띠: 이름·동물·출생년도(최근 8개)·성향 한 줄 */
   zodiac: {
     자: { name: '쥐띠', animal: '쥐', trait: '눈치가 빠르고 챙길 것을 잘 챙겨요' },
