@@ -4157,7 +4157,7 @@ select.profile-input {
   align-items: center;
   gap: 7px;
   min-height: 44px;
-  padding: 0 14px 0 8px;
+  padding: 0 14px 0 12px;
   border-radius: 999px;
   border: 1px dashed #c2c0b6;
   background: transparent;
@@ -4186,8 +4186,8 @@ select.profile-input {
 }
 
 .start-screen a.tool-chip .tool-icon {
-  background: #141413;
-  color: #faf9f5;
+  background: transparent;
+  color: #141413;
 }
 
 .start-screen a.tool-chip:hover {
@@ -4198,16 +4198,15 @@ select.profile-input {
 .start-screen .tool-chip .tool-icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #e8e6dc;
-  color: #5e5d59;
+  width: 22px;
+  height: 22px;
+  color: inherit;
+  background: transparent;
 }
 
 .start-screen .tool-chip .tool-icon .icon {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
 .start-screen .tool-grid {
