@@ -4678,7 +4678,13 @@
     applyLook(readStoredLook());
     populateBirthSelects();
     applyStoredProfile();
-    setTab('home');
+    /* 가볍게 보기(띠 운세·타로 등)에서 index.html#consult로 들어오면 상담 탭을 바로 연다.
+       연 뒤 주소의 #consult는 지워 새로고침 때 홈으로 돌아가게 둔다 */
+    const fromConsultLink = window.location.hash === '#consult';
+    setTab(fromConsultLink ? 'consult' : 'home');
+    if (fromConsultLink && window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     loadSajuLib();
     loadLunarCalendar();
     randomizeBreathing();
