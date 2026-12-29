@@ -272,6 +272,9 @@
   const birthLeapField = $('birth-leap-field');
   const birthLeapSelect = $('birth-leap');
   const birthGenderSelect = $('birth-gender');
+  const profileNameInput = $('profile-name');
+  const birthTimeUnknown = $('birth-time-unknown');
+  const saveCallBtn = $('btn-save-call');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
   const tabButtons = Array.from(document.querySelectorAll('[data-tab]'));
   const tabPanels = {
@@ -2972,6 +2975,17 @@
     if (!show) birthLeapSelect.value = 'false';
   }
 
+  /* "시간 모름"을 체크하면 시·분을 비우고 잠근다 */
+  function syncTimeUnknown() {
+    if (!birthTimeUnknown) return;
+    const unknown = birthTimeUnknown.checked;
+    [birthHourSelect, birthMinuteSelect].forEach((el) => {
+      if (!el) return;
+      el.disabled = unknown;
+      if (unknown) el.value = '';
+    });
+  }
+
   /* 윤달 칸을 먼저 맞춘 다음 '일' 목록을 다시 채운다 */
   function syncBirthFields(keepValue) {
     syncLeapField();
@@ -3028,11 +3042,15 @@
     const hour = birthHourSelect ? birthHourSelect.value : '';
     const minute = birthMinuteSelect ? birthMinuteSelect.value : '';
     const calendar = birthCalendarSelect ? birthCalendarSelect.value : '양력';
+    const name = profileNameInput ? profileNameInput.value.trim().slice(0, 6) : '';
+    const timeUnknown = Boolean(birthTimeUnknown && birthTimeUnknown.checked);
     const profile = {
+      name,
       date: year && month && day ? `${year}-${pad2(month)}-${pad2(day)}` : '',
       calendar,
       leap: calendar === '음력' && birthLeapSelect ? birthLeapSelect.value === 'true' : false,
-      time: hour !== '' && minute !== '' ? `${pad2(hour)}:${pad2(minute)}` : '',
+      time: !timeUnknown && hour !== '' && minute !== '' ? `${pad2(hour)}:${pad2(minute)}` : '',
+      timeUnknown,
       gender: birthGenderSelect ? birthGenderSelect.value : '',
     };
     try {
@@ -3046,6 +3064,7 @@
   function applyStoredProfile() {
     const profile = readStoredProfile();
     const parts = String(profile.date || '').split('-').map(Number);
+    if (profileNameInput) profileNameInput.value = typeof profile.name === 'string' ? profile.name.slice(0, 6) : '';
     if (birthCalendarSelect) birthCalendarSelect.value = profile.calendar === '음력' ? '음력' : '양력';
     if (birthYearSelect) birthYearSelect.value = parts[0] ? String(parts[0]) : '';
     if (birthMonthSelect) birthMonthSelect.value = parts[1] ? String(parts[1]) : '';
@@ -3057,6 +3076,8 @@
     const hasTime = Boolean(profile.time) && timeParts.length === 2 && Number.isFinite(timeParts[0]) && Number.isFinite(timeParts[1]);
     if (birthHourSelect) birthHourSelect.value = hasTime ? String(timeParts[0]) : '';
     if (birthMinuteSelect) birthMinuteSelect.value = hasTime ? String(timeParts[1]) : '';
+    if (birthTimeUnknown) birthTimeUnknown.checked = profile.timeUnknown === true;
+    syncTimeUnknown();
     if (birthGenderSelect) {
       birthGenderSelect.value = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
     }
@@ -3177,7 +3198,11 @@
   /* 점 요청에 붙는 손님 정보. 비어 있으면 아무것도 붙이지 않는다 */
   function guestProfileNote() {
     const profile = readStoredProfile();
-    if (!profile.date) return '';
+    const name = typeof profile.name === 'string' ? profile.name.trim() : '';
+    const nameNote = name ? `불러 드릴 이름: ${name}. 손님을 부를 때는 "${name}"이라고 부른다. ` : '';
+    if (!profile.date) {
+      return name ? `\n\n[손님 정보] ${nameNote}사주(생년월일)는 아직 모른다.` : '';
+    }
     const [year, month, day] = String(profile.date).split('-').map(Number);
     if (!year || !month || !day) return '';
     const calendar = profile.calendar === '음력' ? '음력' : '양력';
@@ -3201,7 +3226,7 @@
     }
 
     const solarNote = info && info.solarText ? ` (${info.solarText} 환산)` : '';
-    return `\n\n[손님 정보] ${year}년 ${month}월 ${day}일(${calendarLabel}) 태생${solarNote}. ${timeText}.${sajuText}\n사주 정보는 통화 처음에 한 번만 짚어준다. 그 뒤에는 손님이 사주나 운의 흐름을 물을 때만 다시 쓴다. "신해연주·계사월주" 같은 간지 이름은 손님이 알아듣기 어려우니 그대로 말하지 말고 쉬운 말로 풀어 말한다(예: "물 기운이 센 해에 태어났구먼"). 평소에는 손님의 질문에 먼저 답하고, "물" 비유를 반복하지 않는다. 주어진 사주 정보에 없는 내용은 만들어내지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않는다.`;
+    return `\n\n[손님 정보] ${nameNote}${year}년 ${month}월 ${day}일(${calendarLabel}) 태생${solarNote}. ${timeText}.${sajuText}\n사주 정보는 통화 처음에 한 번만 짚어준다. 그 뒤에는 손님이 사주나 운의 흐름을 물을 때만 다시 쓴다. "신해연주·계사월주" 같은 간지 이름은 손님이 알아듣기 어려우니 그대로 말하지 말고 쉬운 말로 풀어 말한다(예: "물 기운이 센 해에 태어났구먼"). 평소에는 손님의 질문에 먼저 답하고, "물" 비유를 반복하지 않는다. 주어진 사주 정보에 없는 내용은 만들어내지 않는다. 만세력 계산은 앱이 끝냈으니 다시 계산하지 않는다.`;
   }
 
   /* 질문 낱말 → 해석 카드 주제 */
@@ -3777,6 +3802,13 @@
   function renderProfileChip() {
     if (!profileChip || !profileChipText) return;
     const profile = readStoredProfile();
+    /* 불려 드릴 이름을 넣었으면 생년월일 대신 그 이름을 보여 준다 */
+    const name = typeof profile.name === 'string' ? profile.name.trim() : '';
+    if (name) {
+      profileChip.classList.add('has-profile');
+      profileChipText.textContent = name;
+      return;
+    }
     const parts = String(profile.date || '').split('-').map(Number);
     if (!(parts[0] && parts[1] && parts[2])) {
       profileChip.classList.remove('has-profile');
@@ -4253,7 +4285,7 @@
     if (profileSheet) {
       profileSheet.addEventListener('keydown', (event) => {
         if (event.key !== 'Tab') return;
-        const focusables = Array.from(profileSheet.querySelectorAll('button, select')).filter(
+        const focusables = Array.from(profileSheet.querySelectorAll('button, select, input')).filter(
           (node) => !node.disabled && node.offsetParent !== null,
         );
         if (!focusables.length) return;
@@ -4272,6 +4304,21 @@
     if (logExportBtn) logExportBtn.addEventListener('click', () => exportConversationLog());
     if (logClearBtn) logClearBtn.addEventListener('click', clearConversationLog);
     if (birthGenderSelect) birthGenderSelect.addEventListener('change', saveProfile);
+    if (profileNameInput) profileNameInput.addEventListener('input', saveProfile);
+    if (birthTimeUnknown) {
+      birthTimeUnknown.addEventListener('change', () => {
+        syncTimeUnknown();
+        saveProfile();
+      });
+    }
+    /* 저장하고 바로 선녀보살에게 전화를 건다 */
+    if (saveCallBtn) {
+      saveCallBtn.addEventListener('click', () => {
+        saveProfile();
+        closeProfileSheet();
+        startCall();
+      });
+    }
     /* 년·월·달력을 바꾸면 윤달 칸과 그 달에 있는 '일'만 다시 맞춘 다음 저장한다 */
     [birthYearSelect, birthMonthSelect, birthCalendarSelect].forEach((el) => {
       if (el) el.addEventListener('change', () => {
