@@ -405,7 +405,8 @@ h2 {
   transition: opacity 280ms ease-out;
 }
 
-.photo-portrait.is-bell-video .rig-video {
+.photo-portrait.is-bell-video .rig-video-bell,
+.photo-portrait.is-trance-video .rig-video-trance {
   opacity: 1;
   transition-duration: 60ms;
 }

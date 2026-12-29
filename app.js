@@ -486,8 +486,11 @@
     bellpose: '2',
   });
 
-  /* 방울 흔들기 영상(6초, 무음 — 소리는 기존 방울 wav가 맡는다). 방울 소리 나는 순간 프레임 위로 겹쳐 재생한다 */
+  /* 방울 영상(무음 — 소리는 기존 방울 wav가 맡는다). 방울 소리 나는 순간 프레임 위로 겹쳐 재생한다.
+     · open: 통화 시작(6초) — 방울을 들어 손목만으로 흔들고 내려놓는다
+     · trance: 신내림(3초) — 무당처럼 팔 전체를 크게 들어 흔든다 */
   const BELL_VIDEO_URL = 'assets/video/bell-shake-v5.mp4';
+  const BELL_TRANCE_VIDEO_URL = 'assets/video/bell-trance-v1.mp4';
   const bellVideos = [];
 
   function createRigLayer(name, className) {
@@ -561,20 +564,25 @@
       add(arm, 'arm-bell', 'rig-arm-img');
       frame.appendChild(arm);
 
-      /* 방울 흔들기 영상(4초·무음): 방울 소리가 나는 순간에만 현재 프레임 위로 겹쳐 재생한다 */
-      const video = document.createElement('video');
-      video.className = 'rig-video rig-video-bell';
-      video.src = BELL_VIDEO_URL;
-      video.muted = true;
-      video.playsInline = true;
-      video.preload = 'auto';
-      video.setAttribute('playsinline', '');
-      video.setAttribute('aria-hidden', 'true');
-      video.addEventListener('ended', () => {
-        el.classList.remove('is-bell-video');
-      });
-      frame.appendChild(video);
-      bellVideos.push({ el, video });
+      /* 방울 영상(무음): 방울 소리가 나는 순간에만 현재 프레임 위로 겹쳐 재생한다.
+         open=통화 시작(손목만), trance=신내림(팔 전체를 크게) */
+      const addBellVideo = (src, kind, extraClass) => {
+        const video = document.createElement('video');
+        video.className = `rig-video ${extraClass}`;
+        video.src = src;
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'auto';
+        video.setAttribute('playsinline', '');
+        video.setAttribute('aria-hidden', 'true');
+        video.addEventListener('ended', () => {
+          el.classList.remove('is-bell-video', 'is-trance-video');
+        });
+        frame.appendChild(video);
+        bellVideos.push({ el, video, kind });
+      };
+      addBellVideo(BELL_VIDEO_URL, 'open', 'rig-video-bell');
+      addBellVideo(BELL_TRANCE_VIDEO_URL, 'trance', 'rig-video-trance');
 
       const glowA = document.createElement('span');
       glowA.className = 'candle-glow candle-a';
@@ -607,11 +615,12 @@
     return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
   }
 
-  /* ── 방울 흔들기 영상: 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다. 소리는 기존 방울 wav를 영상의 흔들기 구간에 맞춰 울린다 ── */
-  function playBellVideo() {
+  /* ── 방울 영상: 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다. 소리는 기존 방울 wav를 영상의 흔들기 구간에 맞춰 울린다 ── */
+  function playBellVideo(kind = 'open') {
     if (prefersReducedMotion()) return false;
+    const activeClass = kind === 'trance' ? 'is-trance-video' : 'is-bell-video';
     let playedAny = false;
-    bellVideos.forEach(({ el, video }) => {
+    bellVideos.filter((item) => item.kind === kind).forEach(({ el, video }) => {
       try {
         video.muted = true;
         video.currentTime = 0;
@@ -621,7 +630,7 @@
       } catch (error) {
         /* 영상이 안 나와도 방울 소리와 점사는 그대로 진행한다 */
       }
-      el.classList.add('is-bell-video');
+      el.classList.add(activeClass);
     });
     return playedAny;
   }
@@ -629,7 +638,7 @@
   function hideBellVideo() {
     stopBellSound();
     bellVideos.forEach(({ el, video }) => {
-      el.classList.remove('is-bell-video');
+      el.classList.remove('is-bell-video', 'is-trance-video');
       try {
         video.pause();
       } catch (error) {
@@ -1839,10 +1848,11 @@
   const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav?v=2';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
-  /* 방울 연출 길이(2.3초). 방울 영상(v5)에서는 1.2초쯤 지나 손이 방울을 들어 흔들기 시작하므로
-     소리도 그 시점에 맞춰 울린다 */
+  /* 방울 연출 길이(2.3초). 영상에서 손이 방울을 들어 흔들기 시작하는 시점에 맞춰 소리를 울린다
+     (open 6초 영상: 1.2초쯤, trance 3초 영상: 0.7초쯤) */
   const BELL_SHOW_MS = 2300;
   const BELL_SOUND_DELAY_MS = 1200;
+  const BELL_TRANCE_SOUND_DELAY_MS = 700;
   let bellSoundTimer = null;
 
   function stopBellSound() {
@@ -1872,15 +1882,17 @@
     }
   }
 
-  /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
+  /* mode: 'open'(통화 시작 → open 영상) · 'channel'(신령님을 부를 때 → trance 영상) */
   function ringBell(mode) {
     if (!callActive || muted || !BELL_AUDIO) return;
     stopBellSound();
-    if (playBellVideo()) {
+    const kind = mode === 'channel' ? 'trance' : 'open';
+    if (playBellVideo(kind)) {
+      const delay = kind === 'trance' ? BELL_TRANCE_SOUND_DELAY_MS : BELL_SOUND_DELAY_MS;
       bellSoundTimer = window.setTimeout(() => {
         bellSoundTimer = null;
         startBellSound();
-      }, BELL_SOUND_DELAY_MS);
+      }, delay);
       return;
     }
     /* 움직임을 줄이는 설정이면 영상 없이 소리만 바로 울린다 */
