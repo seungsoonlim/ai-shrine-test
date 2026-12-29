@@ -41,11 +41,13 @@
       margin-top: 14px;
     }
     .chip {
-      min-height: 44px; padding: 0 6px; border: 1px solid #e7e5e4; border-radius: 999px;
-      background: #ffffff; color: #44403c; font: inherit; font-size: 13px; font-weight: 500;
-      white-space: nowrap; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      min-height: 64px; padding: 7px 3px; border: 1px solid #e7e5e4; border-radius: 16px;
+      background: #ffffff; color: #44403c; font: inherit; font-size: 12.5px; font-weight: 500;
+      letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; cursor: pointer;
       transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
     }
+    .chip .ani { width: 26px; height: 26px; flex: 0 0 auto; }
     .chip:hover { border-color: #c7821c; color: #1c1917; }
     .chip[aria-pressed="true"] { border-color: #c7821c; background: #fdf6ea; color: #8a4f0a; font-weight: 700; }
     .result { margin-top: 18px; }
@@ -58,6 +60,12 @@
       box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
     }
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .card-icon {
+      display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+      width: 32px; height: 32px; border-radius: 999px; background: #f5f4ed; color: #44403c;
+    }
+    .card-icon .ani { width: 22px; height: 22px; }
     .kicker { margin: 0; font-size: 12.5px; font-weight: 700; color: #8a4f0a; }
     .tone { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .tone-good { background: #fdf6ea; color: #8a4f0a; }
@@ -99,7 +107,8 @@
     <p class="note">별자리 운세는 서양 점성술의 열두 별자리 성격(불·흙·공기·물)을 바탕으로 날짜마다 문구를 돌려 읽는 오락이에요. 실제 천체의 움직임을 계산한 것은 아니며, 운명·건강·돈을 단정하지 않아요.</p>
   </div>
 
-  <script src="byeoljari-data.js?v=1"></script>
+  <!-- 12별자리 아이콘: Tabler Icons (MIT) · https://github.com/tabler/tabler-icons -->
+  <script src="byeoljari-data.js?v=2"></script>
   <script>
     (function () {
       const data = window.BYEOLJARI_DATA;
@@ -110,6 +119,7 @@
 
       const ORDER = data.order;
       const SIGNS = data.signs;
+      const ICONS = data.icons || {};
       const TONES = data.tones;
       const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
       /* 무난한 날을 조금 더 자주, 좋은 날·조심할 날은 비슷한 비율로 */
@@ -140,19 +150,31 @@
         if (todayEl) todayEl.textContent = `오늘 · ${todayInfo().label}`;
       }
 
+      function iconMarkup(key) {
+        const inner = ICONS[key];
+        if (!inner) return '';
+        return `<svg class="ani" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${inner}</svg>`;
+      }
+
       function makeChips() {
         chipsEl.replaceChildren(...ORDER.map((key) => {
           const sign = SIGNS[key];
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'chip';
-          b.textContent = sign.name;
           b.dataset.sign = key;
           b.setAttribute('aria-pressed', 'false');
-          b.addEventListener('click', () => show(key));
+          b.setAttribute('aria-label', sign.name);
+          b.innerHTML = iconMarkup(key);
+          const name = document.createElement('span');
+          name.textContent = sign.name;
+          b.append(name);
+          b.addEventListener('click', () => show(key, true));
           return b;
         }));
       }
+
+      let currentKey = null;
 
       function markChip(key) {
         chipsEl.querySelectorAll('.chip').forEach((chip) => {
@@ -160,9 +182,10 @@
         });
       }
 
-      function show(key) {
+      function show(key, scroll) {
         const sign = SIGNS[key];
         if (!sign) return;
+        currentKey = key;
         markChip(key);
         const { jdn, label } = todayInfo();
         const index = ORDER.indexOf(key);
@@ -175,13 +198,19 @@
 
         const head = document.createElement('div');
         head.className = 'card-head';
+        const headMeta = document.createElement('div');
+        headMeta.className = 'card-meta';
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'card-icon';
+        iconWrap.innerHTML = iconMarkup(key);
         const kicker = document.createElement('p');
         kicker.className = 'kicker';
         kicker.textContent = `${label} · ${sign.name}`;
+        headMeta.append(iconWrap, kicker);
         const tone = document.createElement('span');
         tone.className = `tone tone-${pool.className}`;
         tone.textContent = pool.label;
-        head.append(kicker, tone);
+        head.append(headMeta, tone);
 
         const title = document.createElement('h2');
         title.className = 'card-title';
@@ -228,15 +257,20 @@
 
         card.append(head, title, summary, rows, tip, meta, cta);
         resultEl.replaceChildren(card);
-        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        resultEl.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+        if (scroll) {
+          const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          resultEl.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+        }
       }
 
       renderToday();
       makeChips();
 
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') renderToday();
+        if (document.visibilityState === 'visible') {
+          renderToday();
+          if (currentKey) show(currentKey, false);
+        }
       });
     })();
   </script>
