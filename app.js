@@ -578,6 +578,8 @@
         video.addEventListener('ended', () => {
           el.classList.remove('is-bell-video', 'is-trance-video');
         });
+        /* 영상이 실제로 재생 시작한 순간을 기준으로 방울 소리를 예약한다 */
+        video.addEventListener('playing', onBellVideoPlaying);
         frame.appendChild(video);
         bellVideos.push({ el, video, kind });
       };
@@ -615,23 +617,40 @@
     return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
   }
 
-  /* ── 방울 영상: 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다. 소리는 기존 방울 wav를 영상의 흔들기 구간에 맞춰 울린다 ── */
-  function playBellVideo(kind = 'open') {
+  /* ── 방울 영상: 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다.
+     소리는 영상이 실제로 재생 시작(playing)한 시점에서 흔들기 구간만큼 뒤에 울린다
+     (영상 로딩이 느리면 소리도 같이 늦어져 소리만 먼저 나지 않는다) ── */
+  function playBellVideo(kind = 'open', soundDelay = 0) {
     if (prefersReducedMotion()) return false;
     const activeClass = kind === 'trance' ? 'is-trance-video' : 'is-bell-video';
     let playedAny = false;
+    bellSoundDelayPending = soundDelay;
     bellVideos.filter((item) => item.kind === kind).forEach(({ el, video }) => {
       try {
         video.muted = true;
         video.currentTime = 0;
         const played = video.play();
-        if (played && typeof played.catch === 'function') played.catch(() => {});
+        if (played && typeof played.catch === 'function') {
+          played.catch(() => {
+            /* 영상이 끝내 안 나오면 소리만이라도 바로 울린다 */
+            clearBellSoundFallback();
+            startBellSound();
+          });
+        }
         playedAny = true;
       } catch (error) {
         /* 영상이 안 나와도 방울 소리와 점사는 그대로 진행한다 */
       }
       el.classList.add(activeClass);
     });
+    if (playedAny) {
+      /* 영상이 너무 늦게 뜨는 경우: 1.8초 안에 재생이 시작되지 않으면 소리만 먼저 울린다 */
+      clearBellSoundFallback();
+      bellSoundFallbackTimer = window.setTimeout(() => {
+        bellSoundFallbackTimer = null;
+        if (!bellSoundDone) startBellSound();
+      }, BELL_SOUND_FALLBACK_MS);
+    }
     return playedAny;
   }
 
@@ -1853,13 +1872,41 @@
   const BELL_SHOW_MS = 2300;
   const BELL_SOUND_DELAY_MS = 1200;
   const BELL_TRANCE_SOUND_DELAY_MS = 700;
+  const BELL_SOUND_FALLBACK_MS = 1800;
   let bellSoundTimer = null;
+  let bellSoundFallbackTimer = null;
+  let bellSoundDone = false;
+  let bellSoundDelayPending = BELL_SOUND_DELAY_MS;
+
+  function clearBellSoundFallback() {
+    if (bellSoundFallbackTimer !== null) {
+      window.clearTimeout(bellSoundFallbackTimer);
+      bellSoundFallbackTimer = null;
+    }
+  }
+
+  function scheduleBellSound(delay) {
+    if (bellSoundDone || bellSoundTimer !== null) return;
+    bellSoundTimer = window.setTimeout(() => {
+      bellSoundTimer = null;
+      startBellSound();
+    }, delay);
+  }
+
+  /* 영상이 실제 재생을 시작하면 그 시점 기준으로 소리를 예약한다 */
+  function onBellVideoPlaying() {
+    if (bellSoundDone || bellSoundTimer !== null) return;
+    clearBellSoundFallback();
+    scheduleBellSound(bellSoundDelayPending);
+  }
 
   function stopBellSound() {
     if (bellSoundTimer !== null) {
       window.clearTimeout(bellSoundTimer);
       bellSoundTimer = null;
     }
+    clearBellSoundFallback();
+    bellSoundDone = false;
     if (BELL_AUDIO) {
       try {
         BELL_AUDIO.pause();
@@ -1871,6 +1918,7 @@
 
   function startBellSound() {
     if (!BELL_AUDIO || muted) return;
+    bellSoundDone = true;
     try {
       BELL_AUDIO.pause();
       BELL_AUDIO.currentTime = 0;
@@ -1887,14 +1935,8 @@
     if (!callActive || muted || !BELL_AUDIO) return;
     stopBellSound();
     const kind = mode === 'channel' ? 'trance' : 'open';
-    if (playBellVideo(kind)) {
-      const delay = kind === 'trance' ? BELL_TRANCE_SOUND_DELAY_MS : BELL_SOUND_DELAY_MS;
-      bellSoundTimer = window.setTimeout(() => {
-        bellSoundTimer = null;
-        startBellSound();
-      }, delay);
-      return;
-    }
+    const delay = kind === 'trance' ? BELL_TRANCE_SOUND_DELAY_MS : BELL_SOUND_DELAY_MS;
+    if (playBellVideo(kind, delay)) return;
     /* 움직임을 줄이는 설정이면 영상 없이 소리만 바로 울린다 */
     startBellSound();
   }
