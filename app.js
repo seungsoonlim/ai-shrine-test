@@ -241,6 +241,7 @@
   const heard = $('heard');
   const heardLabel = $('heard-label');
   const heardText = $('heard-text');
+  const resayBtn = $('btn-resay');
   const subtitle = $('subtitle');
   const captionError = $('caption-error');
   const errorText = $('error-text');
@@ -485,8 +486,8 @@
     bellpose: '2',
   });
 
-  /* 방울 흔들기 영상(6초). 방울 소리도 영상에 담긴 소리를 쓴다. 방울 소리 나는 순간 프레임 위로 겹쳐 재생한다 */
-  const BELL_VIDEO_URL = 'assets/video/bell-shake-v4.mp4';
+  /* 방울 흔들기 영상(6초, 무음 — 소리는 기존 방울 wav가 맡는다). 방울 소리 나는 순간 프레임 위로 겹쳐 재생한다 */
+  const BELL_VIDEO_URL = 'assets/video/bell-shake-v5.mp4';
   const bellVideos = [];
 
   function createRigLayer(name, className) {
@@ -606,20 +607,19 @@
     return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
   }
 
-  /* ── 방울 흔들기 영상: 방울 집기·흔들기·내려놓기 6초 영상. 방울 소리도 영상에 담긴 소리를 쓴다 ── */
+  /* ── 방울 흔들기 영상: 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다. 소리는 기존 방울 wav를 영상의 흔들기 구간에 맞춰 울린다 ── */
   function playBellVideo() {
     if (prefersReducedMotion()) return false;
     let playedAny = false;
     bellVideos.forEach(({ el, video }) => {
       try {
-        video.muted = false;
-        video.volume = 0.65;
+        video.muted = true;
         video.currentTime = 0;
         const played = video.play();
         if (played && typeof played.catch === 'function') played.catch(() => {});
         playedAny = true;
       } catch (error) {
-        /* 영상이 안 나와도 점사는 그대로 진행한다 */
+        /* 영상이 안 나와도 방울 소리와 점사는 그대로 진행한다 */
       }
       el.classList.add('is-bell-video');
     });
@@ -627,6 +627,7 @@
   }
 
   function hideBellVideo() {
+    stopBellSound();
     bellVideos.forEach(({ el, video }) => {
       el.classList.remove('is-bell-video');
       try {
@@ -1150,12 +1151,15 @@
   function setHeard(text, mode = 'user') {
     if (!text) {
       heard.hidden = true;
+      resayBtn.hidden = true;
       return;
     }
     heard.hidden = false;
     heard.classList.toggle('is-live', mode === 'live');
     heardLabel.textContent = mode === 'live' ? COPY.heardLive : COPY.heardMe;
     heardText.textContent = text;
+    /* 인식된 '나'의 말일 때만 "다시 말하기"를 보여 준다(듣는 중에는 보이지 않는다) */
+    resayBtn.hidden = !sttSupported || mode === 'live';
   }
 
   function renderPlainSubtitle(text) {
@@ -1835,14 +1839,28 @@
   const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav?v=2';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
-  /* 방울 연출 길이(2.3초). 지금은 소리만 울리고, 사람 같은 팔 동작 그림(영상)이 준비되면 이 길이에 맞춰 재생한다 */
+  /* 방울 연출 길이(2.3초). 방울 영상(v5)에서는 1.2초쯤 지나 손이 방울을 들어 흔들기 시작하므로
+     소리도 그 시점에 맞춰 울린다 */
   const BELL_SHOW_MS = 2300;
+  const BELL_SOUND_DELAY_MS = 1200;
+  let bellSoundTimer = null;
 
-  /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
-  function ringBell(mode) {
-    if (!callActive || muted || !BELL_AUDIO) return;
-    /* 방울 영상이 있으면 방울 소리는 그 영상에 담긴 소리가 맡는다(동작과 소리가 맞도록) */
-    if (playBellVideo()) return;
+  function stopBellSound() {
+    if (bellSoundTimer !== null) {
+      window.clearTimeout(bellSoundTimer);
+      bellSoundTimer = null;
+    }
+    if (BELL_AUDIO) {
+      try {
+        BELL_AUDIO.pause();
+      } catch (error) {
+        /* 멈출 소리가 없으면 그대로 둔다 */
+      }
+    }
+  }
+
+  function startBellSound() {
+    if (!BELL_AUDIO || muted) return;
     try {
       BELL_AUDIO.pause();
       BELL_AUDIO.currentTime = 0;
@@ -1852,6 +1870,21 @@
     } catch (error) {
       /* 소리가 안 나도 점사는 그대로 진행한다 */
     }
+  }
+
+  /* mode: 'open'(통화 시작) · 'channel'(신령님을 부를 때) */
+  function ringBell(mode) {
+    if (!callActive || muted || !BELL_AUDIO) return;
+    stopBellSound();
+    if (playBellVideo()) {
+      bellSoundTimer = window.setTimeout(() => {
+        bellSoundTimer = null;
+        startBellSound();
+      }, BELL_SOUND_DELAY_MS);
+      return;
+    }
+    /* 움직임을 줄이는 설정이면 영상 없이 소리만 바로 울린다 */
+    startBellSound();
   }
 
   function endPossession() {
@@ -2527,6 +2560,27 @@
       stopListening();
       return;
     }
+    beginListening();
+  }
+
+  /* "다시 말하기": 잘못 들린 '나'의 말을 지우고 새로 듣는다 */
+  function resayLastSpeech() {
+    if (!callActive || !sttSupported) return;
+    if (activeRecognition) {
+      stopListening();
+      return;
+    }
+    if (greetingPending) {
+      greetingPending = false;
+      abortActiveRequest();
+      clearNeuralPrefetch();
+    } else if (state === 'thinking' && !ttsRun) {
+      /* 답을 만드는 중이면 그 요청을 버리고 다시 듣는다 */
+      abortActiveRequest();
+      setState('idle');
+    }
+    lastUserText = '';
+    setHeard('', 'user');
     beginListening();
   }
 
@@ -4244,6 +4298,7 @@
       submitText();
     });
     retryBtn.addEventListener('click', retryLastRequest);
+    resayBtn.addEventListener('click', resayLastSpeech);
 
     /* 소리 켜기/끄기 */
     muteBtn.addEventListener('click', () => {

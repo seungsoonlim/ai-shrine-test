@@ -2224,7 +2224,7 @@ select.profile-input {
   gap: 6px;
   margin-top: 3px;
   min-height: 16px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
   color: var(--mist-300);
@@ -2492,7 +2492,7 @@ select.profile-input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0.01em;
@@ -2547,27 +2547,55 @@ select.profile-input {
 
 .heard {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 7px;
   flex: 0 0 auto;
   margin-bottom: 7px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.45;
-  color: var(--mist-400);
+  color: var(--mist-300);
 }
 
 .heard-label {
   flex: 0 0 auto;
   font-weight: 700;
-  color: var(--mist-300);
+  color: var(--lantern-400);
 }
 
 .heard-text {
+  flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* "다시 말하기": 잘못 들린 '나'의 말을 보고 새로 말할 수 있게 한다. 터치 영역은 44px */
+.btn-resay {
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ember-500);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  cursor: pointer;
+}
+
+.btn-resay:focus-visible {
+  outline: 2px solid var(--lantern-300);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.btn-resay:hover {
+  color: #efd0a8;
 }
 
 .heard.is-live .heard-label,
@@ -2601,14 +2629,7 @@ select.profile-input {
   opacity: 0.34;
 }
 
-/* 사진 모드: 초상화가 화면 높이를 다 쓰므로 자막은 두 줄까지만 보여 준다 */
-.app-shell[data-look="photo"] .subtitle {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
+/* 사진 모드에서도 답변 자막은 자르지 않는다. 자막 영역(.captions)이 남은 높이 안에서 스크롤된다 */
 /* 점괘가 도착할 때 자막이 살짝 떠오르며 나타난다 */
 .subtitle.is-revealing {
   animation: subtitleIn 0.5s var(--ease-out) both;
@@ -2892,7 +2913,7 @@ select.profile-input {
   height: 82px;
   border-radius: 50%;
   border: 1.5px solid transparent;
-  background: var(--paper-50);
+  background: var(--ember-500);
   color: var(--night-900);
   box-shadow: none;
   touch-action: none;
@@ -2940,14 +2961,14 @@ select.profile-input {
 }
 
 .call-screen[data-state="idle"] .mic-btn:hover {
-  background: #fffdf8;
+  background: #efd0a8;
   transform: translateY(-1px);
 }
 
 .call-screen[data-state="listening"] .mic-btn {
   transform: scale(1.06);
-  background: #fffdf8;
-  box-shadow: 0 0 0 6px rgba(247, 244, 239, 0.14);
+  background: #efd0a8;
+  box-shadow: 0 0 0 6px rgba(227, 185, 138, 0.2);
 }
 
 .call-screen[data-state="listening"] .mic-rings::before {
