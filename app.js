@@ -274,7 +274,7 @@
   const birthGenderSelect = $('birth-gender');
   const profileNameInput = $('profile-name');
   const birthTimeUnknown = $('birth-time-unknown');
-  const saveCallBtn = $('btn-save-call');
+  const saveProfileBtn = $('btn-save-profile');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
   const tabButtons = Array.from(document.querySelectorAll('[data-tab]'));
   const tabPanels = {
@@ -4311,12 +4311,11 @@
         saveProfile();
       });
     }
-    /* 저장하고 바로 선녀보살에게 전화를 건다 */
-    if (saveCallBtn) {
-      saveCallBtn.addEventListener('click', () => {
+    /* 저장을 누르면 저장하고 시트만 닫는다 (통화는 사용자가 상담에서 직접 건다) */
+    if (saveProfileBtn) {
+      saveProfileBtn.addEventListener('click', () => {
         saveProfile();
         closeProfileSheet();
-        startCall();
       });
     }
     /* 년·월·달력을 바꾸면 윤달 칸과 그 달에 있는 '일'만 다시 맞춘 다음 저장한다 */
