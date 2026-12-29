@@ -14,11 +14,13 @@
   <noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=51">
+  <link rel="stylesheet" href="styles.css?v=52">
   <script src="saju-classics.js?v=1" defer></script>
   <script src="saju-cards.js?v=1" defer></script>
   <script src="motion-clips.js?v=2" defer></script>
-  <script src="app.js?v=77" defer></script>
+  <script src="gwansang-norms.js?v=1" defer></script>
+  <script src="gwansang-data.js?v=1" defer></script>
+  <script src="app.js?v=78" defer></script>
 </head>
 <body>
   <!-- Shared paint recipes for both illustration instances -->
@@ -269,6 +271,14 @@
                     </svg>
                     <span>선녀보살에게 전화</span>
                   </button>
+                  <button class="btn-gwan" id="btn-gwan-call" type="button">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M4 8.5h2.6L8 6.5h8l1.4 2H20a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V10A1.5 1.5 0 0 1 4 8.5Z"/>
+                      <circle cx="12" cy="13.5" r="3.2"/>
+                    </svg>
+                    <span>관상 보고 전화</span>
+                  </button>
+                  <p class="gwan-hint">더 자세한 상담을 원하면 지금 얼굴 사진 한 장을 찍어 보세요. 선녀보살이 관상을 함께 봐 드려요 · 사진은 저장하지 않아요.</p>
                 </div>
               </article>
 
@@ -502,6 +512,25 @@
           </div>
           <p class="profile-hint">입력한 정보는 이 브라우저에만 저장돼요</p>
           <button class="btn-sheet-done" id="btn-save-profile" type="button">저장</button>
+        </section>
+
+        <!-- 통화 전 관상: 얼굴 한 장을 찍어 기기 안에서만 보고 요약만 남긴다(사진 저장 안 함) -->
+        <section class="gwan-sheet" id="gwan-sheet" role="dialog" aria-modal="true" aria-labelledby="gwan-title" hidden>
+          <div class="gwan-card">
+            <div class="sheet-head">
+              <h2 class="sheet-title" id="gwan-title">얼굴 한 장 찍어 볼까요?</h2>
+              <button class="sheet-close" id="btn-gwan-close" type="button">닫기</button>
+            </div>
+            <p class="sheet-lead">지금 얼굴을 한 장 찍으면 선녀보살이 관상을 함께 봐요. 사진은 기기 안에서만 보고 어디에도 저장하지 않아요.</p>
+            <div class="gwan-stage">
+              <video class="gwan-video" id="gwan-video" playsinline muted aria-label="얼굴 카메라 미리보기"></video>
+              <p class="gwan-status" id="gwan-status" role="status">카메라를 준비하고 있어요…</p>
+            </div>
+            <div class="gwan-actions">
+              <button class="btn-gwan-shot" id="btn-gwan-shot" type="button">촬영하고 전화</button>
+              <button class="btn-gwan-skip" id="btn-gwan-skip" type="button">사진 없이 전화</button>
+            </div>
+          </div>
         </section>
       </section>
 

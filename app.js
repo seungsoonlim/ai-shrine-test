@@ -234,6 +234,13 @@
   const startScreen = $('screen-start');
   const callScreen = $('screen-call');
   const startBtn = $('btn-start');
+  const gwanCallBtn = $('btn-gwan-call');
+  const gwanSheet = $('gwan-sheet');
+  const gwanVideo = $('gwan-video');
+  const gwanStatus = $('gwan-status');
+  const gwanShotBtn = $('btn-gwan-shot');
+  const gwanSkipBtn = $('btn-gwan-skip');
+  const gwanCloseBtn = $('btn-gwan-close');
   const endBtn = $('btn-end');
   const statusText = $('status-text');
   const captions = $('captions');
@@ -2399,6 +2406,7 @@
       lastCallNoteForPrompt() +
       currentTimeNote() +
       guestProfileNote() +
+      gwanNote() +
       sajuReferenceNote('') +
       classicsReferenceNote('') +
       colorNote() +
@@ -2829,6 +2837,7 @@
 
     callReturnTab = activeTab;
     if (profileSheet && !profileSheet.hidden) closeProfileSheet();
+    if (gwanSheet && !gwanSheet.hidden) closeGwanSheet();
     callActive = true;
     callToken += 1;
     const token = callToken;
@@ -2888,6 +2897,7 @@
     clearNeuralPrefetch();
     endPossession();
     hideBellVideo();
+    gwanSummary = '';
     clearTransientHint();
 
     history = [];
@@ -3082,6 +3092,222 @@
       birthGenderSelect.value = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
     }
     renderProfileViews();
+  }
+
+  /* ───────────── 12.5 통화 전 관상(얼굴 한 장, 기기 안에서만·저장 안 함) ─────────────
+     gwansang-test.html와 같은 MediaPipe 얼굴 점·비율 기준을 쓴다. 사진은 어디에도 저장·전송하지 않고
+     비율에서 뽑은 한 문장 요약만 메모리에 둔다(통화 한 번 끝나면 지운다). */
+
+  const GWAN_P = Object.freeze({
+    forehead: 10, glabella: 168, noseTip: 4, subnasale: 2, chin: 152,
+    cheekL: 234, cheekR: 454, jawL: 172, jawR: 397,
+    eyeOuterL: 33, eyeInnerL: 133, eyeInnerR: 362, eyeOuterR: 263,
+    mouthL: 61, mouthR: 291,
+  });
+  const GWAN_BROW = Object.freeze([70, 63, 105, 66, 107, 300, 293, 334, 296, 336]);
+  const GWAN_EYE = Object.freeze([33, 133, 362, 263]);
+  const GWAN_FEATURES = Object.freeze({
+    '눈 간격/얼굴 폭': { 높음: '눈 사이가 넓은 편', 낮음: '눈 사이가 좁은 편' },
+    '눈 길이/얼굴 폭': { 높음: '눈매가 긴 편', 낮음: '눈매가 짧고 오밀조밀한 편' },
+    '코 길이/얼굴 세로': { 높음: '코가 긴 편', 낮음: '코가 짧은 편' },
+    '입 폭/얼굴 폭': { 높음: '입이 큰 편', 낮음: '입이 작은 편' },
+    '턱 폭/얼굴 폭': { 높음: '턱이 넓은 편', 낮음: '턱이 좁은 편' },
+    '눈썹 높이/얼굴 세로': { 높음: '눈썹이 높은 편', 낮음: '눈썹이 눈에 가까운 편' },
+  });
+  const GWAN_TYPES = Object.freeze({
+    목: { label: '목(木)형', title: '차분하고 생각이 깊어 보이는 인상' },
+    화: { label: '화(火)형', title: '표현이 살아 있고 재빠른 인상' },
+    토: { label: '토(土)형', title: '넉넉하고 믿음 가는 인상' },
+    금: { label: '금(金)형', title: '단단하고 정돈된 인상' },
+    수: { label: '수(水)형', title: '부드럽고 융통성 있는 인상' },
+  });
+
+  let gwanSummary = '';
+  let gwanStream = null;
+  let gwanLandmarkerPromise = null;
+
+  function gwanBandFor(metric, value) {
+    const norm = window.GWANSANG_NORMS && window.GWANSANG_NORMS.metrics[metric];
+    if (!norm) return '';
+    if (value < norm.p25) return '낮음';
+    if (value > norm.p75) return '높음';
+    return '보통';
+  }
+
+  function gwanFaceType(r) {
+    const shape = gwanBandFor('얼굴 세로/가로', r['얼굴 세로/가로']);
+    const jaw = gwanBandFor('턱 폭/얼굴 폭', r['턱 폭/얼굴 폭']);
+    const lower = gwanBandFor('삼정:아래', r['삼정:아래']);
+    if (shape === '높음') return '목';
+    if (shape === '낮음') return jaw === '높음' || lower === '높음' ? '토' : '수';
+    if (jaw === '높음' || lower === '높음') return '토';
+    if (jaw === '낮음') return '화';
+    return '금';
+  }
+
+  function gwanMeasure(landmarks, width, height) {
+    const px = (point) => ({ x: point.x * width, y: point.y * height });
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const p = {};
+    Object.entries(GWAN_P).forEach(([key, index]) => {
+      p[key] = px(landmarks[index]);
+    });
+    const faceWidth = dist(p.cheekL, p.cheekR);
+    const faceHeight = dist(p.forehead, p.chin);
+    const upper = dist(p.forehead, p.glabella);
+    const middle = dist(p.glabella, p.subnasale);
+    const lower = dist(p.subnasale, p.chin);
+    const total = upper + middle + lower;
+    const eyeLength = (dist(p.eyeOuterL, p.eyeInnerL) + dist(p.eyeOuterR, p.eyeInnerR)) / 2;
+    const eyeY = GWAN_EYE.reduce((sum, index) => sum + px(landmarks[index]).y, 0) / GWAN_EYE.length;
+    const browY = GWAN_BROW.reduce((sum, index) => sum + px(landmarks[index]).y, 0) / GWAN_BROW.length;
+    return {
+      '삼정:이마': (upper / total) * 100,
+      '삼정:중안': (middle / total) * 100,
+      '삼정:아래': (lower / total) * 100,
+      '얼굴 세로/가로': faceHeight / faceWidth,
+      '눈 간격/얼굴 폭': dist(p.eyeInnerL, p.eyeInnerR) / faceWidth,
+      '눈 길이/얼굴 폭': eyeLength / faceWidth,
+      '코 길이/얼굴 세로': dist(p.glabella, p.noseTip) / faceHeight,
+      '입 폭/얼굴 폭': dist(p.mouthL, p.mouthR) / faceWidth,
+      '턱 폭/얼굴 폭': dist(p.jawL, p.jawR) / faceWidth,
+      '눈썹 높이/얼굴 세로': Math.abs(eyeY - browY) / faceHeight,
+    };
+  }
+
+  function gwanSummaryFromRatios(r) {
+    const type = GWAN_TYPES[gwanFaceType(r)];
+    const sam = [['이마', r['삼정:이마']], ['중안부(눈썹~코끝)', r['삼정:중안']], ['아래(코끝~턱)', r['삼정:아래']]];
+    const top = sam.slice().sort((a, b) => b[1] - a[1])[0];
+    const notable = Object.entries(GWAN_FEATURES)
+      .map(([metric, phrases]) => {
+        const band = gwanBandFor(metric, r[metric]);
+        return band !== '보통' && phrases[band] ? phrases[band] : null;
+      })
+      .filter(Boolean)
+      .slice(0, 2);
+    const parts = [
+      `전체 인상은 '${type.title}'(${type.label})`,
+      `삼정 중 ${top[0]}가 가장 김`,
+      notable.length ? `두드러진 점은 ${notable.join(', ')}` : '비율은 전반적으로 고른 편',
+    ];
+    return `${parts.join('. ')}.`;
+  }
+
+  function gwanNote() {
+    if (!gwanSummary) return '';
+    return `\n\n[관상] 손님이 통화 전에 지금 얼굴을 한 장 찍어 보여 주었다(기기 안에서만 보고 사진은 저장하지 않았다). 기기 안에서 잰 얼굴 비율로 뽑은 가벼운 관상 요약: ${gwanSummary} 첫 이어말에서 "얼굴을 보니 …"처럼 관상 특징을 한 번만 가볍게 짚고, 성격·병·운명을 단정하지 말며 질문으로 이어 간다. 이 뒤에는 관상을 다시 꺼내지 않는다.`;
+  }
+
+  /* 얼굴 감지(MediaPipe): 필요할 때만 불러오고 한 번 불러오면 재사용한다 */
+  function getGwanLandmarker() {
+    if (!gwanLandmarkerPromise) {
+      gwanLandmarkerPromise = (async () => {
+        const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+        const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+        const options = (delegate) => ({
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+            delegate,
+          },
+          runningMode: 'IMAGE',
+          numFaces: 1,
+        });
+        try {
+          return await vision.FaceLandmarker.createFromOptions(fileset, options('GPU'));
+        } catch (error) {
+          return await vision.FaceLandmarker.createFromOptions(fileset, options('CPU'));
+        }
+      })();
+    }
+    return gwanLandmarkerPromise;
+  }
+
+  function setGwanStatus(text) {
+    if (gwanStatus) gwanStatus.textContent = text;
+  }
+
+  function stopGwanCamera() {
+    if (gwanStream) {
+      gwanStream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch (error) {
+          /* 이미 멈춘 트랙은 그대로 둔다 */
+        }
+      });
+      gwanStream = null;
+    }
+    if (gwanVideo) {
+      try {
+        gwanVideo.pause();
+      } catch (error) {
+        /* 멈출 영상이 없으면 그대로 둔다 */
+      }
+      gwanVideo.srcObject = null;
+    }
+  }
+
+  function closeGwanSheet() {
+    stopGwanCamera();
+    if (gwanSheet) gwanSheet.hidden = true;
+    if (gwanShotBtn) gwanShotBtn.disabled = false;
+  }
+
+  async function openGwanSheet() {
+    if (!gwanSheet) return;
+    gwanSheet.hidden = false;
+    if (gwanShotBtn) gwanShotBtn.disabled = true;
+    setGwanStatus('카메라를 준비하고 있어요…');
+    /* 얼굴 감지 모델은 처음에 몇 초 걸리므로 시트를 여는 동안 미리 불러 둔다 */
+    getGwanLandmarker().catch(() => {});
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setGwanStatus('이 브라우저에서는 카메라를 쓸 수 없어요. 사진 없이 전화해 주세요.');
+      return;
+    }
+    try {
+      gwanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (!gwanVideo) return;
+      gwanVideo.srcObject = gwanStream;
+      await gwanVideo.play();
+      setGwanStatus('얼굴을 화면 가운데에 맞추고 촬영을 눌러 주세요');
+      if (gwanShotBtn) gwanShotBtn.disabled = false;
+    } catch (error) {
+      setGwanStatus('카메라를 쓸 수 없어요. 사진 없이 전화해 주세요.');
+    }
+  }
+
+  async function takeGwanShot() {
+    if (!gwanVideo || !gwanVideo.videoWidth || !gwanShotBtn || gwanShotBtn.disabled) return;
+    gwanShotBtn.disabled = true;
+    setGwanStatus('얼굴을 보고 있어요…');
+    try {
+      const w = gwanVideo.videoWidth;
+      const h = gwanVideo.videoHeight;
+      const image = document.createElement('canvas');
+      image.width = w;
+      image.height = h;
+      image.getContext('2d').drawImage(gwanVideo, 0, 0, w, h);
+      const bitmap = await createImageBitmap(image);
+      const landmarker = await getGwanLandmarker();
+      const result = landmarker.detect(bitmap);
+      const landmarks = result.faceLandmarks && result.faceLandmarks[0];
+      /* 사진은 여기서 바로 버린다(저장·전송하지 않는다). 남기는 건 비율 요약 한 문장뿐 */
+      if (typeof bitmap.close === 'function') bitmap.close();
+      image.width = 0;
+      image.height = 0;
+      if (!landmarks) {
+        setGwanStatus('얼굴을 찾지 못했어요. 얼굴을 맞춘 뒤 다시 찍어 주세요.');
+        gwanShotBtn.disabled = false;
+        return;
+      }
+      gwanSummary = gwanSummaryFromRatios(gwanMeasure(landmarks, w, h));
+      closeGwanSheet();
+      startCall();
+    } catch (error) {
+      setGwanStatus('얼굴을 보지 못했어요. 다시 찍거나 사진 없이 전화해 주세요.');
+      gwanShotBtn.disabled = false;
+    }
   }
 
   /* 손님 사주를 계산해 둔다. 라이브러리가 없거나 입력이 이상하면 null */
@@ -4279,8 +4505,22 @@
       if (event.key === 'Escape' && profileSheet && !profileSheet.hidden) {
         event.preventDefault();
         closeProfileSheet();
+      } else if (event.key === 'Escape' && gwanSheet && !gwanSheet.hidden) {
+        event.preventDefault();
+        closeGwanSheet();
       }
     });
+
+    /* 관상 보고 전화: 얼굴 한 장(기기 안에서만·저장 안 함) → 통화, 사진 없이 전화도 그대로 */
+    if (gwanCallBtn) gwanCallBtn.addEventListener('click', openGwanSheet);
+    if (gwanShotBtn) gwanShotBtn.addEventListener('click', takeGwanShot);
+    if (gwanSkipBtn) {
+      gwanSkipBtn.addEventListener('click', () => {
+        closeGwanSheet();
+        startCall();
+      });
+    }
+    if (gwanCloseBtn) gwanCloseBtn.addEventListener('click', closeGwanSheet);
     /* 시트 안에서 Tab 초점이 밖으로 새지 않게 돈다 */
     if (profileSheet) {
       profileSheet.addEventListener('keydown', (event) => {
