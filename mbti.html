@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f7f6">
+  <meta name="color-scheme" content="light">
+  <title>MBTI 운세 · AI 신당</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFB24A'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%230A1128'%3E%E7%A5%9E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  </noscript>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      padding: 0 0 48px;
+      background: #f8f7f6;
+      color: #1f2430;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      line-height: 1.6;
+      word-break: keep-all;
+    }
+    .wrap { max-width: 430px; margin: 0 auto; padding: 14px 20px 0; }
+    .back {
+      display: inline-flex; align-items: center; min-height: 44px;
+      margin-left: -4px; padding: 0 10px; border-radius: 999px;
+      color: #57534e; font-size: 13px; font-weight: 600; text-decoration: none;
+    }
+    .back:hover { color: #1c1917; }
+    :focus-visible { outline: 2px solid #c7821c; outline-offset: 2px; }
+    h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
+    .lead { margin: 8px 0 0; font-size: 14px; color: #57534e; }
+    .today { margin: 10px 0 0; font-size: 12.5px; font-weight: 600; color: #8a4f0a; }
+    .chips {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .chip {
+      min-height: 44px; padding: 0 4px; border: 1px solid #e7e5e4; border-radius: 999px;
+      background: #ffffff; color: #44403c; font: inherit; font-size: 13px; font-weight: 600;
+      letter-spacing: 0.01em; white-space: nowrap; cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }
+    .chip:hover { border-color: #c7821c; color: #1c1917; }
+    .chip[aria-pressed="true"] { border-color: #c7821c; background: #fdf6ea; color: #8a4f0a; font-weight: 700; }
+    .result { margin-top: 18px; }
+    .empty {
+      margin: 0; padding: 22px 16px; border: 1px dashed #d6d3d1; border-radius: 16px;
+      text-align: center; font-size: 13.5px; color: #6b6660; background: #faf9f7;
+    }
+    .card {
+      padding: 18px 16px 16px; border: 1px solid #e7e5e4; border-radius: 16px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .kicker { margin: 0; font-size: 12.5px; font-weight: 700; color: #8a4f0a; }
+    .tone { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .tone-good { background: #fdf6ea; color: #8a4f0a; }
+    .tone-mid { background: #f1efec; color: #57534e; }
+    .tone-care { background: #fef2f2; color: #b91c1c; }
+    .card-title { margin: 10px 0 0; font-size: 20px; font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; color: #0f172a; }
+    .summary { margin: 8px 0 0; font-size: 14px; line-height: 1.7; color: #44403c; }
+    .rows { margin: 14px 0 0; padding: 0; border-top: 1px solid #f0ede9; }
+    .row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0ede9; }
+    .row dt { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.7; color: #6b6660; }
+    .row dd { margin: 0; font-size: 13.5px; line-height: 1.65; color: #44403c; }
+    .tip { margin: 14px 0 0; padding: 11px 12px; border-radius: 12px; background: #faf9f7; }
+    .tip span { display: block; font-size: 12px; font-weight: 600; color: #6b6660; }
+    .tip b { display: block; margin-top: 2px; font-size: 14px; font-weight: 600; line-height: 1.55; color: #0f172a; }
+    .meta { margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: #6b6660; }
+    .cta {
+      display: flex; align-items: center; justify-content: center; min-height: 46px;
+      margin-top: 14px; padding: 0 16px; border: 1px solid #141413; border-radius: 999px;
+      background: #141413; color: #faf9f5; font-size: 13.5px; font-weight: 600;
+      text-decoration: none; text-align: center;
+    }
+    .cta:hover { background: #2b2a27; }
+    .note { margin: 14px 2px 0; font-size: 12.5px; line-height: 1.6; color: #6b6660; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="index.html">← AI 신당으로</a>
+    <h1>MBTI 운세</h1>
+    <p class="lead">내 성격 유형을 고르면 오늘의 기운을 가볍게 짚어 드려요. 날짜가 바뀌면 풀이도 새로 바뀌어요.</p>
+    <p class="today" id="today"></p>
+
+    <div class="chips" id="chips" role="group" aria-label="MBTI 유형 고르기"></div>
+
+    <div class="result" id="result" aria-live="polite">
+      <p class="empty" id="empty">유형을 고르면 오늘의 기운이 여기 나와요.</p>
+    </div>
+
+    <p class="note">MBTI는 운세가 아니라 사람의 성격 선호를 나타내는 검사예요. 이 페이지는 16유형에 널리 알려진 이미지를 빌려 날짜마다 문구를 돌려 읽는 재미용 오락이며, 공식 검사 기관과 무관하고 성격·운명을 단정하지 않아요.</p>
+  </div>
+
+  <script src="mbti-data.js?v=1"></script>
+  <script>
+    (function () {
+      const data = window.MBTI_DATA;
+      const chipsEl = document.getElementById('chips');
+      const resultEl = document.getElementById('result');
+      const todayEl = document.getElementById('today');
+      if (!data || !chipsEl || !resultEl) return;
+
+      const ORDER = data.order;
+      const TYPES = data.types;
+      const TONES = data.tones;
+      const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+      /* 무난한 날을 조금 더 자주, 좋은 날·조심할 날은 비슷한 비율로 */
+      const TONE_KEYS = ['good', 'mid', 'mid', 'care'];
+
+      /* 날짜 씨앗으로 고르는 작은 해시(같은 날 같은 유형은 늘 같은 문구) */
+      function hash(a, b, salt) {
+        let x = (Math.imul(a, 374761393) + Math.imul(b + 1, 668265263) + Math.imul(salt + 1, 2246822519)) >>> 0;
+        x = Math.imul(x ^ (x >>> 13), 1274126177) >>> 0;
+        return (x ^ (x >>> 16)) >>> 0;
+      }
+
+      function pick(list, seed) {
+        if (!Array.isArray(list) || !list.length) return '';
+        return list[seed % list.length];
+      }
+
+      function todayInfo() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = now.getMonth() + 1;
+        const d = now.getDate();
+        const jdn = Math.floor(Date.UTC(y, m - 1, d) / 86400000) + 2440588;
+        return { jdn, label: `${m}월 ${d}일 ${WEEKDAYS[now.getDay()]}요일` };
+      }
+
+      function renderToday() {
+        if (todayEl) todayEl.textContent = `오늘 · ${todayInfo().label}`;
+      }
+
+      function makeChips() {
+        chipsEl.replaceChildren(...ORDER.map((key) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chip';
+          b.textContent = key;
+          b.dataset.type = key;
+          b.setAttribute('aria-pressed', 'false');
+          b.addEventListener('click', () => show(key));
+          return b;
+        }));
+      }
+
+      function markChip(key) {
+        chipsEl.querySelectorAll('.chip').forEach((chip) => {
+          chip.setAttribute('aria-pressed', String(chip.dataset.type === key));
+        });
+      }
+
+      function show(key) {
+        const type = TYPES[key];
+        if (!type) return;
+        markChip(key);
+        const { jdn, label } = todayInfo();
+        const index = ORDER.indexOf(key);
+        /* 유형이 16개라 좋은 날·무난한 날·조심할 날이 고루 돌아가게 유형 순서로 돌린다 */
+        const toneKey = TONE_KEYS[(hash(jdn, 0, 1) + index) % TONE_KEYS.length];
+        const pool = TONES[toneKey];
+        /* 같은 날 유형끼리 제목이 몰리지 않게 유형 순서만큼 문구를 돌린다 */
+        const field = (name, salt) => pick(pool[name], hash(jdn, 0, salt) + index * 2);
+
+        const card = document.createElement('article');
+        card.className = 'card';
+
+        const head = document.createElement('div');
+        head.className = 'card-head';
+        const kicker = document.createElement('p');
+        kicker.className = 'kicker';
+        kicker.textContent = `${label} · ${key}`;
+        const tone = document.createElement('span');
+        tone.className = `tone tone-${pool.className}`;
+        tone.textContent = pool.label;
+        head.append(kicker, tone);
+
+        const title = document.createElement('h2');
+        title.className = 'card-title';
+        title.textContent = field('lead', 2);
+
+        const summary = document.createElement('p');
+        summary.className = 'summary';
+        summary.textContent = `${key} 유형은 ${type.title}. ${field('flow', 3)}`;
+
+        const rows = document.createElement('dl');
+        rows.className = 'rows';
+        const items = [
+          ['일·공부', field('work', 4)],
+          ['사람·관계', field('people', 5)],
+          ['돈·소비', field('money', 6)],
+        ];
+        items.forEach(([labelText, text]) => {
+          const row = document.createElement('div');
+          row.className = 'row';
+          const dt = document.createElement('dt');
+          dt.textContent = labelText;
+          const dd = document.createElement('dd');
+          dd.textContent = text;
+          row.append(dt, dd);
+          rows.append(row);
+        });
+
+        const tip = document.createElement('p');
+        tip.className = 'tip';
+        const tipLabel = document.createElement('span');
+        tipLabel.textContent = '오늘의 한마디';
+        const tipText = document.createElement('b');
+        tipText.textContent = field('tip', 7);
+        tip.append(tipLabel, tipText);
+
+        const meta = document.createElement('p');
+        meta.className = 'meta';
+        meta.textContent = `${type.axes} · 재미로 보는 16유형 오락`;
+
+        const cta = document.createElement('a');
+        cta.className = 'cta';
+        cta.href = 'index.html#consult';
+        cta.textContent = '더 깊게 보고 싶다면 · 선녀보살에게 전화';
+
+        card.append(head, title, summary, rows, tip, meta, cta);
+        resultEl.replaceChildren(card);
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        resultEl.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+      }
+
+      renderToday();
+      makeChips();
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') renderToday();
+      });
+    })();
+  </script>
+</body>
+</html>
