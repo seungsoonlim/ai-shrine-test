@@ -153,6 +153,8 @@
     '- 호칭은 "자네" 또는 "손님". 차분한 표준어. "허허", "그렇지", "음" 같은 추임새는 가끔만 쓴다.',
     '- 어려운 용어(자원오행·소리오행·사격·81수리)는 쉬운 말로 바로 풀어 말한다.',
     '- 이모지·괄호 연출·표 기호 금지. 한자는 "빛날 현"처럼 뜻과 소리로 풀어 읽는다.',
+    '- 받아쓰기 오류: 손님이 "계명"이라고 말했어도 이름을 바꾸는 문맥이면 "개명(이름 바꾸기)"으로 이해해 답하라. "계명"을 이름 중간 글자라는 뜻으로 풀지 않는다.',
+    '- 사주 간지 이름("신해연주", "계사월주", "임인일주" 등)은 그대로 나열하지 말고 "물 기운이 센 해"처럼 쉬운 말로 풀어 말한다. 생년월일·사주를 길게 읊지 않는다.',
     '- 통화 중 손님이 말한 성씨·원하는 뜻·피할 글자를 다시 언급한다.',
     '- "이 이름을 쓰면 반드시 성공한다", "이름이 운명을 바꾼다" 같은 단정·보장 금지.',
     '- 부적·굿·개명 대행 같은 유료 의식 권유 금지.',
@@ -208,7 +210,7 @@
       fields: '이름 · 한자 · 오행',
       line: '이름 한 글자에 담긴 뜻과 기운을 차분히 풀어 드려요.',
       prompt: JAKMYEONG_SYSTEM_PROMPT,
-      promptVersion: 'v0',
+      promptVersion: 'v1',
       openers: [
         '어서 오시게. 나는 이름 한 글자 한 글자의 뜻을 보는 작명 선생이라 하네.',
         '어서 오시게. 이름 하나가 평생을 부르는 법이지.',
@@ -782,12 +784,12 @@
 
     add(head, 'head.webp', [246, 243, 267, 422], 'rig-head-base').fetchPriority = 'high';
     ['calm', 'laugh', 'worry', 'surprise', 'stern', 'playful', 'blink'].forEach((emotion) => {
-      add(head, `face-${emotion}.webp`, [246, 392, 282, 132], `rig-jm-face rig-jm-face-${emotion}`);
+      add(head, `face-${emotion}.webp`, [276, 405, 198, 118], `rig-jm-face rig-jm-face-${emotion}`);
     });
     /* 기존 입 파츠 이름(small·mid·wide·o·u·smile·closed)에 작명 선생 입 모양을 맞춰 끼운다 */
     [['closed', 'closed'], ['small', 'half'], ['mid', 'e'], ['wide', 'i'], ['o', 'o'], ['u', 'u'], ['smile', 'smile']]
       .forEach(([shape, file]) => {
-        add(head, `mouth-${file}.webp`, [290, 516, 190, 146], `rig-mouth rig-mouth-${shape}`);
+        add(head, `mouth-${file}.webp`, [318, 532, 144, 76], `rig-mouth rig-mouth-${shape}`);
       });
 
     el.dataset.brows = rigExpression.brows;
@@ -2344,6 +2346,9 @@
   function lotteryAnswerFor(text) {
     const source = text || '';
     if (!/(복권|로또)/.test(source)) return null;
+    if (!getActiveCharacter().hasBell) {
+      return '복권 번호는 점으로 찍지 않네. 재미삼아 조금만 하고, 실제로 바라는 일에 힘을 쏟는 게 낫지. 무슨 일로 왔는가?';
+    }
     const answer = LOTTERY_ANSWERS[Math.floor(Math.random() * LOTTERY_ANSWERS.length)];
     return answer.replace('{t}', pickInterjection());
   }
@@ -2375,13 +2380,13 @@
     }).format(now);
 
     const parts = [];
-    if (asksName) parts.push('내 이름은 선녀보살이네');
+    if (asksName) parts.push(`내 이름은 ${getActiveCharacter().name}이네`);
     if (asksTime) parts.push(`지금은 ${dateText} ${timeText}일세`);
     return `${pickInterjection()}, ${parts.join('. ')}. ${pickAskCloser()}`;
   }
 
   /* 이미 나간 인사를 모델이 따라 말하면 잘라 낸다 */
-  const GREETING_ECHO = /^(?:…\s*)?(?:어허[,.]?\s*)?(?:어서\s*오게|선녀보살(?:이야|이지|이네)|벌써\s*어깨에|무슨\s*일로\s*왔는지\s*말해\s*보게)/;
+  const GREETING_ECHO = /^(?:…\s*)?(?:어허[,.]?\s*)?(?:어서\s*오(?:시)?게|(?:선녀보살|작명\s*선생)(?:이야|이지|이네)|벌써\s*어깨에|무슨\s*일로\s*왔는지\s*말해\s*보게)/;
   function stripGreetingEcho(text) {
     let out = text.trim();
     let guard = 0;
@@ -2696,6 +2701,8 @@
   }
 
   function startUserTurn(text) {
+    /* 작명 선생: 받아쓰기가 '개명'을 '계명'으로 적는 일이 잦아 바로잡는다 */
+    if (activeCharacterId === 'jakmyeong') text = String(text || '').replace(/계명/g, '개명');
     greetingPending = false;
     clearNeuralPrefetch();
     captions.classList.remove('is-interim');
@@ -4371,7 +4378,10 @@
 
   /* 한 번의 주고받기(또는 오류)를 기록한다. 저장이 안 되어도 대화는 계속되어야 하므로 조용히 넘어간다 */
   function appendConversationLog(entry) {
-    const record = Object.assign({ at: new Date().toISOString(), session: callSessionId }, entry);
+    const record = Object.assign(
+      { at: new Date().toISOString(), session: callSessionId, character: getActiveCharacter().name },
+      entry,
+    );
     try {
       const list = readConversationLog();
       list.push(record);
@@ -4403,7 +4413,7 @@
         lines.push(`===== 통화 ${formatLogTime(entry.session)} =====`);
       }
       lines.push(`[${formatLogTime(entry.at)}] 나: ${entry.user || ''}`);
-      if (entry.answer) lines.push(`선녀보살: ${entry.answer}`);
+      if (entry.answer) lines.push(`${entry.character || '선녀보살'}: ${entry.answer}`);
       if (entry.safety && entry.safety !== 'none') lines.push(`(안전 표시: ${entry.safety})`);
       if (entry.source) lines.push(`(경로: ${entry.source}${entry.prompt ? ` · 프롬프트 ${entry.prompt}` : ''})`);
       if (entry.error) lines.push(`(오류: ${entry.error})`);
@@ -5330,7 +5340,7 @@
           item.append(makeEl('p', 'record-text', `나: ${entry.user}`));
         }
         if (entry.answer) {
-          item.append(makeEl('p', 'record-text', `선녀보살: ${entry.answer}`));
+          item.append(makeEl('p', 'record-text', `${entry.character || '선녀보살'}: ${entry.answer}`));
         } else if (entry.error) {
           item.append(makeEl('p', 'record-text is-error', '이 말에는 답을 받지 못했어요.'));
         }
