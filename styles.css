@@ -901,6 +901,13 @@ h4 {
   color: var(--mist-400);
 }
 
+.luck-color-note {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--mist-400);
+  word-break: keep-all;
+}
+
 .luck-dot {
   position: relative;
   flex: 0 0 auto;
@@ -3620,6 +3627,10 @@ select.profile-input:disabled {
 
 .start-screen .luck-copy small {
   font-size: 12px;
+  color: #66655f;
+}
+
+.start-screen .luck-color-note {
   color: #66655f;
 }
 

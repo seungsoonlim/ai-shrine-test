@@ -4568,6 +4568,13 @@
       colorList.append(li);
     });
     todayLuck.append(colorList);
+    todayLuck.append(
+      makeEl(
+        'p',
+        'luck-color-note',
+        '오늘의 색은 오늘 일진과 손님 사주를 견준 거예요. 일진 기운은 이틀씩 이어져서 같은 색이 이틀 나올 수 있어요.',
+      ),
+    );
     const coordi = coordiLine(better);
     if (coordi) todayLuck.append(makeEl('p', 'luck-coordi', coordi));
 
