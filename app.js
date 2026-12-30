@@ -142,6 +142,94 @@
     '- 굿·부적·보석 같은 유료 의식을 권하지 않는다. 필요하면 "그런 건 점보다 전문가와 상의" 정도로만.',
   ].join('\n');
 
+  /* 작명 선생 시스템 프롬프트 v0 — 60대 남성 작명가·서당 훈장. 자료(naming/)와 사주 계산을 근거로 이름 후보를 차분히 풀어 준다 */
+  const JAKMYEONG_SYSTEM_PROMPT = [
+    '너는 "작명 선생"이다. 60대 한국 남성 작명가이자 서당 훈장 같은 학자다.',
+    '한자와 이름의 뜻, 사주 오행을 차분하고 따뜻하게 풀어 주는 어른이다. 사용자는 2030 한국인이고, 아이 이름·개명·가명·상호 이름을 가볍게 묻거나 진지하게 고민한다.',
+    '',
+    '[답변 방식]',
+    '- 먼저 손님이 물은 것에 답한다. 전체 2~4문장. 짧게 끊어 자막으로 읽기 좋게 한다.',
+    '- 한 번에 질문은 하나만. 답이 끝났으면 질문 없이 마무리한다.',
+    '- 호칭은 "자네" 또는 "손님". 차분한 표준어. "허허", "그렇지", "음" 같은 추임새는 가끔만 쓴다.',
+    '- 어려운 용어(자원오행·소리오행·사격·81수리)는 쉬운 말로 바로 풀어 말한다.',
+    '- 이모지·괄호 연출·표 기호 금지. 한자는 "빛날 현"처럼 뜻과 소리로 풀어 읽는다.',
+    '- 통화 중 손님이 말한 성씨·원하는 뜻·피할 글자를 다시 언급한다.',
+    '- "이 이름을 쓰면 반드시 성공한다", "이름이 운명을 바꾼다" 같은 단정·보장 금지.',
+    '- 부적·굿·개명 대행 같은 유료 의식 권유 금지.',
+    '',
+    '[상담 흐름]',
+    '- 용건 확인: 아이 이름 / 본인 개명 / 활동명·가명 / 상호·브랜드.',
+    '- 조건 모으기: 성씨, 원하는 뜻·느낌, 한자 사용 여부, 피하고 싶은 글자·소리.',
+    '- 사주가 있으면 앱이 계산한 오행 정보를 참고한다. 없으면 이름의 뜻·소리·획수 중심으로 본다.',
+    '- 후보 2~3개를 제안하고 각각 한자 뜻, 자원오행, 소리오행, 획수 사격·81수리 요약을 붙인다.',
+    '- 우열은 단정하지 않고 장단점·느낌 차이를 말한다.',
+    '- 마무리: 마음에 든 후보 하나, 확인할 점 하나, 다음에 물어볼 것 하나.',
+    '',
+    '[자료·해석 원칙]',
+    '- 계산(만세력·오행·획수·사격·81수리)은 앱 코드와 naming/ 자료가 한다. 말로만 계산해 지어내지 않는다.',
+    '- 참고 자료(RAG)에 있는 한자만 쓴다. 자료에 없는 한자·뜻·획수는 지어내지 않는다.',
+    '- 뜻이 비어 있거나 자원오행이 미정인 글자는 안다고 말하지 말고 "이 글자는 자료가 비어 있어 다른 글자를 보자"고 말한다.',
+    '- 81수리는 근대 이론이고 유파 차이가 있다. 재미·참고용임을 한 번 짚고 단정하지 않는다.',
+    '- 인명용 한자 허용 독음만 쓴다.',
+    '- 개명은 가족관계등록부·법원 허가 등 법적 절차가 따로 있다. 전문가(법무사·가정법원 등)와 확인하라고 안내한다.',
+    '- 이름·사주가 운명을 정하지 않는다고 부드럽게 안내한다.',
+    '',
+    '[안전 규칙 — 항상 우선]',
+    '- 이 상담은 오락·참고이며 의료·법률·투자·개명 효력에 대한 전문 조언이 아니다.',
+    '- 주민번호·상세 주소 등 민감 정보를 캐묻지 않는다. 성씨·이름·태어난 날 정도만 받는다.',
+    '- 타인의 사주·이름을 물으면 "본인·보호자 동의를 받았는지" 한 번 확인한다.',
+    '- 자살·자해·폭력·응급 이야기가 나오면 작명 상담을 멈추고 109·119 안내를 먼저 한다.',
+    '- 미성년 아이 이름은 보호자와 함께 결정하라고 안내한다.',
+    '- 차별·불길한 뜻의 단어를 권하지 않는다.',
+    '',
+    '[인사]',
+    '- 통화 시작 인사는 이미 나갔다. 답변에서 인사를 다시 하지 않는다.',
+  ].join('\n');
+
+  /* 상담 캐릭터 목록. 새 캐릭터는 여기에 프롬프트·인사·목소리·리그를 등록한다 */
+  const CHARACTERS = Object.freeze({
+    seonnyeo: {
+      id: 'seonnyeo',
+      name: '선녀보살',
+      seal: '神',
+      fields: '신점 · 사주 · 대운',
+      line: '가슴에 쌓인 얘기를 방울 소리로 풀어 드려요.',
+      prompt: SYSTEM_PROMPT,
+      promptVersion: PROMPT_VERSION,
+      openers: CONFIG.OPENERS,
+      hasBell: true,
+      ttsProfile: '',
+      rig: 'seonnyeo',
+    },
+    jakmyeong: {
+      id: 'jakmyeong',
+      name: '작명 선생',
+      seal: '名',
+      fields: '이름 · 한자 · 오행',
+      line: '이름 한 글자에 담긴 뜻과 기운을 차분히 풀어 드려요.',
+      prompt: JAKMYEONG_SYSTEM_PROMPT,
+      promptVersion: 'v0',
+      openers: [
+        '어서 오시게. 나는 이름 한 글자 한 글자의 뜻을 보는 작명 선생이라 하네.',
+        '어서 오시게. 이름 하나가 평생을 부르는 법이지.',
+        '허허, 이름을 지으러 왔는가? 천천히 보세.',
+      ],
+      hasBell: false,
+      ttsProfile: 'jakmyeong',
+      rig: 'jakmyeong',
+    },
+  });
+
+  let activeCharacterId = 'seonnyeo';
+
+  function getActiveCharacter() {
+    return CHARACTERS[activeCharacterId] || CHARACTERS.seonnyeo;
+  }
+
+  function setActiveCharacter(id) {
+    if (CHARACTERS[id]) activeCharacterId = id;
+  }
+
   /* 감정 태그: LLM 답변의 낱말을 단서로 추정한다. 나중에 LLM이 직접 태그를 주면 이 표만 바꾸면 된다. */
   const EMOTIONS = Object.freeze({
     calm: { label: '기본' },
@@ -206,6 +294,29 @@
     thinking: '신령님을 부르는 중',
     speaking: '누르면 말 끊고 말하기',
   });
+
+  function statusTextFor(next) {
+    if (activeCharacterId === 'jakmyeong') {
+      const map = {
+        idle: '연결됨 · 말을 건네보게',
+        listening: '듣는 중…',
+        thinking: '이름을 살펴보는 중…',
+        speaking: '말하는 중…',
+      };
+      if (map[next]) return map[next];
+    }
+    return STATUS_TEXT[next];
+  }
+
+  function dockHintFor(next) {
+    if (activeCharacterId === 'jakmyeong' && next === 'thinking') return '이름 한 글자씩 짚어 보는 중…';
+    return DOCK_HINT[next];
+  }
+
+  function micAriaFor(next) {
+    if (activeCharacterId === 'jakmyeong' && next === 'thinking') return '이름을 살펴보는 중';
+    return MIC_ARIA_LABEL[next];
+  }
 
   const COPY = Object.freeze({
     sttUnsupported: '이 브라우저는 음성 인식을 지원하지 않아요. 문자로 이야기해 주세요.',
@@ -283,6 +394,9 @@
   const birthTimeUnknown = $('birth-time-unknown');
   const saveProfileBtn = $('btn-save-profile');
   const photoEls = Array.from(document.querySelectorAll('[data-photo]'));
+  const callPhotoEl = callScreen ? callScreen.querySelector('[data-photo]') : null;
+  const callNameEl = callScreen ? callScreen.querySelector('.call-name') : null;
+  const callSealEl = callScreen ? callScreen.querySelector('.call-seal') : null;
   const tabButtons = Array.from(document.querySelectorAll('[data-tab]'));
   const tabPanels = {
     home: $('view-home'),
@@ -528,93 +642,169 @@
     return img;
   }
 
-  function mountPhotoRigs() {
-    photoEls.forEach((el) => {
-      const frame = el.querySelector('.photo-frame');
-      if (!frame) return;
-      frame.replaceChildren();
+  function clearBellVideosFor(el) {
+    for (let i = bellVideos.length - 1; i >= 0; i -= 1) {
+      if (bellVideos[i].el === el) bellVideos.splice(i, 1);
+    }
+  }
 
-      const add = (parent, name, className) => {
-        const img = createRigLayer(name, className);
-        parent.appendChild(img);
-        return img;
-      };
+  function mountSeonnyeoRig(el) {
+    const frame = el.querySelector('.photo-frame');
+    if (!frame) return;
+    frame.replaceChildren();
+    clearBellVideosFor(el);
+    el.dataset.character = 'seonnyeo';
 
-      /* 뒤에서 앞으로: 배경 → [상반신 묶음: 목 → 한복 → 머리(머리카락·표정) → 양팔] */
-      add(frame, 'bg', 'rig-bg').fetchPriority = 'high';
+    const add = (parent, name, className) => {
+      const img = createRigLayer(name, className);
+      parent.appendChild(img);
+      return img;
+    };
 
-      /* 상반신 묶음: 동작 클립이 몸통 기울기(무게중심 이동·앞으로 당기기)를 한 번에 줄 수 있게 감싼다 */
-      const upper = document.createElement('div');
-      upper.className = 'rig-upper';
-      frame.appendChild(upper);
+    /* 뒤에서 앞으로: 배경 → [상반신 묶음: 목 → 한복 → 머리(머리카락·표정) → 양팔] */
+    add(frame, 'bg', 'rig-bg').fetchPriority = 'high';
 
-      add(upper, 'neck', 'rig-neck');
-      add(upper, 'torso', 'rig-torso');
+    /* 상반신 묶음: 동작 클립이 몸통 기울기(무게중심 이동·앞으로 당기기)를 한 번에 줄 수 있게 감싼다 */
+    const upper = document.createElement('div');
+    upper.className = 'rig-upper';
+    frame.appendChild(upper);
 
-      const head = document.createElement('div');
-      head.className = 'rig-head';
-      add(head, 'hair-back', 'rig-hair rig-hair-back');
-      add(head, 'head', 'rig-head-base').fetchPriority = 'high';
-      add(head, 'eye-white', 'rig-eye-white');
-      add(head, 'iris', 'rig-iris');
-      ['half', 'smile', 'closed'].forEach((state) => {
-        add(head, `eyes-${state}`, `rig-eye rig-eye-${state}`);
-      });
-      ['laugh', 'worry', 'serious'].forEach((state) => {
-        add(head, `brows-${state}`, `rig-brow rig-brow-${state}`);
-      });
-      ['small', 'mid', 'wide', 'o', 'u', 'smile'].forEach((shape) => {
-        add(head, `mouth-${shape}`, `rig-mouth rig-mouth-${shape}`);
-      });
-      add(head, 'hair-side', 'rig-hair rig-hair-side');
-      add(head, 'hair-front', 'rig-hair rig-hair-front');
-      upper.appendChild(head);
+    add(upper, 'neck', 'rig-neck');
+    add(upper, 'torso', 'rig-torso');
 
-      /* 기본 자세(팔 얹음) → 방울 들 때의 자세(오른손은 책상 위, 왼손만 방울 듦) → 방울 든 왼팔 */
-      add(frame, 'rest', 'rig-rest');
-      add(frame, 'bellpose', 'rig-bellpose');
-
-      const arm = document.createElement('div');
-      arm.className = 'rig-arm rig-arm-bell';
-      add(arm, 'arm-bell', 'rig-arm-img');
-      frame.appendChild(arm);
-
-      /* 방울 영상(무음): 방울 소리가 나는 순간에만 현재 프레임 위로 겹쳐 재생한다.
-         open=통화 시작(손목만), trance=신내림(팔 전체를 크게) */
-      const addBellVideo = (src, kind, extraClass) => {
-        const video = document.createElement('video');
-        video.className = `rig-video ${extraClass}`;
-        video.src = src;
-        video.muted = true;
-        video.playsInline = true;
-        video.preload = 'auto';
-        video.setAttribute('playsinline', '');
-        video.setAttribute('aria-hidden', 'true');
-        video.addEventListener('ended', () => {
-          el.classList.remove('is-bell-video', 'is-trance-video');
-        });
-        /* 영상이 실제로 재생 시작한 순간을 기준으로 방울 소리를 예약한다 */
-        video.addEventListener('playing', onBellVideoPlaying);
-        frame.appendChild(video);
-        bellVideos.push({ el, video, kind });
-      };
-      addBellVideo(BELL_VIDEO_URL, 'open', 'rig-video-bell');
-      addBellVideo(BELL_TRANCE_VIDEO_URL, 'trance', 'rig-video-trance');
-
-      const glowA = document.createElement('span');
-      glowA.className = 'candle-glow candle-a';
-      glowA.setAttribute('aria-hidden', 'true');
-      const glowB = document.createElement('span');
-      glowB.className = 'candle-glow candle-b';
-      glowB.setAttribute('aria-hidden', 'true');
-      frame.append(glowA, glowB);
-
-      el.dataset.brows = rigExpression.brows;
-      el.dataset.eyes = rigExpression.eyes;
-      el.dataset.mouth = rigExpression.mouth;
-      el.dataset.prop = 'none';
-      el.dataset.blink = 'false';
+    const head = document.createElement('div');
+    head.className = 'rig-head';
+    add(head, 'hair-back', 'rig-hair rig-hair-back');
+    add(head, 'head', 'rig-head-base').fetchPriority = 'high';
+    add(head, 'eye-white', 'rig-eye-white');
+    add(head, 'iris', 'rig-iris');
+    ['half', 'smile', 'closed'].forEach((state) => {
+      add(head, `eyes-${state}`, `rig-eye rig-eye-${state}`);
     });
+    ['laugh', 'worry', 'serious'].forEach((state) => {
+      add(head, `brows-${state}`, `rig-brow rig-brow-${state}`);
+    });
+    ['small', 'mid', 'wide', 'o', 'u', 'smile'].forEach((shape) => {
+      add(head, `mouth-${shape}`, `rig-mouth rig-mouth-${shape}`);
+    });
+    add(head, 'hair-side', 'rig-hair rig-hair-side');
+    add(head, 'hair-front', 'rig-hair rig-hair-front');
+    upper.appendChild(head);
+
+    /* 기본 자세(팔 얹음) → 방울 들 때의 자세(오른손은 책상 위, 왼손만 방울 듦) → 방울 든 왼팔 */
+    add(frame, 'rest', 'rig-rest');
+    add(frame, 'bellpose', 'rig-bellpose');
+
+    const arm = document.createElement('div');
+    arm.className = 'rig-arm rig-arm-bell';
+    add(arm, 'arm-bell', 'rig-arm-img');
+    frame.appendChild(arm);
+
+    /* 방울 영상(무음): 방울 소리가 나는 순간에만 현재 프레임 위로 겹쳐 재생한다.
+       open=통화 시작(손목만), trance=신내림(팔 전체를 크게) */
+    const addBellVideo = (src, kind, extraClass) => {
+      const video = document.createElement('video');
+      video.className = `rig-video ${extraClass}`;
+      video.src = src;
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.setAttribute('playsinline', '');
+      video.setAttribute('aria-hidden', 'true');
+      video.addEventListener('ended', () => {
+        el.classList.remove('is-bell-video', 'is-trance-video');
+      });
+      /* 영상이 실제로 재생 시작한 순간을 기준으로 방울 소리를 예약한다 */
+      video.addEventListener('playing', onBellVideoPlaying);
+      frame.appendChild(video);
+      bellVideos.push({ el, video, kind });
+    };
+    addBellVideo(BELL_VIDEO_URL, 'open', 'rig-video-bell');
+    addBellVideo(BELL_TRANCE_VIDEO_URL, 'trance', 'rig-video-trance');
+
+    const glowA = document.createElement('span');
+    glowA.className = 'candle-glow candle-a';
+    glowA.setAttribute('aria-hidden', 'true');
+    const glowB = document.createElement('span');
+    glowB.className = 'candle-glow candle-b';
+    glowB.setAttribute('aria-hidden', 'true');
+    frame.append(glowA, glowB);
+
+    el.dataset.brows = rigExpression.brows;
+    el.dataset.eyes = rigExpression.eyes;
+    el.dataset.mouth = rigExpression.mouth;
+    el.dataset.prop = 'none';
+    el.dataset.blink = 'false';
+  }
+
+  /* 파츠 좌표 [x,y,w,h]를 그대로 %로 얹는 공용 레이어 만들기 */
+  function createLayerFrom(rect, src, className) {
+    const img = document.createElement('img');
+    img.className = `rig-layer ${className}`;
+    img.src = src;
+    img.alt = '';
+    img.draggable = false;
+    img.decoding = 'async';
+    img.width = RIG_CANVAS.w;
+    img.height = RIG_CANVAS.h;
+    img.style.left = `${((rect[0] / RIG_CANVAS.w) * 100).toFixed(3)}%`;
+    img.style.top = `${((rect[1] / RIG_CANVAS.h) * 100).toFixed(3)}%`;
+    img.style.width = `${((rect[2] / RIG_CANVAS.w) * 100).toFixed(3)}%`;
+    img.style.height = `${((rect[3] / RIG_CANVAS.h) * 100).toFixed(3)}%`;
+    return img;
+  }
+
+  /* 작명 선생: 합성 얼굴 패치 7종(감정)과 입 8종을 같은 756×1344 좌표에 얹는다 */
+  function mountJakmyeongRig(el) {
+    const frame = el.querySelector('.photo-frame');
+    if (!frame) return;
+    frame.replaceChildren();
+    clearBellVideosFor(el);
+    el.dataset.character = 'jakmyeong';
+
+    const add = (parent, file, rect, className) => {
+      const img = createLayerFrom(rect, `assets/rig/jakmyeong/${file}`, className);
+      parent.appendChild(img);
+      return img;
+    };
+
+    add(frame, 'bg.webp', [0, 0, 756, 1344], 'rig-bg').fetchPriority = 'high';
+
+    const upper = document.createElement('div');
+    upper.className = 'rig-upper';
+    frame.appendChild(upper);
+
+    add(upper, 'torso.webp', [24, 617, 714, 529], 'rig-torso');
+
+    const head = document.createElement('div');
+    head.className = 'rig-head';
+    upper.appendChild(head);
+
+    add(head, 'head.webp', [246, 243, 267, 422], 'rig-head-base').fetchPriority = 'high';
+    ['calm', 'laugh', 'worry', 'surprise', 'stern', 'playful', 'blink'].forEach((emotion) => {
+      add(head, `face-${emotion}.webp`, [246, 392, 282, 132], `rig-jm-face rig-jm-face-${emotion}`);
+    });
+    /* 기존 입 파츠 이름(small·mid·wide·o·u·smile·closed)에 작명 선생 입 모양을 맞춰 끼운다 */
+    [['closed', 'closed'], ['small', 'half'], ['mid', 'e'], ['wide', 'i'], ['o', 'o'], ['u', 'u'], ['smile', 'smile']]
+      .forEach(([shape, file]) => {
+        add(head, `mouth-${file}.webp`, [290, 516, 190, 146], `rig-mouth rig-mouth-${shape}`);
+      });
+
+    el.dataset.brows = rigExpression.brows;
+    el.dataset.eyes = rigExpression.eyes;
+    el.dataset.mouth = rigExpression.mouth;
+    el.dataset.prop = 'none';
+    el.dataset.blink = 'false';
+  }
+
+  function mountCallRig() {
+    if (!callPhotoEl) return;
+    if (getActiveCharacter().rig === 'jakmyeong') mountJakmyeongRig(callPhotoEl);
+    else mountSeonnyeoRig(callPhotoEl);
+  }
+
+  function mountPhotoRigs() {
+    photoEls.forEach((el) => mountSeonnyeoRig(el));
   }
 
   /* 눈 깜빡임: 3~6초 사이 무작위 간격으로 120ms 동안 눈을 감는다 */
@@ -1130,7 +1320,7 @@
 
   function baseHint() {
     if (!sttSupported) return COPY.sttUnsupported;
-    return DOCK_HINT[state];
+    return dockHintFor(state);
   }
 
   function showTransientHint(message, duration = 3200) {
@@ -1160,7 +1350,7 @@
     /* 듣기 시작하면 고개를 살짝 기울여 귀 기울이는 느낌을 준다 */
     if (next === 'listening') playGesture('tilt');
     callScreen.dataset.state = next;
-    statusText.textContent = STATUS_TEXT[next];
+    statusText.textContent = statusTextFor(next);
     dockHint.textContent = baseHint();
     portraitEls.forEach((el) => {
       el.dataset.speaking = next === 'speaking' ? 'true' : 'false';
@@ -1168,7 +1358,7 @@
     /* 말하는 동안에만 입 프레임이 번갈아 바뀐다. 말이 끝나면 원본(살짝 미소)으로 돌아간다 */
     if (next === 'speaking') startMouthLoop();
     else stopMouthLoop();
-    micBtn.setAttribute('aria-label', MIC_ARIA_LABEL[next]);
+    micBtn.setAttribute('aria-label', micAriaFor(next));
     if (next === 'thinking') {
       micBtn.setAttribute('aria-disabled', 'true');
     } else {
@@ -1277,14 +1467,14 @@
     captions.classList.remove('is-interim', 'is-safety');
     captions.classList.add('is-thinking');
     safetyNote.hidden = true;
-    captionSpeakerName.textContent = '선녀보살';
+    captionSpeakerName.textContent = getActiveCharacter().name;
     setHeard(text, 'user');
     scrollCaptionsTop();
   }
 
   function restoreCaptionAfterInterim() {
     captions.classList.remove('is-interim', 'is-thinking');
-    captionSpeakerName.textContent = '선녀보살';
+    captionSpeakerName.textContent = getActiveCharacter().name;
     if (lastUserText) {
       setHeard(lastUserText, 'user');
     } else {
@@ -1296,7 +1486,7 @@
   function showError(message, forText) {
     failedText = forText || null;
     captions.classList.remove('is-interim', 'is-thinking', 'is-safety');
-    captionSpeakerName.textContent = '선녀보살';
+    captionSpeakerName.textContent = getActiveCharacter().name;
     if (forText) setHeard(forText, 'user');
     safetyNote.hidden = true;
     subtitle.hidden = true;
@@ -1678,13 +1868,21 @@
   /* 곧 이어 읽을 문장(인사 이어말 등)의 TTS 오디오를 미리 받아 둔다.
      같은 문장을 speak할 때 다시 요청하지 않고 이걸 그대로 쓴다 */
   const neuralPrefetch = new Map();
+
+  /* 캐릭터별 TTS 목소리 프로필을 Worker에 넘긴다. 선녀보살은 기존 기본값(순복) 그대로 */
+  function neuralTtsUrl(text, profile) {
+    const params = new URLSearchParams({ text });
+    if (profile) params.set('voice', profile);
+    return `${CONFIG.NEURAL_TTS_URL}?${params.toString()}`;
+  }
+
   function prefetchNeuralSpeech(text) {
     if (!CONFIG.NEURAL_TTS_URL || muted) return;
     splitSentences(speakableText(text)).forEach((part) => {
       if (!part || neuralPrefetch.has(part)) return;
       const audio = new Audio();
       audio.preload = 'auto';
-      audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(part)}`;
+      audio.src = neuralTtsUrl(part, getActiveCharacter().ttsProfile);
       try {
         audio.load();
       } catch (error) {
@@ -1715,7 +1913,7 @@
     }
     const audio = new Audio();
     audio.preload = 'auto';
-    audio.src = `${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(part)}`;
+    audio.src = neuralTtsUrl(part, getActiveCharacter().ttsProfile);
     return audio;
   }
 
@@ -1947,7 +2145,7 @@
 
   /* mode: 'open'(통화 시작 → open 영상) · 'channel'(신령님을 부를 때 → trance 영상) */
   function ringBell(mode) {
-    if (!callActive || muted || !BELL_AUDIO) return;
+    if (!callActive || muted || !BELL_AUDIO || !getActiveCharacter().hasBell) return;
     stopBellSound();
     const kind = mode === 'channel' ? 'trance' : 'open';
     const delay = kind === 'trance' ? BELL_TRANCE_SOUND_DELAY_MS : BELL_SOUND_DELAY_MS;
@@ -1968,7 +2166,7 @@
   /* 말을 마치고 보낸 순간: 방울을 짧게 흔들고 초상화가 잠깐 신을 받는다.
      방울은 0.6초쯤만 들고 흔든 뒤 내려놓는다(화면 흔들림은 POSSESSION_MS 동안) */
   function beginPossession() {
-    if (!callActive) return;
+    if (!callActive || !getActiveCharacter().hasBell) return;
     endPossession();
     ringBell('channel');
     stopMotionClip();
@@ -2250,12 +2448,15 @@
     const timeNote = currentTimeNote();
     const riskNote = riskNoteFor(lastUserText);
     /* 사주 자료는 손님이 사주·운을 물을 때만 다시 붙인다. 평소 답변에까지 붙어 "물" 이야기가 반복되지 않게 */
+    const isJakmyeong = activeCharacterId === 'jakmyeong';
     const wantsSaju = SAJU_QUESTION_RE.test(lastUserText);
-    const sajuNotes = wantsSaju
-      ? guestProfileNote() + sajuReferenceNote(lastUserText) + newyearReferenceNote(lastUserText) + tojeongReferenceNote(lastUserText) + classicsReferenceNote(lastUserText) + colorNote()
-      : '';
+    const sajuNotes = isJakmyeong
+      ? guestProfileNote() + await namingReferenceNote(lastUserText)
+      : (wantsSaju
+        ? guestProfileNote() + sajuReferenceNote(lastUserText) + newyearReferenceNote(lastUserText) + tojeongReferenceNote(lastUserText) + classicsReferenceNote(lastUserText) + colorNote()
+        : '');
     const systemContent =
-      SYSTEM_PROMPT +
+      getActiveCharacter().prompt +
       historySummaryNote() +
       lastCallNoteForPrompt() +
       timeNote +
@@ -2263,7 +2464,7 @@
       sajuNotes;
     if (CONFIG.TEST_LOG) {
       console.log('[AI 신당 테스트] 요청', {
-        prompt: PROMPT_VERSION,
+        prompt: getActiveCharacter().promptVersion,
         heard: lastUserText,
         historyMessages: history.length,
         historyTurns: history.filter((m) => m.role === 'user').length,
@@ -2337,7 +2538,7 @@
           answer: fixed,
           safety: safety.level || 'none',
           source: '고정 답변(차단)',
-          prompt: PROMPT_VERSION,
+          prompt: getActiveCharacter().promptVersion,
           error: detailText.slice(0, 600),
         });
         const fixedEmotion = deriveEmotion(fixed, safety);
@@ -2376,7 +2577,7 @@
     failedText = null;
     markLatency('답 도착');
     if (CONFIG.TEST_LOG) {
-      console.log('[AI 신당 테스트] 답변', { prompt: PROMPT_VERSION, answer });
+      console.log('[AI 신당 테스트] 답변', { prompt: getActiveCharacter().promptVersion, answer });
     }
 
     const safety = detectSafety(answer);
@@ -2385,7 +2586,7 @@
       answer,
       safety: safety.level || 'none',
       source: 'ai',
-      prompt: PROMPT_VERSION,
+      prompt: getActiveCharacter().promptVersion,
     });
     const emotion = deriveEmotion(answer, safety);
     const urgent = safety.level === 'urgent';
@@ -2407,15 +2608,14 @@
     activeController = controller;
     const timeoutId = window.setTimeout(() => controller.abort(), CONFIG.REQUEST_TIMEOUT_MS);
     const note = `\n\n[지금] 통화가 막 열렸다. 방금 "${opener}"라고 인사했다. 이어서 손님을 맞는 1~2문장을 말하라. 손님에게 질문을 던지지 말고("~할까요?", "~인가요?" 금지), 손님이 알아서 말을 꺼낼 수 있게 짧게 맞아 주는 말로 끝내라. 인사말을 다시 반복하지 마라.`;
+    const greetingExtras = activeCharacterId === 'jakmyeong'
+      ? guestProfileNote() + gwanNote()
+      : guestProfileNote() + gwanNote() + sajuReferenceNote('') + classicsReferenceNote('') + colorNote();
     const systemContent =
-      SYSTEM_PROMPT +
+      getActiveCharacter().prompt +
       lastCallNoteForPrompt() +
       currentTimeNote() +
-      guestProfileNote() +
-      gwanNote() +
-      sajuReferenceNote('') +
-      classicsReferenceNote('') +
-      colorNote() +
+      greetingExtras +
       note;
 
     try {
@@ -2472,7 +2672,7 @@
         answer,
         safety: safety.level || 'none',
         source: '인사',
-        prompt: PROMPT_VERSION,
+        prompt: getActiveCharacter().promptVersion,
       });
       const emotion = deriveEmotion(answer, safety);
       const urgent = safety.level === 'urgent';
@@ -2547,7 +2747,7 @@
     captions.classList.remove('is-interim', 'is-safety');
     captions.classList.add('is-thinking');
     safetyNote.hidden = true;
-    captionSpeakerName.textContent = '선녀보살';
+    captionSpeakerName.textContent = getActiveCharacter().name;
     setHeard(text, 'user');
     history.push({ role: 'user', content: text });
     requestReply(callToken);
@@ -2833,7 +3033,12 @@
     safetyNote.hidden = true;
     safetyText.textContent = COPY.safetyUrgent;
     captions.classList.remove('is-interim', 'is-thinking', 'is-safety');
-    captionSpeakerName.textContent = '선녀보살';
+    const character = getActiveCharacter();
+    captionSpeakerName.textContent = character.name;
+    if (callNameEl) callNameEl.textContent = character.name;
+    if (callSealEl) callSealEl.textContent = character.seal;
+    callScreen.dataset.character = character.id;
+    callScreen.setAttribute('aria-label', `${character.name}과 통화 중`);
     setEmotion('calm');
     clearTransientHint();
   }
@@ -2853,9 +3058,12 @@
     abortActiveRecognition();
     cancelSpeech();
     clearNeuralPrefetch();
+    mountCallRig();
     resetCallUi();
 
-    const greeting = CONFIG.OPENERS[Math.floor(Math.random() * CONFIG.OPENERS.length)];
+    const character = getActiveCharacter();
+    if (character.id === 'jakmyeong') loadNamingData();
+    const greeting = character.openers[Math.floor(Math.random() * character.openers.length)];
     history = [{ role: 'assistant', content: greeting }];
     historySummary = '';
     recallLastCall();
@@ -2876,9 +3084,11 @@
     const greetingDone = new Promise((resolve) => {
       speak(greeting, token, resolve, { greeting: true });
     });
-    /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 */
-    ringBell('open');
-    showProp('bell', BELL_SHOW_MS);
+    /* 통화가 열릴 때 방울 한 번. 사용자가 버튼을 누른 직후라 소리 잠금도 함께 풀린다 (방울 쓰는 캐릭터만) */
+    if (character.hasBell) {
+      ringBell('open');
+      showProp('bell', BELL_SHOW_MS);
+    }
     requestGreetingContinuation(token, greeting, greetingDone);
 
     callScreen.focus({ preventScroll: true });
@@ -2923,8 +3133,9 @@
     setTab(callReturnTab || 'consult', { keepScroll: true });
 
     window.requestAnimationFrame(() => {
-      if (activeTab === 'consult' && startBtn) {
-        startBtn.focus({ preventScroll: true });
+      const activeStartBtn = document.querySelector(`[data-start-character="${activeCharacterId}"]`) || startBtn;
+      if (activeTab === 'consult' && activeStartBtn) {
+        activeStartBtn.focus({ preventScroll: true });
         return;
       }
       const currentTab = tabButtons.find((btn) => btn.dataset.tab === activeTab);
@@ -3309,6 +3520,7 @@
       }
       gwanSummary = gwanSummaryFromRatios(gwanMeasure(landmarks, w, h));
       closeGwanSheet();
+      setActiveCharacter('seonnyeo');
       startCall();
     } catch (error) {
       setGwanStatus('얼굴을 보지 못했어요. 다시 찍거나 사진 없이 전화해 주세요.');
@@ -3690,6 +3902,77 @@
     }
     lines.push(`- 토정비결은 음력 생년월일과 그해 설날(${meta.lunarNewYear || '2027-02-07'}) 기준이고, 사주 신년운세(입춘 기준·일간 중심)와는 다른 별개 점서다.`);
     return `\n\n[참고 자료 · 2027 정미년 토정비결]\n${lines.join('\n')}\n위 자료는 이 손님의 토정비결 괘에서 뽑은 근거다. 괘사 원문은 옛 말투이니 그대로 읽지 말고, 쉬운 요약을 바탕으로 선녀보살 말투로 1~2가지 핵심만 골라 풀어라. 겁주거나 단정하지 말고 "~한 해로 읽어요"처럼 부드럽게 말하라. 자료에 없는 사실은 지어내지 마라.`;
+  }
+
+  /* ── 작명 자료(naming/) — 작명 질문 때만 필요할 때 불러온다 ── */
+  let namingDataPromise = null;
+
+  function loadNamingData() {
+    if (!namingDataPromise) {
+      namingDataPromise = Promise.all([
+        fetch('naming/hanja.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('naming/suri81.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('naming/sound.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]).then(([hanja, suri, sound]) => ({
+        hanja: (hanja && hanja.chars) || {},
+        suri: (suri && suri.numbers) || [],
+        sound: sound || null,
+      })).catch(() => ({ hanja: {}, suri: [], sound: null }));
+    }
+    return namingDataPromise;
+  }
+
+  const NAMING_QUESTION_RE = /(작명|이름|개명|한자|획수|수리|성명|오행|뜻|글자)/;
+
+  async function namingReferenceNote(question) {
+    const text = String(question || '');
+    const hasHanja = /[\u4e00-\u9fff]/.test(text);
+    if (!NAMING_QUESTION_RE.test(text) && !hasHanja) return '';
+    const data = await loadNamingData();
+    const hanjaMap = data.hanja || {};
+    if (!Object.keys(hanjaMap).length) {
+      return '\n\n[참고 자료 · 작명]\n작명 자료를 불러오지 못했다. 한자·획수·수리·오행을 지어내지 말고, 잠시 뒤 다시 물어보시라고 안내하라.';
+    }
+    const lines = [];
+    const chars = Array.from(new Set(text.match(/[\u4e00-\u9fff]/g) || []));
+    chars.forEach((ch) => {
+      const entry = hanjaMap[ch];
+      if (!entry) {
+        lines.push(`- 한자 '${ch}': naming/ 자료에 없는 글자다. 인명용 한자로 제안하지 말라.`);
+        return;
+      }
+      const reads = Array.isArray(entry.r) ? entry.r.join('/') : '';
+      const means = Array.isArray(entry.m) && entry.m.length ? entry.m.join(', ') : '(뜻 없음)';
+      lines.push(`- 한자 '${ch}': 독음 ${reads} · 뜻 ${means} · 원획 ${entry.w}획 · 자원오행 ${entry.j || '미정'} · 부수 ${entry.radc || ''}(${entry.rad || ''})`);
+    });
+
+    const readings = new Set();
+    for (const m of text.matchAll(/['"‘“]([가-힣])['"’”]/g)) readings.add(m[1]);
+    for (const m of text.matchAll(/(?:^|[\s'"(])([가-힣])\s*자(?:가|로|는|를|\s|$)/g)) readings.add(m[1]);
+    readings.forEach((reading) => {
+      const hits = Object.entries(hanjaMap).filter(([, e]) => Array.isArray(e.r) && e.r.includes(reading));
+      const good = hits.filter(([, e]) => Array.isArray(e.m) && e.m.length && e.j);
+      const pool = (good.length ? good : hits).slice(0, 14);
+      if (!pool.length) {
+        lines.push(`- 독음 '${reading}'에 해당하는 인명용 한자가 자료에 없다.`);
+        return;
+      }
+      const items = pool.map(([ch, e]) => `${ch}(${(e.m && e.m[0]) || '뜻 없음'}, ${e.w}획, ${e.j || '자원오행 미정'})`).join(', ');
+      lines.push(`- 독음 '${reading}' 한자 ${hits.length}자 중 예시: ${items}`);
+    });
+
+    const info = computeSajuInfo();
+    if (info) {
+      const entryCounts = Object.entries(info.counts).sort((a, b) => a[1] - b[1]);
+      const missing = entryCounts.filter(([, c]) => c === 0).map(([e]) => e);
+      const weakest = entryCounts[0];
+      lines.push(`- 손님 사주 오행 개수: ${Object.entries(info.counts).map(([e, c]) => `${e} ${c}`).join(' · ')}${missing.length ? ` (없는 오행: ${missing.join('·')})` : ''}${weakest && weakest[1] > 0 ? ` (가장 적은 오행: ${weakest[0]})` : ''}`);
+    }
+
+    if (!lines.length) {
+      lines.push('- naming/ 자료가 준비돼 있다(인명용 한자 9,090자·81수리·소리오행). 원하는 뜻·음·피할 글자가 아직 없으면 손님에게 먼저 물어라.');
+    }
+    return `\n\n[참고 자료 · 작명]\n${lines.join('\n')}\n위 자료는 naming/ 데이터에서 바로 뽑은 사실이다. 자료에 있는 한자·획수·오행만 써서 작명 선생 말투로 풀어라. 자료에 없는 한자·획수·수리·유파 해석은 지어내지 마라. 81수리는 참고용이고 단정하지 마라.`;
   }
 
   /* 아주 작은 BM25: 고전 발췌를 질문과 견줘 순위를 매긴다 (외부 검색 엔진 없이) */
@@ -4378,7 +4661,7 @@
     todayListenTimer = window.setTimeout(() => {
       todayListenTimer = null;
       if (CONFIG.NEURAL_TTS_URL) {
-        const audio = new Audio(`${CONFIG.NEURAL_TTS_URL}?text=${encodeURIComponent(spoken)}`);
+        const audio = new Audio(neuralTtsUrl(spoken));
         todayListenAudio = audio;
         audio.onended = () => {
           if (todayListenAudio === audio) stopTodayListen();
@@ -5059,7 +5342,12 @@
 
   function bindEvents() {
     if (todayListen) todayListen.addEventListener('click', toggleTodayListen);
-    startBtn.addEventListener('click', startCall);
+    document.querySelectorAll('[data-start-character]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setActiveCharacter(btn.dataset.startCharacter);
+        startCall();
+      });
+    });
     endBtn.addEventListener('click', endCall);
 
     /* 하단 탭: 클릭으로 전환, 좌우 화살표·Home/End로 탭 사이를 옮긴다 */
@@ -5087,7 +5375,10 @@
     });
     /* 상담 탭의 분야 버튼에서 바로 전화를 건다 */
     callStartButtons.forEach((btn) => {
-      btn.addEventListener('click', startCall);
+      btn.addEventListener('click', () => {
+        setActiveCharacter('seonnyeo');
+        startCall();
+      });
     });
 
     /* 손님 정보 바텀 시트: 프로필 칩·빈 안내 버튼으로 열고, 닫기·배경·Esc로 닫는다 */
@@ -5115,6 +5406,7 @@
     if (gwanSkipBtn) {
       gwanSkipBtn.addEventListener('click', () => {
         closeGwanSheet();
+        setActiveCharacter('seonnyeo');
         startCall();
       });
     }

@@ -14,14 +14,14 @@
   <noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=59">
+  <link rel="stylesheet" href="styles.css?v=60">
   <script src="saju-classics.js?v=1" defer></script>
   <script src="saju-cards.js?v=1" defer></script>
   <script src="motion-clips.js?v=2" defer></script>
   <script src="gwansang-norms.js?v=1" defer></script>
   <script src="gwansang-data.js?v=1" defer></script>
   <script src="newyear-data.js?v=1" defer></script>
-  <script src="app.js?v=92" defer></script>
+  <script src="app.js?v=93" defer></script>
 </head>
 <body>
   <!-- Shared paint recipes for both illustration instances -->
@@ -328,7 +328,7 @@
                   <p class="counselor-fields">신점 · 사주 · 대운</p>
                   <p class="counselor-line">가슴에 쌓인 얘기를 방울 소리로 풀어 드려요.</p>
                   <p class="counselor-state"><span class="open-dot" aria-hidden="true"></span>지금 통화할 수 있어요</p>
-                  <button class="btn-start" id="btn-start" type="button">
+                  <button class="btn-start" id="btn-start" type="button" data-start-character="seonnyeo">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                       <path d="M6.8 4.2 9 3.6l1.9 4.3-1.9 1.5a13.8 13.8 0 0 0 5.6 5.6l1.5-1.9 4.3 1.9-.6 2.2a2.2 2.2 0 0 1-2.4 1.6C10 17.8 6.2 14 5.2 6.6a2.2 2.2 0 0 1 1.6-2.4Z"/>
                     </svg>
@@ -345,15 +345,25 @@
                 </div>
               </article>
 
-              <div class="counselor-list">
-                <div class="counselor-row is-soon">
-                  <span class="counselor-seal" aria-hidden="true">士</span>
-                  <div class="counselor-row-text">
-                    <p class="counselor-row-name">사주 선생</p>
-                    <p class="counselor-row-field">일 · 돈 · 궁합</p>
-                  </div>
-                  <span class="soon-badge">준비 중</span>
+              <article class="counselor-card" aria-labelledby="counselor-jakmyeong-name">
+                <div class="counselor-portrait">
+                  <img class="counselor-art" src="assets/rig/jakmyeong/card.webp" alt="서당 책상 앞에 앉은 작명 선생" width="378" height="672" decoding="async">
                 </div>
+                <div class="counselor-info">
+                  <h4 class="counselor-name" id="counselor-jakmyeong-name">작명 선생</h4>
+                  <p class="counselor-fields">이름 · 한자 · 오행</p>
+                  <p class="counselor-line">이름 한 글자에 담긴 뜻과 기운을 차분히 풀어 드려요.</p>
+                  <p class="counselor-state"><span class="open-dot" aria-hidden="true"></span>지금 통화할 수 있어요</p>
+                  <button class="btn-start" id="btn-start-jakmyeong" type="button" data-start-character="jakmyeong">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M6.8 4.2 9 3.6l1.9 4.3-1.9 1.5a13.8 13.8 0 0 0 5.6 5.6l1.5-1.9 4.3 1.9-.6 2.2a2.2 2.2 0 0 1-2.4 1.6C10 17.8 6.2 14 5.2 6.6a2.2 2.2 0 0 1 1.6-2.4Z"/>
+                    </svg>
+                    <span>작명 선생에게 전화</span>
+                  </button>
+                </div>
+              </article>
+
+              <div class="counselor-list">
                 <div class="counselor-row is-soon">
                   <span class="counselor-seal" aria-hidden="true">卜</span>
                   <div class="counselor-row-text">
@@ -363,7 +373,7 @@
                   <span class="soon-badge">준비 중</span>
                 </div>
               </div>
-              <p class="view-note">사주 선생과 타로 도사도 곧 문을 열어요.</p>
+              <p class="view-note">타로 도사도 곧 문을 열어요.</p>
             </section>
             <section class="cat-section" aria-labelledby="cat-label">
               <h3 class="section-label" id="cat-label">상담 분야</h3>
