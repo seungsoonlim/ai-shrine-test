@@ -14,13 +14,13 @@
   <noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=55">
+  <link rel="stylesheet" href="styles.css?v=57">
   <script src="saju-classics.js?v=1" defer></script>
   <script src="saju-cards.js?v=1" defer></script>
   <script src="motion-clips.js?v=2" defer></script>
   <script src="gwansang-norms.js?v=1" defer></script>
   <script src="gwansang-data.js?v=1" defer></script>
-  <script src="app.js?v=83" defer></script>
+  <script src="app.js?v=85" defer></script>
 </head>
 <body>
   <!-- Shared paint recipes for both illustration instances -->
@@ -124,6 +124,14 @@
               <p class="today-headline" id="today-headline">오늘의 기운을 보는 중</p>
               <p class="today-line" id="today-line">오늘의 일진을 불러오고 있어요.</p>
               <div class="today-luck" id="today-luck" hidden></div>
+              <div class="today-actions" id="today-actions" hidden>
+                <div class="today-actions-head">
+                  <h3 class="today-actions-title">오늘 해 볼 일 세 가지</h3>
+                  <button class="today-listen" id="btn-today-listen" type="button" aria-pressed="false">방울 흔들어 듣기</button>
+                </div>
+                <div class="today-actions-list" id="today-actions-list"></div>
+                <p class="today-actions-hint">누르면 오늘 한 걸음으로 표시돼요.</p>
+              </div>
               <div class="today-empty" id="today-empty">
                 <p>생년월일을 넣으면 오늘 입기 좋은 색까지 알려 드려요.</p>
                 <button class="btn-ghost" type="button" data-open-profile>생년월일 넣기</button>
