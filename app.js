@@ -4568,11 +4568,13 @@
       colorList.append(li);
     });
     todayLuck.append(colorList);
+    const neededColor = COLOR_BY_ELEMENT[better.needed];
+    const neededColorName = neededColor ? neededColor.name : '보완하는 색';
     todayLuck.append(
       makeEl(
         'p',
         'luck-color-note',
-        '오늘의 색은 오늘 일진과 손님 사주를 견준 거예요. 일진 기운은 이틀씩 이어져서 같은 색이 이틀 나올 수 있어요.',
+        `타고난 사주에서 필요한 ${neededColorName}은 잘 바뀌지 않고, 오늘의 색은 그날 일진과 견줘 정해요. 일진 기운은 이틀씩 이어져서 같은 색이 이틀 나올 수 있어요.`,
       ),
     );
     const coordi = coordiLine(better);
