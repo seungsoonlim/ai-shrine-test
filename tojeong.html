@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f8f7f6">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="2027 정미년 토정비결. 음력 생년월일로 144괘 가운데 한 괘를 뽑아 한 해와 열두 달의 흐름을 풀어 드려요.">
+  <meta name="description" content="2027 정미년 토정비결. 음력 생년월일로 144괘 가운데 한 괘를 뽑아 한 해의 흐름을 쉬운 말로 풀어 드려요.">
   <title>토정비결 · AI 신당</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFB24A'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%230A1128'%3E%E7%A5%9E%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
@@ -99,22 +99,22 @@
     .part-role { font-size: 11.5px; font-weight: 600; color: #6b6660; white-space: nowrap; }
     .part-num { font-size: 17px; font-weight: 700; color: #8a4f0a; font-variant-numeric: tabular-nums; }
 
-    /* 어떻게 나왔나요 */
-    .how { margin-top: 14px; border-top: 1px solid #f0ede9; }
-    .how-summary {
+    /* 어떻게 나왔나요 · 전통 괘사 원문 보기 */
+    .how, .fold { margin-top: 14px; border-top: 1px solid #f0ede9; }
+    .how-summary, .fold-summary {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       min-height: 44px; padding: 2px 2px 0; list-style: none; cursor: pointer;
       font-size: 13px; font-weight: 600; color: #57534e;
     }
-    .how-summary::-webkit-details-marker { display: none; }
-    .how-summary:hover { color: #1c1917; }
-    .how-summary:focus-visible { border-radius: 8px; outline-offset: 2px; }
-    .how-summary::after {
+    .how-summary::-webkit-details-marker, .fold-summary::-webkit-details-marker { display: none; }
+    .how-summary:hover, .fold-summary:hover { color: #1c1917; }
+    .how-summary:focus-visible, .fold-summary:focus-visible { border-radius: 8px; outline-offset: 2px; }
+    .how-summary::after, .fold-summary::after {
       content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-right: 4px;
       border-right: 1.8px solid #8a4f0a; border-bottom: 1.8px solid #8a4f0a;
       transform: translateY(-2px) rotate(45deg); transition: transform 0.18s ease;
     }
-    .how[open] .how-summary::after { transform: translateY(1px) rotate(-135deg); }
+    .how[open] .how-summary::after, .fold[open] .fold-summary::after { transform: translateY(1px) rotate(-135deg); }
     .how-body { padding: 2px 0 2px; }
     .rows { margin: 4px 0 0; padding: 0; border-top: 1px solid #f0ede9; }
     .row {
@@ -131,20 +131,30 @@
     .how-notes p { margin: 0; font-size: 12.5px; font-weight: 500; line-height: 1.6; color: #8a4f0a; }
     .how-notes p + p { margin-top: 3px; }
 
-    /* 총운 */
+    /* 총운: 쉬운 한 줄 요약 → 쉬운 풀이 → 접어 둔 원문 */
     .card-chongun { margin-top: 12px; }
+    .easy-summary {
+      margin: 14px 0 0; padding: 13px 14px 14px;
+      border: 1px solid #f3e2c4; border-radius: 14px; background: #fdf6ea;
+      font-size: 18px; font-weight: 700; line-height: 1.6; letter-spacing: -0.02em;
+      color: #4a2c08;
+    }
+    .easy-lines { margin: 12px 0 0; }
+    .easy-line { margin: 0; font-size: 15px; line-height: 1.8; color: #3d3833; }
+    .easy-line + .easy-line { margin-top: 6px; }
     .chongun {
       margin: 12px 0 0; padding: 14px 14px 15px;
       border: 1px solid #f3eee5; border-radius: 14px; background: #fdfcf9;
     }
+    .fold .chongun { margin-top: 2px; }
     .chongun-text {
       margin: 0; font-size: 14.5px; line-height: 1.95; letter-spacing: -0.003em;
       color: #3d3833;
     }
     .chongun-text + .chongun-text { margin-top: 10px; }
 
-    /* 열두 달 */
-    .months-section { margin-top: 22px; }
+    /* 한 달 */
+    .month-section { margin-top: 22px; }
     .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px; }
     .section-title {
       margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4;
@@ -152,43 +162,18 @@
     }
     .section-aside { flex: 0 0 auto; font-size: 12px; color: #6b6660; white-space: nowrap; }
     .section-note { margin: 6px 2px 0; font-size: 12.5px; line-height: 1.65; color: #6b6660; }
-    .months {
-      margin: 12px 0 0; padding: 0 16px; list-style: none; overflow: hidden;
-      border: 1px solid #e7e5e4; border-radius: 18px; background: #ffffff;
-      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
-    }
-    .month + .month { border-top: 1px solid #f0ede9; }
-    .month-details { display: block; }
-    .month-summary {
-      display: flex; align-items: center; gap: 8px; min-height: 50px;
-      padding: 4px 0; list-style: none; cursor: pointer;
-    }
-    .month-summary::-webkit-details-marker { display: none; }
-    .month-summary:focus-visible { border-radius: 8px; outline-offset: -2px; }
-    .month-name {
-      font-size: 14.5px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em;
-      color: #0f172a;
-    }
+    .month-card { margin-top: 12px; }
     .month-badge {
       flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: #8a4f0a;
       color: #ffffff; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap;
     }
-    .month-chev {
-      flex: 0 0 auto; width: 8px; height: 8px; margin-left: auto; margin-right: 4px;
-      border-right: 1.8px solid #a8a29e; border-bottom: 1.8px solid #a8a29e;
-      transform: translateY(-2px) rotate(45deg);
-      transition: transform 0.18s ease, border-color 0.18s ease;
+    .month-easy {
+      margin: 12px 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.75;
+      letter-spacing: -0.01em; color: #1c1917;
     }
-    .month-details[open] .month-chev { transform: translateY(1px) rotate(-135deg); border-color: #8a4f0a; }
-    .month-summary:hover .month-name,
-    .month-details[open] .month-name { color: #8a4f0a; }
-    .month-body { padding: 0 0 15px; }
-    .month-text { margin: 0; padding-top: 2px; font-size: 13.5px; line-height: 1.8; color: #44403c; }
-    .month.is-now {
-      margin: 0 -16px; padding: 0 16px;
-      border-top-color: transparent; background: #fdf6ea;
-      box-shadow: inset 3px 0 0 #c7821c;
-    }
+    .month-text { margin: 12px 0 0; font-size: 13.5px; line-height: 1.8; color: #44403c; }
+    .fold .month-text { margin-top: 4px; padding: 0 2px 2px; }
+    .month-more { margin: 12px 2px 0; font-size: 12.5px; line-height: 1.65; color: #6b6660; }
 
     /* 빈 상태·로딩·오류 */
     .state-card { padding: 18px 16px 16px; }
@@ -212,7 +197,7 @@
       text-decoration: none; text-align: center;
     }
     .cta:hover { background: #2b2a27; }
-    .cta-consult { margin-top: 22px; }
+    .cta-consult { margin-top: 14px; }
 
     .note { margin: 22px 2px 0; font-size: 12.5px; line-height: 1.65; color: #6b6660; }
     .source {
@@ -228,7 +213,7 @@
       .reveal { animation: rise 0.36s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .how-summary::after, .month-chev { transition: none; }
+      .how-summary::after, .fold-summary::after { transition: none; }
     }
   </style>
 </head>
@@ -258,6 +243,7 @@
   </main>
 
   <script src="tojeong-data.js?v=1"></script>
+  <script src="tojeong-easy.js?v=1"></script>
   <script>
     (function () {
       const META = window.TOJEONG_META;
@@ -402,19 +388,36 @@
         }
       }
 
-      /* 오늘이 2027 음력년 안이면 그 음력 달을 돌려준다 */
-      function lunarMonthToday(KLC) {
+      /* 오늘(로컬 날짜)을 양력에서 음력으로 바꿔 해와 달을 돌려준다 */
+      function lunarToday(KLC) {
         try {
           const now = new Date();
           const cal = new KLC();
           if (!cal.setSolarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) return null;
           const lunar = cal.getLunarCalendar();
-          if (!lunar || lunar.year !== TARGET_YEAR) return null;
-          const month = Number(lunar.month);
-          return month >= 1 && month <= 12 ? month : null;
+          const year = Number(lunar && lunar.year);
+          const month = Number(lunar && lunar.month);
+          if (!year || !month) return null;
+          return { year, month };
         } catch (error) {
           return null;
         }
+      }
+
+      /* 쉬운 풀이(tojeong-easy.js)에서 이 괘의 글을 꺼낸다. 자료가 없으면 null */
+      function easyOf(code) {
+        const all = window.TOJEONG_EASY;
+        const item = all && typeof all === 'object' ? all[code] : null;
+        return item && typeof item === 'object' ? item : null;
+      }
+
+      function cleanText(value) {
+        return typeof value === 'string' ? value.trim() : '';
+      }
+
+      function easyMonthOf(easy, month) {
+        const months = easy && easy.months && typeof easy.months === 'object' ? easy.months : null;
+        return months ? cleanText(months[String(month)]) : '';
       }
 
       function remainderText(sum, divisor) {
@@ -424,7 +427,10 @@
 
       function renderResult(profile, r, entry, KLC) {
         const name = typeof profile.name === 'string' ? profile.name.trim() : '';
-        const currentLunarMonth = lunarMonthToday(KLC);
+        const lunar = lunarToday(KLC);
+        const inTargetYear = Boolean(lunar && lunar.year === TARGET_YEAR && lunar.month >= 1 && lunar.month <= 12);
+        const shownMonth = inTargetYear ? lunar.month : 1;
+        const easy = easyOf(r.code);
 
         /* 괘 카드 */
         const card = el('article', 'card card-gua reveal');
@@ -494,58 +500,92 @@
         how.append(howBody);
         card.append(head, guaTitle, parts, how);
 
-        /* 총운 */
+        /* 총운: 쉬운 요약을 먼저, 원문은 접어 둔다. 쉬운 풀이가 없으면 원문을 바로 */
         const chongunCard = el('article', 'card card-chongun reveal');
         chongunCard.setAttribute('aria-labelledby', 'chongun-title');
         const chongunHead = el('div', 'card-head');
         const chongunTitle = el('h2', 'card-title', `${TARGET_YEAR}년 총운`);
         chongunTitle.id = 'chongun-title';
         chongunHead.append(chongunTitle, el('span', 'tag', '전통 괘사 원문'));
+        chongunCard.append(chongunHead);
+
+        const easySummary = cleanText(easy && easy.summary);
+        const easyLines = easy && Array.isArray(easy.easy)
+          ? easy.easy.map(cleanText).filter(Boolean)
+          : [];
         const chongunBody = el('div', 'chongun');
         paragraphsOf(entry.chongun).forEach((para) => chongunBody.append(el('p', 'chongun-text', para)));
-        chongunCard.append(chongunHead, chongunBody);
 
-        /* 열두 달 */
-        const monthsSection = el('section', 'months-section reveal');
-        monthsSection.setAttribute('aria-labelledby', 'months-title');
-        const monthsHead = el('div', 'section-head');
-        const monthsTitle = el('h2', 'section-title', `${TARGET_YEAR}년 열두 달`);
-        monthsTitle.id = 'months-title';
-        monthsHead.append(monthsTitle, el('span', 'section-aside', '음력 기준'));
-        const monthsNote = el('p', 'section-note', currentLunarMonth
-          ? `오늘은 ${TARGET_YEAR} 정미년 음력 ${currentLunarMonth}월이에요. 그 달을 펼쳐 두었어요.`
-          : '한 해의 흐름을 음력 달로 열두 번 나눠 담았어요. 궁금한 달을 눌러 펼쳐 보세요.');
-        const monthList = el('ol', 'months');
-        for (let m = 1; m <= 12; m += 1) {
-          const text = entry.months[String(m)];
-          if (!text) continue;
-          const isNow = m === currentLunarMonth;
-          const item = el('li', `month${isNow ? ' is-now' : ''}`);
-          const details = el('details', 'month-details');
-          if (isNow) details.open = true;
-          const summary = el('summary', 'month-summary');
-          summary.append(el('span', 'month-name', `음력 ${m}월`));
-          if (isNow) summary.append(el('span', 'month-badge', '이번 달'));
-          const chev = el('span', 'month-chev');
-          chev.setAttribute('aria-hidden', 'true');
-          summary.append(chev);
-          const body = el('div', 'month-body');
-          body.append(el('p', 'month-text', text));
-          details.append(summary, body);
-          item.append(details);
-          monthList.append(item);
+        if (easySummary || easyLines.length) {
+          if (easySummary) chongunCard.append(el('p', 'easy-summary', easySummary));
+          if (easyLines.length) {
+            const easyBody = el('div', 'easy-lines');
+            easyLines.forEach((line) => easyBody.append(el('p', 'easy-line', line)));
+            chongunCard.append(easyBody);
+          }
+          const chongunFold = el('details', 'fold');
+          chongunFold.append(el('summary', 'fold-summary', '전통 괘사 원문 보기'), chongunBody);
+          chongunCard.append(chongunFold);
+        } else {
+          chongunCard.append(chongunBody);
         }
-        monthsSection.append(monthsHead, monthsNote, monthList);
+
+        /* 한 달: 2027 음력년 안이면 이번 음력 달, 아니면 새해 첫 달(음력 1월) */
+        const monthSection = el('section', 'month-section reveal');
+        monthSection.setAttribute('aria-labelledby', 'month-title');
+        const monthHead = el('div', 'section-head');
+        const monthTitle = el('h2', 'section-title', `${TARGET_YEAR}년 한 달`);
+        monthTitle.id = 'month-title';
+        monthHead.append(monthTitle, el('span', 'section-aside', '음력 기준'));
+        monthSection.append(monthHead);
+
+        if (!inTargetYear) {
+          monthSection.append(el(
+            'p',
+            'section-note',
+            lunar && lunar.year < TARGET_YEAR
+              ? `${TARGET_YEAR}년이 되기 전이라 새해 첫 달인 음력 1월을 보여 드려요.`
+              : '새해 첫 달인 음력 1월을 보여 드려요.',
+          ));
+        }
+
+        const monthOriginal = cleanText(entry.months[String(shownMonth)]);
+        const monthEasy = easyMonthOf(easy, shownMonth);
+
+        const monthCard = el('article', 'card month-card');
+        const monthCardHead = el('div', 'card-head');
+        monthCardHead.append(el('h3', 'card-title', `음력 ${shownMonth}월`));
+        if (inTargetYear) monthCardHead.append(el('span', 'month-badge', '이번 달'));
+        monthCard.append(monthCardHead);
+
+        if (monthEasy) {
+          monthCard.append(el('p', 'month-easy', monthEasy));
+          if (monthOriginal) {
+            const monthFold = el('details', 'fold');
+            monthFold.append(
+              el('summary', 'fold-summary', '전통 괘사 원문 보기'),
+              el('p', 'month-text', monthOriginal),
+            );
+            monthCard.append(monthFold);
+          }
+        } else if (monthOriginal) {
+          monthCard.append(el('p', 'month-text', monthOriginal));
+        }
+
+        monthSection.append(
+          monthCard,
+          el('p', 'month-more', '나머지 열한 달은 선녀보살 상담에서 이어서 풀어 드려요.'),
+        );
 
         /* 상담 안내 */
         const cta = el('a', 'cta cta-consult reveal', '더 자세히 보려면 · 선녀보살에게 전화');
         cta.href = 'index.html#consult';
 
-        [card, chongunCard, monthsSection, cta].forEach((node, index) => {
+        [card, chongunCard, monthSection, cta].forEach((node, index) => {
           node.style.animationDelay = `${index * 60}ms`;
         });
 
-        resultEl.replaceChildren(card, chongunCard, monthsSection, cta);
+        resultEl.replaceChildren(card, chongunCard, monthSection, cta);
         setBusy(false);
         setStatus(`${TARGET_YEAR} 토정비결 ${r.code}괘가 나왔어요.`);
       }

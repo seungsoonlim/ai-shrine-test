@@ -3616,15 +3616,20 @@
   let tojeongDataPromise = null;
 
   function loadTojeongData() {
-    if (window.TOJEONG_DATA && window.TojeongCalc) return Promise.resolve(true);
+    if (window.TOJEONG_DATA && window.TojeongCalc && window.TOJEONG_EASY) return Promise.resolve(true);
     if (!tojeongDataPromise) {
-      tojeongDataPromise = new Promise((resolve) => {
+      const loadScript = (src) => new Promise((resolve) => {
         const script = document.createElement('script');
-        script.src = 'tojeong-data.js?v=1';
-        script.onload = () => resolve(Boolean(window.TOJEONG_DATA && window.TojeongCalc));
+        script.src = src;
+        script.onload = () => resolve(true);
         script.onerror = () => resolve(false);
         document.head.appendChild(script);
       });
+      tojeongDataPromise = (async () => {
+        const dataOk = (window.TOJEONG_DATA && window.TojeongCalc) ? true : await loadScript('tojeong-data.js?v=1');
+        const easyOk = window.TOJEONG_EASY ? true : await loadScript('tojeong-easy.js?v=1');
+        return Boolean(dataOk && easyOk && window.TOJEONG_DATA && window.TojeongCalc && window.TOJEONG_EASY);
+      })();
     }
     return tojeongDataPromise;
   }
@@ -3660,26 +3665,31 @@
     }
     const entry = data[chart.code];
     if (!entry) return missingNote;
+    const easy = window.TOJEONG_EASY && window.TOJEONG_EASY[chart.code];
 
     const lines = [
       `- ${targetYear} ${meta.ganji || ''}년 토정비결 ${chart.code}괘 (상괘 ${chart.sang}·중괘 ${chart.jung}·하괘 ${chart.ha})`,
       `- 근거: 음력 ${chart.birthLunar.year}년 ${chart.birthLunar.month}월 ${chart.birthLunar.day}일생, ${targetYear}년 세는나이 ${chart.koreanAge}세 · 태세 ${chart.taese.ko}(${chart.taese.value}) · 월건 ${chart.wolgeon.ko}(${chart.wolgeon.value}) · 그 달 ${chart.monthDays}일 · 일진 ${chart.iljin.ko}(${chart.iljin.value})${chart.leapNormalized ? ' · 윤달 생일은 평달 기준' : ''}${chart.dayClamped ? ' · 그 달이 29일까지라 말일 기준' : ''}`,
-      `- ${targetYear}년 총운(전통 괘사): ${entry.chongun}`,
     ];
+    if (easy && easy.summary) lines.push(`- 쉽게 한 줄 요약: ${easy.summary}`);
+    if (easy && Array.isArray(easy.easy) && easy.easy.length) lines.push(`- 쉽게 풀어 보면: ${easy.easy.join(' ')}`);
+    lines.push(`- ${targetYear}년 총운(전통 괘사 원문): ${entry.chongun}`);
     try {
       const now = new Date();
       const cal = new lunarCalendar();
       if (cal.setSolarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) {
         const lunarToday = cal.getLunarCalendar();
         if (lunarToday.year === targetYear && entry.months && entry.months[String(lunarToday.month)]) {
-          lines.push(`- 이번 달(음력 ${lunarToday.month}월) 운: ${entry.months[String(lunarToday.month)]}`);
+          const monthKey = String(lunarToday.month);
+          const easyMonth = easy && easy.months ? easy.months[monthKey] : '';
+          lines.push(`- 이번 달(음력 ${lunarToday.month}월) 운: ${easyMonth || entry.months[monthKey]}${easyMonth ? ` (원문: ${entry.months[monthKey]})` : ''}`);
         }
       }
     } catch (error) {
       /* 이번 달 운을 못 붙여도 총운은 쓴다 */
     }
     lines.push(`- 토정비결은 음력 생년월일과 그해 설날(${meta.lunarNewYear || '2027-02-07'}) 기준이고, 사주 신년운세(입춘 기준·일간 중심)와는 다른 별개 점서다.`);
-    return `\n\n[참고 자료 · 2027 정미년 토정비결]\n${lines.join('\n')}\n위 자료의 괘사는 옛 말투의 전통 원문이다. 그대로 읽지 말고 선녀보살 말투로 1~2가지 핵심만 골라 풀어라. 겁주거나 단정하지 말고 "~한 해로 읽어요"처럼 부드럽게 말하라. 자료에 없는 사실은 지어내지 마라.`;
+    return `\n\n[참고 자료 · 2027 정미년 토정비결]\n${lines.join('\n')}\n위 자료는 이 손님의 토정비결 괘에서 뽑은 근거다. 괘사 원문은 옛 말투이니 그대로 읽지 말고, 쉬운 요약을 바탕으로 선녀보살 말투로 1~2가지 핵심만 골라 풀어라. 겁주거나 단정하지 말고 "~한 해로 읽어요"처럼 부드럽게 말하라. 자료에 없는 사실은 지어내지 마라.`;
   }
 
   /* 아주 작은 BM25: 고전 발췌를 질문과 견줘 순위를 매긴다 (외부 검색 엔진 없이) */
