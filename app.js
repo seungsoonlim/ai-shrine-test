@@ -3614,12 +3614,42 @@
     수: { key: '해시', label: '밤 9~11시' },
   });
   const WORD_BY_ELEMENT = Object.freeze({
-    목: '새로운 걸 하나 시작하기 좋은 날이에요. 미뤄 둔 연락 하나만 해 보세요.',
-    화: '표현이 잘 통하는 날이에요. 고맙다는 말 한마디를 먼저 꺼내 보세요.',
-    토: '중심을 잡기 좋은 날이에요. 책상 한쪽만 정리해도 마음이 놓여요.',
-    금: '정리하고 결단하기 좋은 날이에요. 미룬 결정 하나만 딱 정해 보세요.',
-    수: '흐름을 타기 좋은 날이에요. 조급해하지 말고 하나만 천천히 해 보세요.',
+    목: [
+      '새로운 걸 하나 시작하기 좋은 날이에요. 미뤄 둔 연락 하나만 해 보세요.',
+      '뻗어 나가는 기운이 있는 날이에요. 작은 계획 하나를 적어 두면 좋아요.',
+    ],
+    화: [
+      '표현이 잘 통하는 날이에요. 고맙다는 말 한마디를 먼저 꺼내 보세요.',
+      '열정이 살아나는 날이에요. 웃는 얼굴로 먼저 인사해 보세요.',
+    ],
+    토: [
+      '중심을 잡기 좋은 날이에요. 책상 한쪽만 정리해도 마음이 놓여요.',
+      '묵묵히 쌓는 기운이 도는 날이에요. 하나만 끝까지 마무리해 보세요.',
+    ],
+    금: [
+      '정리하고 결단하기 좋은 날이에요. 미룬 결정 하나만 딱 정해 보세요.',
+      '단단하게 다듬는 기운이 있는 날이에요. 안 쓰는 물건 하나를 정리해 보세요.',
+    ],
+    수: [
+      '흐름을 타기 좋은 날이에요. 조급해하지 말고 하나만 천천히 해 보세요.',
+      '지혜가 스며드는 날이에요. 잠깐 멈춰 숨을 고르면 길이 보여요.',
+    ],
   });
+  /* 날짜 번호로 한마디를 고른다(오행마다 두 문장을 번갈아 쓴다) */
+  function pickWord(element, day) {
+    const list = WORD_BY_ELEMENT[element];
+    if (!Array.isArray(list) || !list.length) return typeof list === 'string' ? list : '';
+    return list[Math.abs(day) % list.length] || '';
+  }
+  /* 오늘의 숫자: 입기 좋은 오행의 수 하나 + 오늘 일진 오행의 수 하나를 날짜에 맞춰 고른다 */
+  function pickNumbers(goodElement, todayElement, day) {
+    const good = NUMBER_BY_ELEMENT[goodElement] || [];
+    const today = NUMBER_BY_ELEMENT[todayElement] || good;
+    if (!good.length) return [];
+    const first = good[Math.abs(day) % good.length];
+    const second = today[Math.abs(day + 1) % today.length];
+    return first === second ? [first] : [first, second];
+  }
   /* 오행 수(하도): 수 1·6, 화 2·7, 목 3·8, 금 4·9, 토 5·10 */
   const NUMBER_BY_ELEMENT = Object.freeze({
     목: [3, 8],
@@ -3631,24 +3661,28 @@
 
   function todayTimeInfo(todayElement, better) {
     if (better) {
-      const good = TIME_BY_ELEMENT[better.needed];
+      /* 오늘 일진 관계까지 반영된 입기 좋은 오행(goodElement)을 기준으로 시간·숫자·한마디를 고른다 */
+      const element = better.goodElement || better.needed;
+      const good = TIME_BY_ELEMENT[element];
       if (!good) return null;
-      const avoid = TIME_BY_ELEMENT[ELEMENT_OVERCOMER[better.needed]];
-      let line = `손님에게 필요한 ${better.needed} 기운이 도는 ${good.label}(${good.key})이 좋아요.`;
+      const avoid = TIME_BY_ELEMENT[ELEMENT_OVERCOMER[element]];
+      const day = todayDayIndex();
+      let line = `오늘 ${element} 기운이 도는 ${good.label}(${good.key})에 중요한 걸 꺼내 보세요.`;
       if (avoid) line += ` ${avoid.label}은 살짝 쉬어 가요.`;
       return {
         line,
-        word: WORD_BY_ELEMENT[better.needed] || '',
-        nums: NUMBER_BY_ELEMENT[better.needed] || [],
+        word: pickWord(element, day),
+        nums: pickNumbers(element, todayElement || element, day),
       };
     }
     if (!todayElement) return null;
     const slot = TIME_BY_ELEMENT[todayElement];
     if (!slot) return null;
+    const day = todayDayIndex();
     return {
       line: `오늘 ${todayElement} 기운이 도는 ${slot.label}(${slot.key})에 중요한 걸 꺼내 보세요.`,
-      word: WORD_BY_ELEMENT[todayElement] || '',
-      nums: NUMBER_BY_ELEMENT[todayElement] || [],
+      word: pickWord(todayElement, day),
+      nums: pickNumbers(todayElement, todayElement, day),
     };
   }
 
@@ -3661,18 +3695,21 @@
 
   /* 오늘의 자리 한 줄: 손님에게 필요한 오행의 방위(없으면 오늘 기운을 받아 주는 방향). 해석은 가볍게, 단정하지 않는다 */
   function todayPlaceInfo(todayElement, better) {
-    const tip = PLACE_TIPS[new Date().getDate() % PLACE_TIPS.length];
+    const day = todayDayIndex();
+    const tip = PLACE_TIPS[Math.abs(day) % PLACE_TIPS.length];
     if (better) {
-      const good = PLACE_BY_ELEMENT[better.needed];
+      const targetElement = better.goodElement || better.needed;
+      const good = PLACE_BY_ELEMENT[targetElement];
       if (!good) return null;
       let line = '';
       if (better.relation === 'boost') {
         line = `오늘 ${better.todayElement} 기운이 ${better.needed} 기운을 북돋아요. ${good.dir}, ${good.spot} 자리가 좋아요.`;
       } else if (better.relation === 'clash') {
         const avoid = PLACE_BY_ELEMENT[better.todayElement];
-        line = `오늘 ${better.todayElement} 기운이 세니 ${avoid ? avoid.dir + '은' : '그 방향은'} 쉬어 가요. 자리는 ${good.dir}(${good.spot})이 편해요.`;
+        const avoidDir = avoid ? `${avoid.dir}${avoid.dir.endsWith('데') ? '는' : '은'}` : '그 방향은';
+        line = `오늘 ${better.todayElement} 기운이 세니 ${avoidDir} 쉬어 가요. 자리는 ${good.dir}(${good.spot})이 편해요.`;
       } else {
-        line = `손님에게 필요한 ${better.needed} 기운은 ${good.dir}. 오늘은 ${good.dir}, ${good.spot}에 앉아 보세요.`;
+        line = `오늘은 ${good.dir}, ${good.spot}에 앉아 ${targetElement} 기운을 받아 보세요.`;
       }
       return { line, tip };
     }
@@ -3686,7 +3723,7 @@
   /* 오늘 일진과 손님 사주를 견줘 '오늘의 색'을 정한다 (용신 단정 대신 '부족한 오행 보완').
      손님에게 부족한 오행(needed)을 기준으로 하되, 오늘 일진과의 관계에 따라 입기 좋은 색이 날마다 바뀐다.
      - same: 오늘=필요 / boost: 오늘→필요 / reverse: 필요→오늘 / clash: 오늘⇢필요 / overcome: 필요⇢오늘
-     피할 색은 '필요한 오행을 극하는 오행' 하나로 고정. */
+     피할 색은 '입기 좋은 오행을 극하는 오행'으로, 오늘 일진에 따라 바뀐다. */
   function todayColorInfo(info) {
     if (!info || !sajuLib) return null;
 
@@ -3721,7 +3758,7 @@
       goodElement = todayElement;
     }
     const good = COLOR_BY_ELEMENT[goodElement];
-    const avoidElement = ELEMENT_OVERCOMER[needed];
+    const avoidElement = ELEMENT_OVERCOMER[goodElement];
     const bad = COLOR_BY_ELEMENT[avoidElement] || null;
     return { needed, todayElement, goodElement, good, bad, avoidElement: bad ? avoidElement : '', relation };
   }
@@ -3935,6 +3972,13 @@
     금: { label: '쇠', desc: '단단하게 다듬는 결단과 수확', dot: '#e8e4d8' },
     수: { label: '물', desc: '흘러 스며드는 지혜와 흐름', dot: '#5b8def' },
   });
+
+  /* 날짜(자정 기준)를 하루에 1씩 늘어나는 번호로 바꾼다.
+     날짜가 바뀌면 숫자·한마디·자리 팁이 매일 돌아가도록 쓰인다 */
+  function todayDayIndex() {
+    const now = new Date();
+    return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  }
 
   function makeEl(tag, className, text) {
     const node = document.createElement(tag);
