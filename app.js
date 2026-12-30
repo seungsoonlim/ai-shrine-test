@@ -2246,12 +2246,13 @@
       controller.abort();
     }, CONFIG.REQUEST_TIMEOUT_MS);
 
+    if (TOJEONG_QUESTION_RE.test(lastUserText)) await loadTojeongData();
     const timeNote = currentTimeNote();
     const riskNote = riskNoteFor(lastUserText);
     /* 사주 자료는 손님이 사주·운을 물을 때만 다시 붙인다. 평소 답변에까지 붙어 "물" 이야기가 반복되지 않게 */
     const wantsSaju = SAJU_QUESTION_RE.test(lastUserText);
     const sajuNotes = wantsSaju
-      ? guestProfileNote() + sajuReferenceNote(lastUserText) + newyearReferenceNote(lastUserText) + classicsReferenceNote(lastUserText) + colorNote()
+      ? guestProfileNote() + sajuReferenceNote(lastUserText) + newyearReferenceNote(lastUserText) + tojeongReferenceNote(lastUserText) + classicsReferenceNote(lastUserText) + colorNote()
       : '';
     const systemContent =
       SYSTEM_PROMPT +
@@ -3476,7 +3477,7 @@
 
   /* 손님이 사주·운의 흐름을 묻는 말인지. 이때만 사주 자료를 요청에 다시 붙인다.
      (통화 시작 인사 이어말에는 늘 붙여서 처음 한 번 짚게 한다) */
-  const SAJU_QUESTION_RE = /(사주|운세|운의|운이|운은|운도|운을|기운|오행|신점|대운|세운|일진|올해|내년|신년|새해|정미|한 해|올 한 해|앞날|앞으로|색깔|무슨 색|어울리는 색|옷차림|행운)/;
+  const SAJU_QUESTION_RE = /(사주|운세|운의|운이|운은|운도|운을|기운|오행|신점|대운|세운|일진|올해|내년|신년|새해|정미|한 해|올 한 해|앞날|앞으로|색깔|무슨 색|어울리는 색|옷차림|행운|토정|토정비결)/;
 
   /* 점 요청에 붙는 손님 정보. 비어 있으면 아무것도 붙이지 않는다 */
   function guestProfileNote() {
@@ -3608,6 +3609,77 @@
       /* 날짜 비교가 실패하면 안내를 생략한다 */
     }
     return `\n\n[참고 자료 · 2027 정미년 신년운세]\n${lines.join('\n')}\n위 자료는 이 손님의 사주에서 뽑은 신년운세 근거다. 그대로 읽지 말고 선녀보살 말투로 1~2개만 골라 풀어라. "~한 해로 읽어요"처럼 단정하지 말고 부드럽게 말하라. 자료에 없는 사실은 지어내지 마라.${timingNote}`;
+  }
+
+  /* 토정비결을 묻는 말인지. 이때만 tojeong-data.js를 그때 불러와 참고 자료로 붙인다 */
+  const TOJEONG_QUESTION_RE = /(토정|토정비결|144괘|작괘)/;
+  let tojeongDataPromise = null;
+
+  function loadTojeongData() {
+    if (window.TOJEONG_DATA && window.TojeongCalc) return Promise.resolve(true);
+    if (!tojeongDataPromise) {
+      tojeongDataPromise = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = 'tojeong-data.js?v=1';
+        script.onload = () => resolve(Boolean(window.TOJEONG_DATA && window.TojeongCalc));
+        script.onerror = () => resolve(false);
+        document.head.appendChild(script);
+      });
+    }
+    return tojeongDataPromise;
+  }
+
+  function tojeongReferenceNote(question) {
+    if (!TOJEONG_QUESTION_RE.test(question || '')) return '';
+    const missingNote = '\n\n[참고 자료 · 2027 정미년 토정비결]\n지금은 토정비결 자료를 불러오지 못했다. 괘나 괘사를 지어내지 말고, 잠시 뒤 토정비결 페이지에서 확인해 보시라고 안내하라.';
+    const data = window.TOJEONG_DATA;
+    const calc = window.TojeongCalc;
+    const meta = window.TOJEONG_META || {};
+    if (!data || !calc) return missingNote;
+    const profile = readStoredProfile();
+    if (!profile.date) {
+      return '\n\n[참고 자료 · 2027 정미년 토정비결]\n손님 생년월일을 아직 몰라 괘를 뽑지 못했다. 토정비결은 음력 생년월일만 있으면 되니(태어난 시각은 쓰지 않는다), 생년월일을 먼저 여쭤라.';
+    }
+    const [year, month, day] = String(profile.date).split('-').map(Number);
+    if (!year || !month || !day) return missingNote;
+    if (!lunarCalendar) {
+      return '\n\n[참고 자료 · 2027 정미년 토정비결]\n음력 변환 자료가 아직 준비되지 않아 괘를 뽑지 못했다. 괘를 지어내지 말고, 잠시 뒤 다시 물어보시라고 안내하라.';
+    }
+    const targetYear = meta.year || 2027;
+    let chart;
+    try {
+      chart = calc.compute(lunarCalendar, {
+        year,
+        month,
+        day,
+        calendar: profile.calendar === '음력' ? '음력' : '양력',
+        leap: profile.leap === true,
+      }, targetYear);
+    } catch (error) {
+      return missingNote;
+    }
+    const entry = data[chart.code];
+    if (!entry) return missingNote;
+
+    const lines = [
+      `- ${targetYear} ${meta.ganji || ''}년 토정비결 ${chart.code}괘 (상괘 ${chart.sang}·중괘 ${chart.jung}·하괘 ${chart.ha})`,
+      `- 근거: 음력 ${chart.birthLunar.year}년 ${chart.birthLunar.month}월 ${chart.birthLunar.day}일생, ${targetYear}년 세는나이 ${chart.koreanAge}세 · 태세 ${chart.taese.ko}(${chart.taese.value}) · 월건 ${chart.wolgeon.ko}(${chart.wolgeon.value}) · 그 달 ${chart.monthDays}일 · 일진 ${chart.iljin.ko}(${chart.iljin.value})${chart.leapNormalized ? ' · 윤달 생일은 평달 기준' : ''}${chart.dayClamped ? ' · 그 달이 29일까지라 말일 기준' : ''}`,
+      `- ${targetYear}년 총운(전통 괘사): ${entry.chongun}`,
+    ];
+    try {
+      const now = new Date();
+      const cal = new lunarCalendar();
+      if (cal.setSolarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) {
+        const lunarToday = cal.getLunarCalendar();
+        if (lunarToday.year === targetYear && entry.months && entry.months[String(lunarToday.month)]) {
+          lines.push(`- 이번 달(음력 ${lunarToday.month}월) 운: ${entry.months[String(lunarToday.month)]}`);
+        }
+      }
+    } catch (error) {
+      /* 이번 달 운을 못 붙여도 총운은 쓴다 */
+    }
+    lines.push(`- 토정비결은 음력 생년월일과 그해 설날(${meta.lunarNewYear || '2027-02-07'}) 기준이고, 사주 신년운세(입춘 기준·일간 중심)와는 다른 별개 점서다.`);
+    return `\n\n[참고 자료 · 2027 정미년 토정비결]\n${lines.join('\n')}\n위 자료의 괘사는 옛 말투의 전통 원문이다. 그대로 읽지 말고 선녀보살 말투로 1~2가지 핵심만 골라 풀어라. 겁주거나 단정하지 말고 "~한 해로 읽어요"처럼 부드럽게 말하라. 자료에 없는 사실은 지어내지 마라.`;
   }
 
   /* 아주 작은 BM25: 고전 발췌를 질문과 견줘 순위를 매긴다 (외부 검색 엔진 없이) */

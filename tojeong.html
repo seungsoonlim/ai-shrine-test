@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f7f6">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="2027 정미년 토정비결. 음력 생년월일로 144괘 가운데 한 괘를 뽑아 한 해와 열두 달의 흐름을 풀어 드려요.">
+  <title>토정비결 · AI 신당</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFB24A'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%230A1128'%3E%E7%A5%9E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  </noscript>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      padding: 0 0 48px;
+      background: radial-gradient(520px 320px at 50% 0%, #fdf3e3 0%, rgba(248, 247, 246, 0) 100%) #f8f7f6;
+      color: #1f2430;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      line-height: 1.6;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 430px; margin: 0 auto; padding: 14px 20px 0; }
+    .back {
+      display: inline-flex; align-items: center; min-height: 44px;
+      margin-left: -4px; padding: 0 10px; border-radius: 999px;
+      color: #57534e; font-size: 13px; font-weight: 600; text-decoration: none;
+    }
+    .back:hover { color: #1c1917; }
+    :focus-visible { outline: 2px solid #c7821c; outline-offset: 2px; }
+    h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
+    .lead { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: #8a4f0a; }
+    .start-note {
+      margin: 10px 0 0; padding-left: 10px; border-left: 2px solid #e7c98f;
+      font-size: 12.5px; line-height: 1.65; color: #57534e;
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    /* 카드 공통 */
+    .card {
+      min-width: 0;
+      padding: 18px 16px 16px;
+      border: 1px solid #e7e5e4; border-radius: 18px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+    .kicker { margin: 0; min-width: 0; font-size: 12.5px; font-weight: 700; color: #8a4f0a; }
+    .kicker-care { color: #b91c1c; }
+    .seal {
+      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; border: 1.5px solid #c7821c; border-radius: 9px;
+      background: #fffdf9; color: #8a4f0a;
+      font-family: Georgia, "Nanum Myeongjo", "Batang", serif;
+      font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: 0.06em;
+      writing-mode: vertical-rl;
+    }
+    .card-title {
+      margin: 0; font-size: 20px; font-weight: 700; line-height: 1.35;
+      letter-spacing: -0.015em; color: #0f172a;
+    }
+    .tag {
+      flex: 0 0 auto; padding: 3px 9px; border: 1px solid #e7e5e4; border-radius: 999px;
+      background: #faf9f7; color: #6b6660; font-size: 11.5px; font-weight: 600;
+      line-height: 1.5; white-space: nowrap;
+    }
+
+    /* 괘 카드 */
+    .card-gua {
+      margin-top: 16px; border-radius: 20px;
+      background: linear-gradient(180deg, #fffbf4 0%, #ffffff 56%);
+    }
+    .gua-title {
+      display: flex; align-items: baseline; gap: 6px; line-height: 1;
+      margin: 12px 0 0; color: #0f172a;
+    }
+    .gua-num {
+      font-size: 60px; font-weight: 800; line-height: 0.95; letter-spacing: -0.05em;
+      color: #1c1917; font-variant-numeric: tabular-nums;
+    }
+    .gua-unit { font-size: 20px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: #8a4f0a; }
+    .parts {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+      margin: 14px 0 0; padding: 0; list-style: none;
+    }
+    .part {
+      display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0;
+      padding: 8px 6px 7px; border: 1px solid #f0dfc2; border-radius: 12px;
+      background: #fffaf2; line-height: 1.35;
+    }
+    .part-role { font-size: 11.5px; font-weight: 600; color: #6b6660; white-space: nowrap; }
+    .part-num { font-size: 17px; font-weight: 700; color: #8a4f0a; font-variant-numeric: tabular-nums; }
+
+    /* 어떻게 나왔나요 */
+    .how { margin-top: 14px; border-top: 1px solid #f0ede9; }
+    .how-summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      min-height: 44px; padding: 2px 2px 0; list-style: none; cursor: pointer;
+      font-size: 13px; font-weight: 600; color: #57534e;
+    }
+    .how-summary::-webkit-details-marker { display: none; }
+    .how-summary:hover { color: #1c1917; }
+    .how-summary:focus-visible { border-radius: 8px; outline-offset: 2px; }
+    .how-summary::after {
+      content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-right: 4px;
+      border-right: 1.8px solid #8a4f0a; border-bottom: 1.8px solid #8a4f0a;
+      transform: translateY(-2px) rotate(45deg); transition: transform 0.18s ease;
+    }
+    .how[open] .how-summary::after { transform: translateY(1px) rotate(-135deg); }
+    .how-body { padding: 2px 0 2px; }
+    .rows { margin: 4px 0 0; padding: 0; border-top: 1px solid #f0ede9; }
+    .row {
+      display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px;
+      padding: 9px 0; border-bottom: 1px solid #f0ede9;
+    }
+    .row dt { margin: 0; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.7; color: #6b6660; }
+    .row dd { margin: 0; min-width: 0; font-size: 13.5px; line-height: 1.65; color: #3f3a36; }
+    .row-sub { display: block; margin-top: 1px; font-size: 12px; line-height: 1.6; color: #6b6660; }
+    .formula { margin: 12px 0 0; padding: 11px 12px; border-radius: 12px; background: #faf9f7; }
+    .formula-title { margin: 0 0 3px; font-size: 12px; font-weight: 600; color: #6b6660; }
+    .formula-line { margin: 0; font-size: 13px; line-height: 1.85; color: #3f3a36; font-variant-numeric: tabular-nums; }
+    .how-notes { margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: #fdf6ea; }
+    .how-notes p { margin: 0; font-size: 12.5px; font-weight: 500; line-height: 1.6; color: #8a4f0a; }
+    .how-notes p + p { margin-top: 3px; }
+
+    /* 총운 */
+    .card-chongun { margin-top: 12px; }
+    .chongun {
+      margin: 12px 0 0; padding: 14px 14px 15px;
+      border: 1px solid #f3eee5; border-radius: 14px; background: #fdfcf9;
+    }
+    .chongun-text {
+      margin: 0; font-size: 14.5px; line-height: 1.95; letter-spacing: -0.003em;
+      color: #3d3833;
+    }
+    .chongun-text + .chongun-text { margin-top: 10px; }
+
+    /* 열두 달 */
+    .months-section { margin-top: 22px; }
+    .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px; }
+    .section-title {
+      margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4;
+      letter-spacing: -0.01em; color: #0f172a;
+    }
+    .section-aside { flex: 0 0 auto; font-size: 12px; color: #6b6660; white-space: nowrap; }
+    .section-note { margin: 6px 2px 0; font-size: 12.5px; line-height: 1.65; color: #6b6660; }
+    .months {
+      margin: 12px 0 0; padding: 0 16px; list-style: none; overflow: hidden;
+      border: 1px solid #e7e5e4; border-radius: 18px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+    .month + .month { border-top: 1px solid #f0ede9; }
+    .month-details { display: block; }
+    .month-summary {
+      display: flex; align-items: center; gap: 8px; min-height: 50px;
+      padding: 4px 0; list-style: none; cursor: pointer;
+    }
+    .month-summary::-webkit-details-marker { display: none; }
+    .month-summary:focus-visible { border-radius: 8px; outline-offset: -2px; }
+    .month-name {
+      font-size: 14.5px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em;
+      color: #0f172a;
+    }
+    .month-badge {
+      flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: #8a4f0a;
+      color: #ffffff; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+    }
+    .month-chev {
+      flex: 0 0 auto; width: 8px; height: 8px; margin-left: auto; margin-right: 4px;
+      border-right: 1.8px solid #a8a29e; border-bottom: 1.8px solid #a8a29e;
+      transform: translateY(-2px) rotate(45deg);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .month-details[open] .month-chev { transform: translateY(1px) rotate(-135deg); border-color: #8a4f0a; }
+    .month-summary:hover .month-name,
+    .month-details[open] .month-name { color: #8a4f0a; }
+    .month-body { padding: 0 0 15px; }
+    .month-text { margin: 0; padding-top: 2px; font-size: 13.5px; line-height: 1.8; color: #44403c; }
+    .month.is-now {
+      margin: 0 -16px; padding: 0 16px;
+      border-top-color: transparent; background: #fdf6ea;
+      box-shadow: inset 3px 0 0 #c7821c;
+    }
+
+    /* 빈 상태·로딩·오류 */
+    .state-card { padding: 18px 16px 16px; }
+    .state-empty {
+      border-style: dashed; border-color: #d6d3d1; background: #faf9f7;
+      box-shadow: none; text-align: center; padding: 22px 16px 18px;
+    }
+    .state-card .kicker + .state-title { margin-top: 6px; }
+    .state-title {
+      margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4;
+      letter-spacing: -0.01em; color: #0f172a;
+    }
+    .state-text { margin: 8px 0 0; font-size: 13.5px; line-height: 1.7; color: #57534e; }
+
+    .cta {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 46px; margin-top: 14px; padding: 0 16px;
+      border: 1px solid #141413; border-radius: 999px;
+      background: #141413; color: #faf9f5;
+      font-size: 13.5px; font-weight: 600; line-height: 1.4;
+      text-decoration: none; text-align: center;
+    }
+    .cta:hover { background: #2b2a27; }
+    .cta-consult { margin-top: 22px; }
+
+    .note { margin: 22px 2px 0; font-size: 12.5px; line-height: 1.65; color: #6b6660; }
+    .source {
+      margin: 8px 2px 0; font-size: 11.5px; line-height: 1.6; color: #8a857f;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal { animation: rise 0.36s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .how-summary::after, .month-chev { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="index.html">← AI 신당으로</a>
+
+    <header>
+      <h1>토정비결</h1>
+      <p class="lead">2027 정미년 · 144괘로 보는 한 해</p>
+      <p class="start-note" id="start-note"></p>
+    </header>
+
+    <p class="sr-only" id="status" role="status" aria-live="polite"></p>
+
+    <div class="result" id="result" aria-busy="true">
+      <article class="card state-card">
+        <h2 class="state-title">괘를 뽑고 있어요…</h2>
+        <p class="state-text">손님의 음력 생일과 2027 정미년을 맞춰 보는 중이에요.</p>
+      </article>
+    </div>
+
+    <footer class="foot">
+      <p class="note" id="disclaimer"></p>
+      <p class="source" id="source"></p>
+    </footer>
+  </main>
+
+  <script src="tojeong-data.js?v=1"></script>
+  <script>
+    (function () {
+      const META = window.TOJEONG_META;
+      const DATA = window.TOJEONG_DATA;
+      const CALC = window.TojeongCalc;
+      const PROFILE_KEY = 'ai-shrine:guest-profile';
+      const LUNAR_LIB_URL = 'https://cdn.jsdelivr.net/npm/korean-lunar-calendar@0.4.0/dist/korean-lunar-calendar.mjs';
+      const TARGET_YEAR = META && META.year ? META.year : 2027;
+
+      const resultEl = document.getElementById('result');
+      const statusEl = document.getElementById('status');
+      if (!resultEl) return;
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+      }
+
+      function setStatus(text) {
+        if (statusEl) statusEl.textContent = text || '';
+      }
+
+      function setBusy(isBusy) {
+        resultEl.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+      }
+
+      const startNoteEl = document.getElementById('start-note');
+      const disclaimerEl = document.getElementById('disclaimer');
+      const sourceEl = document.getElementById('source');
+      if (startNoteEl && META && META.startNote) startNoteEl.textContent = META.startNote;
+      if (disclaimerEl && META && META.disclaimer) disclaimerEl.textContent = META.disclaimer;
+      if (sourceEl && META && META.source) sourceEl.textContent = META.source;
+
+      function showMissing() {
+        const card = el('article', 'card state-card');
+        card.append(
+          el('p', 'kicker kicker-care', '토정비결'),
+          el('h2', 'state-title', '자료를 불러오지 못했어요'),
+          el('p', 'state-text', '잠시 뒤 새로고침해서 다시 열어 주세요.'),
+        );
+        resultEl.replaceChildren(card);
+        setBusy(false);
+        setStatus('');
+      }
+
+      if (!META || !DATA || !CALC || typeof CALC.compute !== 'function') {
+        showMissing();
+        return;
+      }
+
+      /* 손님 프로필: index.html과 같은 키에 이 브라우저에만 저장된 값. 시각은 쓰지 않는다 */
+      function readProfile() {
+        try {
+          const raw = window.localStorage.getItem(PROFILE_KEY);
+          const profile = raw ? JSON.parse(raw) : null;
+          return profile && typeof profile === 'object' ? profile : {};
+        } catch (error) {
+          return {};
+        }
+      }
+
+      function showLoading() {
+        const card = el('article', 'card state-card');
+        card.append(
+          el('h2', 'state-title', '괘를 뽑고 있어요…'),
+          el('p', 'state-text', '손님의 음력 생일과 2027 정미년을 맞춰 보는 중이에요.'),
+        );
+        resultEl.replaceChildren(card);
+        setBusy(true);
+        setStatus('괘를 뽑고 있어요…');
+      }
+
+      function showEmpty() {
+        const card = el('article', 'card state-card state-empty');
+        card.append(
+          el('h2', 'state-title', '아직 생년월일을 넣지 않으셨어요'),
+          el('p', 'state-text', '생년월일을 넣어 주시면 음력 생일로 144괘 가운데 한 괘를 뽑아 2027 정미년 한 해를 풀어 드려요.'),
+        );
+        const cta = el('a', 'cta', '손님 정보 넣으러 가기');
+        cta.href = 'index.html';
+        card.append(cta);
+        resultEl.replaceChildren(card);
+        setBusy(false);
+        setStatus('');
+      }
+
+      function showError() {
+        const card = el('article', 'card state-card');
+        card.append(
+          el('p', 'kicker kicker-care', '토정비결'),
+          el('h2', 'state-title', '괘를 뽑지 못했어요'),
+          el('p', 'state-text', '손님 정보의 생년월일과 음력·윤달을 한 번 더 확인해 주세요. 고쳐 넣으시면 바로 뽑아 드릴게요.'),
+        );
+        const cta = el('a', 'cta', '손님 정보 확인하러 가기');
+        cta.href = 'index.html';
+        card.append(cta);
+        resultEl.replaceChildren(card);
+        setBusy(false);
+        setStatus('괘를 뽑지 못했어요. 손님 정보를 확인해 주세요.');
+      }
+
+      /* 옛 괘사 원문을 문장 세 개씩 묶어 문단으로 나눈다. 글자는 그대로 둔다 */
+      function paragraphsOf(text) {
+        const source = String(text || '').trim();
+        if (!source) return [];
+        const sentences = [];
+        const endPattern = /[.!?]+\s+/g;
+        let start = 0;
+        let match;
+        while ((match = endPattern.exec(source)) !== null) {
+          const end = match.index + match[0].length;
+          sentences.push(source.slice(start, end).trim());
+          start = end;
+        }
+        if (start < source.length) sentences.push(source.slice(start).trim());
+        const paragraphs = [];
+        const perParagraph = 3;
+        for (let i = 0; i < sentences.length; i += perParagraph) {
+          const joined = sentences.slice(i, i + perParagraph).filter(Boolean).join(' ');
+          if (joined) paragraphs.push(joined);
+        }
+        return paragraphs;
+      }
+
+      /* 양력 생일이면 그대로, 음력 생일이면 평달 기준 양력 날짜로 바꿔 보여 준다 */
+      function solarTextOf(result, profile, KLC) {
+        if (result.calendarInput === '양력') {
+          const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(profile.date || ''));
+          if (!match) return '';
+          return `${Number(match[1])}년 ${Number(match[2])}월 ${Number(match[3])}일`;
+        }
+        try {
+          const cal = new KLC();
+          if (!cal.setLunarDate(result.birthLunar.year, result.birthLunar.month, result.birthLunar.day, false)) return '';
+          const solar = cal.getSolarCalendar();
+          if (!solar || !solar.year || !solar.month || !solar.day) return '';
+          return `${solar.year}년 ${solar.month}월 ${solar.day}일`;
+        } catch (error) {
+          return '';
+        }
+      }
+
+      /* 오늘이 2027 음력년 안이면 그 음력 달을 돌려준다 */
+      function lunarMonthToday(KLC) {
+        try {
+          const now = new Date();
+          const cal = new KLC();
+          if (!cal.setSolarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) return null;
+          const lunar = cal.getLunarCalendar();
+          if (!lunar || lunar.year !== TARGET_YEAR) return null;
+          const month = Number(lunar.month);
+          return month >= 1 && month <= 12 ? month : null;
+        } catch (error) {
+          return null;
+        }
+      }
+
+      function remainderText(sum, divisor) {
+        const rest = sum % divisor;
+        return rest === 0 ? `나누어떨어져 ${divisor}` : `나머지 ${rest}`;
+      }
+
+      function renderResult(profile, r, entry, KLC) {
+        const name = typeof profile.name === 'string' ? profile.name.trim() : '';
+        const currentLunarMonth = lunarMonthToday(KLC);
+
+        /* 괘 카드 */
+        const card = el('article', 'card card-gua reveal');
+        card.setAttribute('aria-labelledby', 'gua-title');
+
+        const head = el('div', 'card-head');
+        head.append(el('p', 'kicker', name ? `${name} 손님의 ${TARGET_YEAR} 토정비결` : `${TARGET_YEAR} 토정비결`));
+        const seal = el('span', 'seal', META.hanja || '卦');
+        seal.setAttribute('aria-hidden', 'true');
+        head.append(seal);
+
+        const guaTitle = el('h2', 'gua-title');
+        guaTitle.id = 'gua-title';
+        guaTitle.append(el('span', 'gua-num', String(r.code)), el('span', 'gua-unit', '괘'));
+
+        const parts = el('ul', 'parts');
+        parts.setAttribute('aria-label', '상괘, 중괘, 하괘');
+        [['상괘', r.sang], ['중괘', r.jung], ['하괘', r.ha]].forEach(([role, value]) => {
+          const item = el('li', 'part');
+          item.append(el('span', 'part-role', role), el('span', 'part-num', String(value)));
+          parts.append(item);
+        });
+
+        /* 어떻게 나왔나요 */
+        const how = el('details', 'how');
+        how.append(el('summary', 'how-summary', '어떻게 나왔나요'));
+        const howBody = el('div', 'how-body');
+        const rows = el('dl', 'rows');
+        const addRow = (label, value, sub) => {
+          const rowEl = el('div', 'row');
+          const dd = el('dd', '', value);
+          if (sub) dd.append(el('span', 'row-sub', sub));
+          rowEl.append(el('dt', '', label), dd);
+          rows.append(rowEl);
+        };
+
+        const solarText = solarTextOf(r, profile, KLC);
+        const lunarText = `${r.birthLunar.year}년 ${r.birthLunar.month}월 ${r.birthLunar.day}일`;
+        addRow('세는나이', `${r.koreanAge}세`);
+        addRow('태세수', `${r.taese.value} · ${r.taese.ko}(${r.taese.ganji})`);
+        addRow('음력 생일', lunarText, solarText ? `양력 ${solarText}` : '');
+        addRow('월건수', String(r.wolgeon.value));
+        addRow('월건 간지', `${r.wolgeon.ko}(${r.wolgeon.ganji})`);
+        addRow('그 달 날수', `${r.monthDays}일`);
+        addRow('일진수', String(r.iljin.value));
+        addRow('일진 간지', `${r.iljin.ko}(${r.iljin.ganji})`);
+
+        const formula = el('div', 'formula');
+        formula.append(el('p', 'formula-title', '계산식'));
+        [
+          `상괘 = (${r.koreanAge} + ${r.taese.value}) ÷ 8 → ${remainderText(r.koreanAge + r.taese.value, 8)}`,
+          `중괘 = (${r.monthDays} + ${r.wolgeon.value}) ÷ 6 → ${remainderText(r.monthDays + r.wolgeon.value, 6)}`,
+          `하괘 = (${r.birthDay} + ${r.iljin.value}) ÷ 3 → ${remainderText(r.birthDay + r.iljin.value, 3)}`,
+        ].forEach((line) => formula.append(el('p', 'formula-line', line)));
+
+        howBody.append(rows, formula);
+
+        const notes = [];
+        if (r.leapNormalized) notes.push('윤달 생일은 평달로 계산했어요.');
+        if (r.dayClamped) notes.push('그 달이 29일까지라 말일 기준으로 계산했어요.');
+        if (r.calendarInput === '양력') notes.push('양력 생일은 음력으로 바꿔서 계산했어요.');
+        if (notes.length) {
+          const noteBox = el('div', 'how-notes');
+          notes.forEach((text) => noteBox.append(el('p', '', text)));
+          howBody.append(noteBox);
+        }
+        how.append(howBody);
+        card.append(head, guaTitle, parts, how);
+
+        /* 총운 */
+        const chongunCard = el('article', 'card card-chongun reveal');
+        chongunCard.setAttribute('aria-labelledby', 'chongun-title');
+        const chongunHead = el('div', 'card-head');
+        const chongunTitle = el('h2', 'card-title', `${TARGET_YEAR}년 총운`);
+        chongunTitle.id = 'chongun-title';
+        chongunHead.append(chongunTitle, el('span', 'tag', '전통 괘사 원문'));
+        const chongunBody = el('div', 'chongun');
+        paragraphsOf(entry.chongun).forEach((para) => chongunBody.append(el('p', 'chongun-text', para)));
+        chongunCard.append(chongunHead, chongunBody);
+
+        /* 열두 달 */
+        const monthsSection = el('section', 'months-section reveal');
+        monthsSection.setAttribute('aria-labelledby', 'months-title');
+        const monthsHead = el('div', 'section-head');
+        const monthsTitle = el('h2', 'section-title', `${TARGET_YEAR}년 열두 달`);
+        monthsTitle.id = 'months-title';
+        monthsHead.append(monthsTitle, el('span', 'section-aside', '음력 기준'));
+        const monthsNote = el('p', 'section-note', currentLunarMonth
+          ? `오늘은 ${TARGET_YEAR} 정미년 음력 ${currentLunarMonth}월이에요. 그 달을 펼쳐 두었어요.`
+          : '한 해의 흐름을 음력 달로 열두 번 나눠 담았어요. 궁금한 달을 눌러 펼쳐 보세요.');
+        const monthList = el('ol', 'months');
+        for (let m = 1; m <= 12; m += 1) {
+          const text = entry.months[String(m)];
+          if (!text) continue;
+          const isNow = m === currentLunarMonth;
+          const item = el('li', `month${isNow ? ' is-now' : ''}`);
+          const details = el('details', 'month-details');
+          if (isNow) details.open = true;
+          const summary = el('summary', 'month-summary');
+          summary.append(el('span', 'month-name', `음력 ${m}월`));
+          if (isNow) summary.append(el('span', 'month-badge', '이번 달'));
+          const chev = el('span', 'month-chev');
+          chev.setAttribute('aria-hidden', 'true');
+          summary.append(chev);
+          const body = el('div', 'month-body');
+          body.append(el('p', 'month-text', text));
+          details.append(summary, body);
+          item.append(details);
+          monthList.append(item);
+        }
+        monthsSection.append(monthsHead, monthsNote, monthList);
+
+        /* 상담 안내 */
+        const cta = el('a', 'cta cta-consult reveal', '더 자세히 보려면 · 선녀보살에게 전화');
+        cta.href = 'index.html#consult';
+
+        [card, chongunCard, monthsSection, cta].forEach((node, index) => {
+          node.style.animationDelay = `${index * 60}ms`;
+        });
+
+        resultEl.replaceChildren(card, chongunCard, monthsSection, cta);
+        setBusy(false);
+        setStatus(`${TARGET_YEAR} 토정비결 ${r.code}괘가 나왔어요.`);
+      }
+
+      async function calculate(profile) {
+        const [year, month, day] = String(profile.date || '').split('-').map(Number);
+        if (!year || !month || !day) {
+          showError();
+          return;
+        }
+        const isLunar = profile.calendar === '음력';
+        const birth = {
+          year,
+          month,
+          day,
+          calendar: isLunar ? '음력' : '양력',
+          leap: isLunar && profile.leap === true,
+        };
+
+        try {
+          const mod = await import(LUNAR_LIB_URL);
+          const KLC = mod.default || mod.KoreanLunarCalendar || mod;
+          if (typeof KLC !== 'function') throw new Error('lunar library');
+          const result = CALC.compute(KLC, birth, TARGET_YEAR);
+          const entry = result && DATA[result.code];
+          if (!result || !entry || !entry.chongun || !entry.months) throw new Error('tojeong result');
+          renderResult(profile, result, entry, KLC);
+        } catch (error) {
+          showError();
+        }
+      }
+
+      function init() {
+        const profile = readProfile();
+        if (!profile.date) {
+          showEmpty();
+          return;
+        }
+        showLoading();
+        calculate(profile);
+      }
+
+      init();
+
+      /* 뒤로 가기로 돌아왔을 때 프로필이 새로 바뀌었으면 다시 뽑는다 */
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) init();
+      });
+    })();
+  </script>
+</body>
+</html>
