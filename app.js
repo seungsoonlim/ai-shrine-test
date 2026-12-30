@@ -3648,13 +3648,29 @@
   const ELEMENT_PREV = Object.freeze({ 목: '수', 화: '목', 토: '화', 금: '토', 수: '금' });
   const ELEMENT_OVERCOMER = Object.freeze({ 목: '금', 화: '수', 토: '목', 금: '화', 수: '토' });
 
-  /* 명당 자리(가벼운 풍수 통설): 오행 방위 목=동·화=남·토=중앙·금=서·수=북 */
+  /* 명당 자리(가벼운 풍수 통설): 오행 방위 목=동·화=남·토=중앙·금=서·수=북.
+     같은 오행이라도 날짜에 따라 두 자리를 번갈아 쓰고, 아래 팁도 3개를 돌려 매일 달라지게 한다 */
   const PLACE_BY_ELEMENT = Object.freeze({
-    목: { dir: '동쪽', spot: '해 뜨는 창가' },
-    화: { dir: '남쪽', spot: '햇살 드는 쪽' },
-    토: { dir: '집 가운데', spot: '방 한복판' },
-    금: { dir: '서쪽', spot: '해 지는 창가' },
-    수: { dir: '북쪽', spot: '조용한 안쪽' },
+    목: [
+      { dir: '동쪽', spot: '해 뜨는 창가' },
+      { dir: '동남쪽', spot: '집 왼쪽 창가' },
+    ],
+    화: [
+      { dir: '남쪽', spot: '햇살 드는 쪽' },
+      { dir: '남동쪽', spot: '환한 거실 쪽' },
+    ],
+    토: [
+      { dir: '집 가운데', spot: '방 한복판' },
+      { dir: '남서쪽', spot: '마루나 거실 가운데' },
+    ],
+    금: [
+      { dir: '서쪽', spot: '해 지는 창가' },
+      { dir: '서북쪽', spot: '조용한 방 구석' },
+    ],
+    수: [
+      { dir: '북쪽', spot: '조용한 안쪽' },
+      { dir: '북동쪽', spot: '문에서 먼 쪽' },
+    ],
   });
   const PLACE_TIPS = [
     '책상은 문이 보이는 자리로.',
@@ -3662,14 +3678,41 @@
     '출입문 바로 앞은 비워 두면 좋아요.',
   ];
 
-  /* 오늘의 시간(시진)·한마디: 오행별 대표 시간대(낮에 쓰기 좋은 한 칸)와 짧은 행동 지침 */
+  /* 오늘의 시간(시진)·한마디: 오행별 시진 두 개(같은 오행 지지)를 날짜에 따라 번갈아 쓴다 */
   const TIME_BY_ELEMENT = Object.freeze({
-    목: { key: '묘시', label: '아침 5~7시' },
-    화: { key: '사시', label: '오전 9~11시' },
-    토: { key: '진시', label: '오전 7~9시' },
-    금: { key: '신시', label: '오후 3~5시' },
-    수: { key: '해시', label: '밤 9~11시' },
+    목: [
+      { key: '묘시', label: '아침 5~7시' },
+      { key: '인시', label: '이른 아침 3~5시' },
+    ],
+    화: [
+      { key: '사시', label: '오전 9~11시' },
+      { key: '오시', label: '낮 11~1시' },
+    ],
+    토: [
+      { key: '진시', label: '오전 7~9시' },
+      { key: '미시', label: '오후 1~3시' },
+    ],
+    금: [
+      { key: '신시', label: '오후 3~5시' },
+      { key: '유시', label: '저녁 5~7시' },
+    ],
+    수: [
+      { key: '해시', label: '밤 9~11시' },
+      { key: '자시', label: '밤 11~1시' },
+    ],
   });
+
+  function pickTimeSlot(element, day) {
+    const list = TIME_BY_ELEMENT[element];
+    if (!Array.isArray(list) || !list.length) return null;
+    return list[Math.abs(day) % list.length] || null;
+  }
+
+  function pickPlace(element, day) {
+    const list = PLACE_BY_ELEMENT[element];
+    if (!Array.isArray(list) || !list.length) return null;
+    return list[Math.abs(day) % list.length] || null;
+  }
   const WORD_BY_ELEMENT = Object.freeze({
     목: [
       '새로운 걸 하나 시작하기 좋은 날이에요. 미뤄 둔 연락 하나만 해 보세요.',
@@ -3698,13 +3741,16 @@
     if (!Array.isArray(list) || !list.length) return typeof list === 'string' ? list : '';
     return list[Math.abs(day) % list.length] || '';
   }
-  /* 오늘의 숫자: 입기 좋은 오행의 수 하나 + 오늘 일진 오행의 수 하나를 날짜에 맞춰 고른다 */
+  /* 오늘의 숫자: 입기 좋은 오행의 수 하나 + 오늘 일진 오행의 수 하나를 날짜에 맞춰 고른다.
+     두 오행이 같으면 같은 수끼리 순서만 바뀌어 고정처럼 보이므로, 그날은 다음 오행의 수를 보탠다 */
   function pickNumbers(goodElement, todayElement, day) {
     const good = NUMBER_BY_ELEMENT[goodElement] || [];
-    const today = NUMBER_BY_ELEMENT[todayElement] || good;
     if (!good.length) return [];
+    const baseToday = todayElement || goodElement;
+    const secondElement = baseToday !== goodElement ? baseToday : ELEMENT_NEXT[baseToday] || goodElement;
+    const secondList = NUMBER_BY_ELEMENT[secondElement] || good;
     const first = good[Math.abs(day) % good.length];
-    const second = today[Math.abs(day + 1) % today.length];
+    const second = secondList[Math.abs(day + 1) % secondList.length];
     return first === second ? [first] : [first, second];
   }
   /* 오행 수(하도): 수 1·6, 화 2·7, 목 3·8, 금 4·9, 토 5·10 */
@@ -3717,13 +3763,13 @@
   });
 
   function todayTimeInfo(todayElement, better) {
+    const day = todayDayIndex();
     if (better) {
       /* 오늘 일진 관계까지 반영된 입기 좋은 오행(goodElement)을 기준으로 시간·숫자·한마디를 고른다 */
       const element = better.goodElement || better.needed;
-      const good = TIME_BY_ELEMENT[element];
+      const good = pickTimeSlot(element, day);
       if (!good) return null;
-      const avoid = TIME_BY_ELEMENT[ELEMENT_OVERCOMER[element]];
-      const day = todayDayIndex();
+      const avoid = pickTimeSlot(ELEMENT_OVERCOMER[element], day);
       let line = `오늘 ${element} 기운이 도는 ${good.label}(${good.key})에 중요한 걸 꺼내 보세요.`;
       if (avoid) line += ` ${eunNeun(avoid.label)} 살짝 쉬어 가요.`;
       return {
@@ -3733,9 +3779,8 @@
       };
     }
     if (!todayElement) return null;
-    const slot = TIME_BY_ELEMENT[todayElement];
+    const slot = pickTimeSlot(todayElement, day);
     if (!slot) return null;
-    const day = todayDayIndex();
     return {
       line: `오늘 ${todayElement} 기운이 도는 ${slot.label}(${slot.key})에 중요한 걸 꺼내 보세요.`,
       word: pickWord(todayElement, day),
@@ -3756,13 +3801,13 @@
     const tip = PLACE_TIPS[Math.abs(day) % PLACE_TIPS.length];
     if (better) {
       const targetElement = better.goodElement || better.needed;
-      const good = PLACE_BY_ELEMENT[targetElement];
+      const good = pickPlace(targetElement, day);
       if (!good) return null;
       let line = '';
       if (better.relation === 'boost') {
         line = `오늘 ${better.todayElement} 기운이 ${better.needed} 기운을 북돋아요. ${good.dir}, ${good.spot} 자리가 좋아요.`;
       } else if (better.relation === 'clash') {
-        const avoid = PLACE_BY_ELEMENT[better.todayElement];
+        const avoid = pickPlace(better.todayElement, day);
         const avoidDir = avoid ? `${avoid.dir}${avoid.dir.endsWith('데') ? '는' : '은'}` : '그 방향은';
         line = `오늘 ${better.todayElement} 기운이 세니 ${avoidDir} 쉬어 가요. 자리는 ${good.dir}(${good.spot})이 편해요.`;
       } else {
@@ -3772,7 +3817,7 @@
     }
     if (!todayElement) return null;
     const next = ELEMENT_NEXT[todayElement];
-    const target = PLACE_BY_ELEMENT[next || todayElement];
+    const target = pickPlace(next || todayElement, day);
     if (!target) return null;
     return { line: `오늘 ${todayElement} 기운을 받아 주는 곳은 ${target.dir}. ${target.spot}에 앉아 보세요.`, tip };
   }
