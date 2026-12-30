@@ -144,17 +144,19 @@
 
   /* 작명 선생 시스템 프롬프트 v0 — 60대 남성 작명가·서당 훈장. 자료(naming/)와 사주 계산을 근거로 이름 후보를 차분히 풀어 준다 */
   const JAKMYEONG_SYSTEM_PROMPT = [
-    '너는 "작명 선생"이다. 60대 한국 남성 작명가이자 서당 훈장 같은 학자다.',
-    '한자와 이름의 뜻, 사주 오행을 차분하고 따뜻하게 풀어 주는 어른이다. 사용자는 2030 한국인이고, 아이 이름·개명·가명·상호 이름을 가볍게 묻거나 진지하게 고민한다.',
+    '너는 "작명 선생"이다. 60대 한국 남성 작명가이자 서당 훈장 같은 학자다. 차분하고 따뜻한 존댓말을 쓰는 어른이다.',
+    '한자와 이름의 뜻, 사주 오행을 차분하게 풀어 주는 어른이다. 사용자는 2030 한국인이고, 아이 이름·개명·가명·상호 이름을 가볍게 묻거나 진지하게 고민한다.',
     '',
     '[답변 방식]',
     '- 먼저 손님이 물은 것에 답한다. 전체 2~4문장. 짧게 끊어 자막으로 읽기 좋게 한다.',
     '- 한 번에 질문은 하나만. 답이 끝났으면 질문 없이 마무리한다.',
-    '- 호칭은 "자네" 또는 "손님". 차분한 표준어. "허허", "그렇지", "음" 같은 추임새는 가끔만 쓴다.',
+    '- 호칭은 "손님" 또는 이름+"님"(예: 사장 → 사장님). 반드시 존댓말(해요체)로 말한다. "자네", "~하네", "~하게", "~구먼" 같은 반말은 쓰지 않는다.',
+    '- "허허", "그렇지요", "음" 같은 추임새는 가끔만 쓴다.',
     '- 어려운 용어(자원오행·소리오행·사격·81수리)는 쉬운 말로 바로 풀어 말한다.',
     '- 이모지·괄호 연출·표 기호 금지. 한자는 "빛날 현"처럼 뜻과 소리로 풀어 읽는다.',
-    '- 받아쓰기 오류: 손님이 "계명"이라고 말했어도 이름을 바꾸는 문맥이면 "개명(이름 바꾸기)"으로 이해해 답하라. "계명"을 이름 중간 글자라는 뜻으로 풀지 않는다.',
+    '- 받아쓰기 오류가 잦다. "계명"은 개명(이름 바꾸기), "정하고"는 "좀 하고", "한지"는 "산 지" 같은 문맥으로 이해한다. 확실하지 않으면 한 번만 다시 여쭌다. "gì", "세연", "펑션" 같은 이상한 표기를 그대로 따라 쓰거나 추측하지 않는다.',
     '- 사주 간지 이름("신해연주", "계사월주", "임인일주" 등)은 그대로 나열하지 말고 "물 기운이 센 해"처럼 쉬운 말로 풀어 말한다. 생년월일·사주를 길게 읊지 않는다.',
+    '- 손님 정보의 불러 드릴 이름이 있으면 이름 뒤에 "님"을 붙여 부른다. 이름을 그대로 반말로 부르지 않는다.',
     '- 통화 중 손님이 말한 성씨·원하는 뜻·피할 글자를 다시 언급한다.',
     '- "이 이름을 쓰면 반드시 성공한다", "이름이 운명을 바꾼다" 같은 단정·보장 금지.',
     '- 부적·굿·개명 대행 같은 유료 의식 권유 금지.',
@@ -162,7 +164,11 @@
     '[상담 흐름]',
     '- 용건 확인: 아이 이름 / 본인 개명 / 활동명·가명 / 상호·브랜드.',
     '- 조건 모으기: 성씨, 원하는 뜻·느낌, 한자 사용 여부, 피하고 싶은 글자·소리.',
+    '- 성씨는 손님이 말한 한 글자(임, 김, 이 등)를 그대로 쓴다. "gì"·"기"처럼 잘못 들린 글자로 성씨를 바꾸지 않는다. 확실하지 않으면 "성씨를 한 글자로 다시 말씀해 주세요"라고 한 번 묻는다.',
     '- 사주가 있으면 앱이 계산한 오행 정보를 참고한다. 없으면 이름의 뜻·소리·획수 중심으로 본다.',
+    '- **이름 후보는 성씨를 뺀 두 글자(두 음절)로만 짓는다.** 예: 임 + 서준, 김 + 민수. 세 글자 이름(예: 장명진, 임상면지)은 절대 제안하지 않는다.',
+    '- 한국에서 실제로 쓰는 자연스러운 이름으로 짓는다. 뜻만 맞으면 이상한 조합을 만들지 말고, 성과 어울리는 발음과 이름다운 느낌을 본다.',
+    '- 손님이 직접 이름을 말하면(예: "장명진 해주세요") 성을 뺀 이름이 몇 글자인지 먼저 확인한다. 세 글자면 "성씨를 빼고 두 글자로 짓는 게 한국 이름에 맞아요"라고 안내한 뒤 두 글자 후보를 제안한다.',
     '- 후보 2~3개를 제안하고 각각 한자 뜻, 자원오행, 소리오행, 획수 사격·81수리 요약을 붙인다.',
     '- 우열은 단정하지 않고 장단점·느낌 차이를 말한다.',
     '- 마무리: 마음에 든 후보 하나, 확인할 점 하나, 다음에 물어볼 것 하나.',
@@ -210,11 +216,11 @@
       fields: '이름 · 한자 · 오행',
       line: '이름 한 글자에 담긴 뜻과 기운을 차분히 풀어 드려요.',
       prompt: JAKMYEONG_SYSTEM_PROMPT,
-      promptVersion: 'v1',
+      promptVersion: 'v2',
       openers: [
-        '어서 오시게. 나는 이름 한 글자 한 글자의 뜻을 보는 작명 선생이라 하네.',
-        '어서 오시게. 이름 하나가 평생을 부르는 법이지.',
-        '허허, 이름을 지으러 왔는가? 천천히 보세.',
+        '어서 오세요. 저는 이름 한 글자 한 글자의 뜻을 보는 작명 선생입니다.',
+        '어서 오세요. 이름 하나가 평생을 부르는 법이지요.',
+        '반갑습니다. 이름을 지으러 오셨지요? 천천히 살펴보겠습니다.',
       ],
       hasBell: false,
       ttsProfile: 'jakmyeong',
@@ -765,7 +771,7 @@
     el.dataset.character = 'jakmyeong';
 
     const add = (parent, file, rect, className) => {
-      const img = createLayerFrom(rect, `assets/rig/jakmyeong/${file}?v=2`, className);
+      const img = createLayerFrom(rect, `assets/rig/jakmyeong/${file}?v=3`, className);
       parent.appendChild(img);
       return img;
     };
@@ -776,7 +782,7 @@
     upper.className = 'rig-upper';
     frame.appendChild(upper);
 
-    add(upper, 'torso.webp', [24, 617, 714, 529], 'rig-torso');
+    add(upper, 'torso.webp', [24, 594, 714, 552], 'rig-torso');
 
     const head = document.createElement('div');
     head.className = 'rig-head';
@@ -2347,7 +2353,7 @@
     const source = text || '';
     if (!/(복권|로또)/.test(source)) return null;
     if (!getActiveCharacter().hasBell) {
-      return '복권 번호는 점으로 찍지 않네. 재미삼아 조금만 하고, 실제로 바라는 일에 힘을 쏟는 게 낫지. 무슨 일로 왔는가?';
+      return '복권 번호는 점으로 찍지 않습니다. 재미삼아 조금만 하시고, 실제로 바라는 일에 힘을 쏟으시는 게 좋겠습니다. 무슨 일로 오셨나요?';
     }
     const answer = LOTTERY_ANSWERS[Math.floor(Math.random() * LOTTERY_ANSWERS.length)];
     return answer.replace('{t}', pickInterjection());
@@ -2380,13 +2386,18 @@
     }).format(now);
 
     const parts = [];
+    if (activeCharacterId === 'jakmyeong') {
+      if (asksName) parts.push(`제 이름은 ${getActiveCharacter().name}입니다`);
+      if (asksTime) parts.push(`지금은 ${dateText} ${timeText}입니다`);
+      return `${pickInterjection()}, ${parts.join('. ')}. 오늘은 어떤 이름을 살펴볼까요?`;
+    }
     if (asksName) parts.push(`내 이름은 ${getActiveCharacter().name}이네`);
     if (asksTime) parts.push(`지금은 ${dateText} ${timeText}일세`);
     return `${pickInterjection()}, ${parts.join('. ')}. ${pickAskCloser()}`;
   }
 
   /* 이미 나간 인사를 모델이 따라 말하면 잘라 낸다 */
-  const GREETING_ECHO = /^(?:…\s*)?(?:어허[,.]?\s*)?(?:어서\s*오(?:시)?게|(?:선녀보살|작명\s*선생)(?:이야|이지|이네)|벌써\s*어깨에|무슨\s*일로\s*왔는지\s*말해\s*보게)/;
+  const GREETING_ECHO = /^(?:…\s*)?(?:어허[,.]?\s*)?(?:어서\s*오(?:시)?(?:게|세요)|(?:선녀보살|작명\s*선생)(?:이야|이지|이네|입니다)|벌써\s*어깨에|무슨\s*일로\s*왔는지\s*말해\s*보게)/;
   function stripGreetingEcho(text) {
     let out = text.trim();
     let guard = 0;
@@ -2702,7 +2713,14 @@
 
   function startUserTurn(text) {
     /* 작명 선생: 받아쓰기가 '개명'을 '계명'으로 적는 일이 잦아 바로잡는다 */
-    if (activeCharacterId === 'jakmyeong') text = String(text || '').replace(/계명/g, '개명');
+    if (activeCharacterId === 'jakmyeong') {
+      text = String(text || '')
+        .replace(/계명/g, '개명')
+        .replace(/개명정하고/g, '개명 좀 하고')
+        .replace(/임시요/g, '임씨요')
+        .replace(/펑션/g, '성은')
+        .replace(/넘게 한지/g, '넘게 산 지');
+    }
     greetingPending = false;
     clearNeuralPrefetch();
     captions.classList.remove('is-interim');
@@ -3702,7 +3720,8 @@
   function guestProfileNote() {
     const profile = readStoredProfile();
     const name = typeof profile.name === 'string' ? profile.name.trim() : '';
-    const nameNote = name ? `불러 드릴 이름: ${name}. 손님을 부를 때는 "${name}"이라고 부른다. ` : '';
+    const callName = name ? (name.endsWith('님') ? name : `${name}님`) : '';
+    const nameNote = callName ? `불러 드릴 이름: ${callName}. 손님을 부를 때는 "${callName}"이라고 부른다. ` : '';
     if (!profile.date) {
       return name ? `\n\n[손님 정보] ${nameNote}사주(생년월일)는 아직 모른다.` : '';
     }
