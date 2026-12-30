@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f7f6">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="2027 정미년 신년운세. 생년월일을 넣으면 일간과 원국에 맞춰 한 해의 흐름을 가볍게 풀어 드려요.">
+  <title>신년운세 · AI 신당</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FFB24A'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%230A1128'%3E%E7%A5%9E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+  <noscript>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  </noscript>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      padding: 0 0 48px;
+      background: radial-gradient(520px 320px at 50% 0%, #fdf3e3 0%, rgba(248, 247, 246, 0) 100%) #f8f7f6;
+      color: #1f2430;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      line-height: 1.6;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 430px; margin: 0 auto; padding: 14px 20px 0; }
+    .back {
+      display: inline-flex; align-items: center; min-height: 44px;
+      margin-left: -4px; padding: 0 10px; border-radius: 999px;
+      color: #57534e; font-size: 13px; font-weight: 600; text-decoration: none;
+    }
+    .back:hover { color: #1c1917; }
+    :focus-visible { outline: 2px solid #c7821c; outline-offset: 2px; }
+    h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; color: #0f172a; }
+    .lead { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: #8a4f0a; }
+    .start-note {
+      margin: 10px 0 0; padding-left: 10px; border-left: 2px solid #e7c98f;
+      font-size: 12.5px; line-height: 1.65; color: #57534e;
+    }
+    .card {
+      min-width: 0;
+      padding: 18px 16px 16px;
+      border: 1px solid #e7e5e4; border-radius: 18px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+    .kicker { margin: 0; min-width: 0; font-size: 12.5px; font-weight: 700; color: #8a4f0a; }
+    .kicker-care { color: #b91c1c; }
+    .seal {
+      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 36px; border: 1.5px solid #c7821c; border-radius: 9px;
+      background: #fffdf9; color: #8a4f0a;
+      font-family: Georgia, "Nanum Myeongjo", "Batang", serif;
+      font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: 0.06em;
+      writing-mode: vertical-rl;
+    }
+    .card-title {
+      margin: 10px 0 0; font-size: 20px; font-weight: 700; line-height: 1.35;
+      letter-spacing: -0.015em; color: #0f172a;
+    }
+
+    /* 한 해 카드 */
+    .card-year {
+      margin-top: 16px; border-radius: 20px;
+      background: linear-gradient(180deg, #fffbf4 0%, #ffffff 52%);
+    }
+    .kw-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .kw {
+      padding: 4px 10px; border-radius: 999px; background: #fdf6ea;
+      color: #8a4f0a; font-size: 12.5px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+    }
+    .year-lines { margin: 14px 0 0; }
+    .year-line { margin: 0; font-size: 14px; line-height: 1.75; color: #44403c; }
+    .year-line + .year-line { margin-top: 8px; }
+    .meta {
+      margin: 14px 0 0; padding-top: 11px; border-top: 1px solid #f0ede9;
+      font-size: 12px; line-height: 1.65; color: #6b6660;
+    }
+    .meta-part { display: inline-block; max-width: 100%; }
+
+    /* 손님 카드 */
+    .guest { margin-top: 12px; }
+    .gods { margin: 10px 0 0; font-size: 12px; line-height: 1.9; color: #6b6660; }
+    .gods-label { font-weight: 600; }
+    .god-chip {
+      display: inline-block; padding: 2px 9px; border: 1px solid #f0dfc2; border-radius: 999px;
+      background: #fffaf2; color: #8a4f0a; font-size: 12px; font-weight: 700; line-height: 1.5;
+      white-space: nowrap;
+    }
+    .gods-sep { color: #a8a29e; }
+    .guest-keyword {
+      margin: 14px 0 0; font-size: 16px; font-weight: 700; line-height: 1.45;
+      letter-spacing: -0.01em; color: #8a4f0a;
+    }
+    .guest-one { margin: 5px 0 0; font-size: 14px; line-height: 1.7; color: #44403c; }
+    .block { margin: 12px 0 0; padding: 12px; border-radius: 12px; background: #faf9f7; }
+    .block-text { margin: 0; font-size: 13.5px; line-height: 1.7; color: #44403c; }
+    .rows { margin: 14px 0 0; padding: 0; border-top: 1px solid #f0ede9; }
+    .row {
+      display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid #f0ede9;
+    }
+    .row dt { margin: 0; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.7; color: #6b6660; }
+    .row dd { margin: 0; min-width: 0; font-size: 13.5px; line-height: 1.65; color: #44403c; }
+    .tip {
+      margin: 14px 0 0; padding: 12px 13px; border: 1px solid #f0dfc2;
+      border-radius: 12px; background: #fdf6ea;
+    }
+    .tip span { display: block; font-size: 12px; font-weight: 600; color: #8a4f0a; }
+    .tip b { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; line-height: 1.55; color: #1c1917; }
+
+    /* 빈 상태·로딩·오류 */
+    .state-card { padding: 18px 16px 16px; }
+    .state-empty {
+      border-style: dashed; border-color: #d6d3d1; background: #faf9f7;
+      box-shadow: none; text-align: center; padding: 22px 16px 18px;
+    }
+    .state-card .kicker + .state-title { margin-top: 6px; }
+    .state-title {
+      margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4;
+      letter-spacing: -0.01em; color: #0f172a;
+    }
+    .state-text { margin: 8px 0 0; font-size: 13.5px; line-height: 1.7; color: #57534e; }
+    .cta {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 46px; margin-top: 14px; padding: 0 16px;
+      border: 1px solid #141413; border-radius: 999px;
+      background: #141413; color: #faf9f5;
+      font-size: 13.5px; font-weight: 600; line-height: 1.4;
+      text-decoration: none; text-align: center;
+    }
+    .cta:hover { background: #2b2a27; }
+
+    /* 원국 지지 관계 */
+    .card-branch { margin-top: 12px; }
+    .card-intro { margin: 8px 0 0; font-size: 13px; line-height: 1.65; color: #57534e; }
+    .branch-list { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid #f0ede9; }
+    .branch-item { padding: 12px 0; border-bottom: 1px solid #f0ede9; }
+    .branch-item:last-child { padding-bottom: 0; border-bottom: 0; }
+    .branch-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+    .branch-pillar { min-width: 0; font-size: 13px; font-weight: 500; line-height: 1.5; color: #57534e; }
+    .branch-pillar b { font-weight: 700; color: #0f172a; }
+    .branch-arrow { flex: 0 0 auto; font-size: 12px; line-height: 1; color: #a8a29e; }
+    .branch-line { margin: 6px 0 0; font-size: 13px; line-height: 1.7; color: #44403c; }
+    .tone {
+      flex: 0 0 auto; display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap;
+    }
+    .tone-good { background: #fdf6ea; color: #8a4f0a; }
+    .tone-mid { background: #f1efec; color: #57534e; }
+    .tone-care { background: #fef2f2; color: #b91c1c; }
+
+    /* 열두 달 */
+    .months-section { margin-top: 22px; }
+    .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px; }
+    .section-title {
+      margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4;
+      letter-spacing: -0.01em; color: #0f172a;
+    }
+    .section-aside { flex: 0 0 auto; font-size: 12px; color: #6b6660; white-space: nowrap; }
+    .section-note { margin: 6px 2px 0; font-size: 12.5px; line-height: 1.65; color: #6b6660; }
+    .months {
+      margin: 12px 0 0; padding: 0 16px; list-style: none; overflow: hidden;
+      border: 1px solid #e7e5e4; border-radius: 18px; background: #ffffff;
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+    .month { padding: 12px 0 13px; border-top: 1px solid #f0ede9; }
+    .month:first-child { border-top: 0; }
+    .month-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+    .month-title {
+      margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.5;
+      letter-spacing: -0.01em; color: #0f172a;
+    }
+    .month-ganji { margin-left: 2px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; color: #8a4f0a; }
+    .month-period {
+      margin-left: auto; font-size: 12px; line-height: 1.5;
+      color: #6b6660; white-space: nowrap;
+    }
+    .month-badge {
+      flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: #8a4f0a;
+      color: #ffffff; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+    }
+    .month-line { margin: 4px 0 0; font-size: 13px; line-height: 1.65; color: #44403c; }
+    .month.is-now {
+      margin: 0 -16px; padding: 12px 16px 13px;
+      border-top-color: transparent; background: #fdf6ea;
+      box-shadow: inset 3px 0 0 #c7821c;
+    }
+
+    .note { margin: 22px 2px 0; font-size: 12.5px; line-height: 1.65; color: #6b6660; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="index.html">← AI 신당으로</a>
+
+    <header>
+      <h1>신년운세</h1>
+      <p class="lead">2027 정미년 · 붉은 양의 해</p>
+      <p class="start-note" id="start-note"></p>
+    </header>
+
+    <article class="card card-year" aria-labelledby="year-title">
+      <div class="card-head">
+        <p class="kicker">한 해의 기운</p>
+        <span class="seal" aria-hidden="true">丁未</span>
+      </div>
+      <h2 class="card-title" id="year-title"></h2>
+      <ul class="kw-list" id="year-keywords" aria-label="올해의 키워드"></ul>
+      <div class="year-lines" id="year-lines"></div>
+      <p class="meta" id="year-meta"></p>
+    </article>
+
+    <div class="guest" id="guest" aria-live="polite" aria-busy="true">
+      <article class="card state-card">
+        <h2 class="state-title">사주를 계산하고 있어요…</h2>
+        <p class="state-text">손님의 생년월일로 2027년과 만나는 결을 맞춰 보는 중이에요.</p>
+      </article>
+    </div>
+
+    <article class="card card-branch" id="branch-card" aria-labelledby="branch-title" hidden>
+      <div class="card-head">
+        <p class="kicker">사주와의 관계</p>
+      </div>
+      <h2 class="card-title" id="branch-title">타고난 지지와 미(양)의 관계</h2>
+      <p class="card-intro">태어난 사주의 지지가 2027년 미(양)와 어떻게 만나는지 봐요.</p>
+      <ul class="branch-list" id="branch-list"></ul>
+    </article>
+
+    <section class="months-section" aria-labelledby="months-title">
+      <div class="section-head">
+        <h2 class="section-title" id="months-title">2027년 열두 달</h2>
+        <span class="section-aside">절기 기준</span>
+      </div>
+      <p class="section-note" id="month-note"></p>
+      <ol class="months" id="months"></ol>
+    </section>
+
+    <p class="note" id="disclaimer"></p>
+  </main>
+
+  <script src="newyear-data.js?v=1"></script>
+  <script>
+    (function () {
+      const data = window.NEWYEAR_DATA;
+      const PROFILE_KEY = 'ai-shrine:guest-profile';
+      const SAJU_LIB_URL = 'https://cdn.jsdelivr.net/npm/manseryeok@2.0.0/+esm';
+      const LUNAR_LIB_URL = 'https://cdn.jsdelivr.net/npm/korean-lunar-calendar@0.4.0/dist/korean-lunar-calendar.mjs';
+      const ANIMALS = {
+        자: '쥐', 축: '소', 인: '호랑이', 묘: '토끼', 진: '용', 사: '뱀',
+        오: '말', 미: '양', 신: '원숭이', 유: '닭', 술: '개', 해: '돼지',
+      };
+      const MOOD_CLASS = { good: 'tone-good', care: 'tone-care', plain: 'tone-mid' };
+
+      const guestEl = document.getElementById('guest');
+      const branchCard = document.getElementById('branch-card');
+      const branchList = document.getElementById('branch-list');
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+      }
+
+      function pad2(value) {
+        return String(value).padStart(2, '0');
+      }
+
+      function dotDate(ymd) {
+        const [year, month, day] = String(ymd).slice(0, 10).split('-').map(Number);
+        return `${year}.${month}.${day}`;
+      }
+
+      function localToday() {
+        const now = new Date();
+        return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+      }
+
+      function setBusy(isBusy) {
+        if (guestEl) guestEl.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+      }
+
+      if (!data) {
+        if (guestEl) {
+          const card = el('article', 'card state-card');
+          card.append(
+            el('p', 'kicker kicker-care', '신년운세'),
+            el('h2', 'state-title', '자료를 불러오지 못했어요'),
+            el('p', 'state-text', '잠시 뒤 새로고침해서 다시 열어 주세요.'),
+          );
+          guestEl.replaceChildren(card);
+          setBusy(false);
+        }
+        return;
+      }
+
+      /* 한 해 카드와 안내 문구 */
+      const startNote = document.getElementById('start-note');
+      if (startNote) startNote.textContent = data.startNote;
+
+      const yearTitle = document.getElementById('year-title');
+      if (yearTitle) yearTitle.textContent = data.summary.title;
+
+      const yearKeywords = document.getElementById('year-keywords');
+      if (yearKeywords) {
+        data.summary.keywords.forEach((word) => yearKeywords.append(el('li', 'kw', word)));
+      }
+
+      const yearLines = document.getElementById('year-lines');
+      if (yearLines) {
+        data.summary.lines.forEach((line) => yearLines.append(el('p', 'year-line', line)));
+      }
+
+      const yearMeta = document.getElementById('year-meta');
+      if (yearMeta) {
+        const startTime = String(data.start).slice(11, 16);
+        const endYear = String(data.end).slice(0, 4);
+        /* 조각마다 한 덩이로 두어 '관대' 같은 말이 줄 끝에서 홀로 떨어지지 않게 한다 */
+        const metaParts = [
+          `입춘 ${dotDate(data.start)} ${startTime} ~ ${endYear} 입춘 전`,
+          `납음 ${data.nayin}`,
+          `세운 12운성 ${data.dayStage}`,
+        ];
+        metaParts.forEach((part, index) => {
+          yearMeta.append(el('span', 'meta-part', index < metaParts.length - 1 ? `${part} ·` : part));
+          if (index < metaParts.length - 1) yearMeta.append(' ');
+        });
+      }
+
+      const monthNote = document.getElementById('month-note');
+      if (monthNote) monthNote.textContent = data.monthNote;
+
+      const disclaimer = document.getElementById('disclaimer');
+      if (disclaimer) disclaimer.textContent = data.disclaimer;
+
+      /* 절기월 열두 달. 오늘이 들어 있는 달은 '이번 달'로 표시한다 */
+      (function renderMonths() {
+        const list = document.getElementById('months');
+        if (!list) return;
+        const today = localToday();
+        data.months.forEach((month) => {
+          const isNow = today >= month.start && today < month.end;
+          const item = el('li', `month${isNow ? ' is-now' : ''}`);
+          if (isNow) item.setAttribute('aria-current', 'date');
+
+          const head = el('div', 'month-head');
+          const title = el('h3', 'month-title', month.name);
+          title.append(el('span', 'month-ganji', `(${month.ganji})`));
+          head.append(title);
+          if (isNow) head.append(el('span', 'month-badge', '이번 달'));
+          head.append(el('span', 'month-period', `${dotDate(month.start)} ~ ${dotDate(month.end)}`));
+
+          item.append(head, el('p', 'month-line', month.line));
+          list.append(item);
+        });
+      })();
+
+      /* 손님 프로필: index.html과 같은 키에 이 브라우저에만 저장된 값 */
+      function readProfile() {
+        try {
+          const raw = window.localStorage.getItem(PROFILE_KEY);
+          const profile = raw ? JSON.parse(raw) : null;
+          return profile && typeof profile === 'object' ? profile : {};
+        } catch (error) {
+          return {};
+        }
+      }
+
+      function parseTime(value) {
+        if (typeof value !== 'string') return null;
+        const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+        if (!match) return null;
+        const hour = Number(match[1]);
+        const minute = Number(match[2]);
+        if (hour > 23 || minute > 59) return null;
+        return [hour, minute];
+      }
+
+      function showLoading() {
+        if (branchCard) branchCard.hidden = true;
+        const card = el('article', 'card state-card');
+        card.append(
+          el('h2', 'state-title', '사주를 계산하고 있어요…'),
+          el('p', 'state-text', '손님의 생년월일로 2027년과 만나는 결을 맞춰 보는 중이에요.'),
+        );
+        guestEl.replaceChildren(card);
+        setBusy(true);
+      }
+
+      function showEmpty() {
+        if (branchCard) branchCard.hidden = true;
+        const card = el('article', 'card state-card state-empty');
+        card.append(
+          el('h2', 'state-title', '아직 생년월일을 넣지 않으셨어요'),
+          el('p', 'state-text', '생년월일을 넣어 주시면 손님 일간과 원국에 맞춰 2027년을 풀어 드려요. 위의 해 이야기는 누구에게나 해당하는 결이에요.'),
+        );
+        const cta = el('a', 'cta', '손님 정보 넣으러 가기');
+        cta.href = 'index.html';
+        card.append(cta);
+        guestEl.replaceChildren(card);
+        setBusy(false);
+      }
+
+      function showError() {
+        if (branchCard) branchCard.hidden = true;
+        if (branchList) branchList.replaceChildren();
+        const card = el('article', 'card state-card');
+        card.append(
+          el('p', 'kicker kicker-care', '사주 계산'),
+          el('h2', 'state-title', '사주를 계산하지 못했어요'),
+          el('p', 'state-text', '손님 정보의 생년월일과 음력·윤달을 한 번 더 확인해 주세요. 고쳐 넣으시면 바로 풀어 드릴게요.'),
+        );
+        const cta = el('a', 'cta', '손님 정보 확인하러 가기');
+        cta.href = 'index.html';
+        card.append(cta);
+        guestEl.replaceChildren(card);
+        setBusy(false);
+      }
+
+      function renderGuest(profile, result, hasTime) {
+        const dayStem = result.day && result.day.heavenlyStem;
+        const stemInfo = data.byStem[dayStem];
+        const pillars = [
+          { label: '연주', branch: result.year && result.year.earthlyBranch },
+          { label: '월주', branch: result.month && result.month.earthlyBranch },
+          { label: '일주', branch: result.day && result.day.earthlyBranch },
+        ];
+        if (hasTime) pillars.push({ label: '시주', branch: result.hour && result.hour.earthlyBranch });
+        const relations = pillars.map((pillar) => ({ ...pillar, info: data.byBranch[pillar.branch] }));
+
+        if (!stemInfo || !stemInfo.hanja || relations.some((item) => !item.branch || !item.info)) {
+          showError();
+          return;
+        }
+
+        const card = el('article', 'card card-guest');
+        const name = typeof profile.name === 'string' ? profile.name.trim() : '';
+        const head = el('div', 'card-head');
+        head.append(el('p', 'kicker', name ? `${name} 손님의 2027` : '손님의 2027'));
+
+        const title = el('h2', 'card-title', `${dayStem}(${stemInfo.hanja}) ${stemInfo.element} 일간`);
+
+        const gods = el('p', 'gods');
+        gods.append(
+          el('span', 'gods-label', '2027 십신'),
+          ' ',
+          el('span', 'god-chip', stemInfo.stemGod),
+          ' ',
+          el('span', 'gods-sep', '·'),
+          ' ',
+          el('span', 'god-chip', stemInfo.branchGod),
+        );
+
+        const totalBlock = el('div', 'block');
+        totalBlock.append(el('p', 'block-text', stemInfo.total));
+
+        const rows = el('dl', 'rows');
+        [
+          ['일·직장', stemInfo.work],
+          ['재물', stemInfo.money],
+          ['연애', stemInfo.love],
+          ['건강', stemInfo.health],
+        ].forEach(([label, text]) => {
+          const row = el('div', 'row');
+          row.append(el('dt', '', label), el('dd', '', text));
+          rows.append(row);
+        });
+
+        const tip = el('div', 'tip');
+        tip.append(el('span', '', '올해의 한마디'), el('b', '', stemInfo.tip));
+
+        card.append(
+          head,
+          title,
+          gods,
+          el('p', 'guest-keyword', stemInfo.keyword),
+          el('p', 'guest-one', stemInfo.oneLine),
+          totalBlock,
+          rows,
+          tip,
+        );
+
+        /* 원국 지지와 미(양)의 관계 */
+        branchList.replaceChildren();
+        relations.forEach(({ label, branch, info }) => {
+          const item = el('li', 'branch-item');
+          const top = el('div', 'branch-top');
+          const pillar = el('span', 'branch-pillar');
+          pillar.append(
+            el('span', 'branch-role', label),
+            ' · ',
+            el('b', '', `${branch}(${ANIMALS[branch] || ''})`),
+          );
+          const arrow = el('span', 'branch-arrow', '→');
+          arrow.setAttribute('aria-hidden', 'true');
+          top.append(pillar, arrow, el('span', `tone ${MOOD_CLASS[info.mood] || 'tone-mid'}`, info.name));
+          item.append(top, el('p', 'branch-line', info.line));
+          branchList.append(item);
+        });
+        branchCard.hidden = false;
+
+        guestEl.replaceChildren(card);
+        setBusy(false);
+      }
+
+      async function calculate(profile) {
+        const [year, month, day] = String(profile.date || '').split('-').map(Number);
+        if (!year || !month || !day) {
+          showError();
+          return;
+        }
+        const isLunar = profile.calendar === '음력';
+        const leap = isLunar && profile.leap === true;
+        const timeParts = parseTime(profile.time);
+        const hasTime = timeParts !== null;
+        const gender = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : undefined;
+
+        try {
+          let calcYear = year;
+          let calcMonth = month;
+          let calcDay = day;
+          let isLunarForLib = isLunar;
+
+          /* 음력은 먼저 양력으로 바꾼다. 윤달 구분은 한국천문연구원 표를 담은 라이브러리가 맡는다 */
+          if (isLunar) {
+            const mod = await import(LUNAR_LIB_URL);
+            const Lunar = mod.default || mod.KoreanLunarCalendar || mod;
+            if (typeof Lunar !== 'function') throw new Error('lunar library');
+            const cal = new Lunar();
+            if (!cal.setLunarDate(year, month, day, leap)) throw new Error('lunar date');
+            const solar = cal.getSolarCalendar();
+            if (!solar || !solar.year || !solar.month || !solar.day) throw new Error('solar date');
+            calcYear = solar.year;
+            calcMonth = solar.month;
+            calcDay = solar.day;
+            isLunarForLib = false;
+          }
+
+          const mod = await import(SAJU_LIB_URL);
+          const calculateFourPillars = mod.calculateFourPillars || (mod.default && mod.default.calculateFourPillars);
+          if (typeof calculateFourPillars !== 'function') throw new Error('saju library');
+
+          /* 시각을 모르면 정오로 계산하고 시주는 뺀다 */
+          const result = calculateFourPillars({
+            year: calcYear,
+            month: calcMonth,
+            day: calcDay,
+            hour: hasTime ? timeParts[0] : 12,
+            minute: hasTime ? timeParts[1] : 0,
+            isLunar: isLunarForLib,
+            gender,
+          });
+
+          if (!result || !result.year || !result.month || !result.day || (hasTime && !result.hour)) {
+            throw new Error('saju result');
+          }
+          renderGuest(profile, result, hasTime);
+        } catch (error) {
+          showError();
+        }
+      }
+
+      function initGuest() {
+        const profile = readProfile();
+        if (!profile.date) {
+          showEmpty();
+          return;
+        }
+        showLoading();
+        calculate(profile);
+      }
+
+      initGuest();
+
+      /* 뒤로 가기로 돌아왔을 때 프로필이 새로 바뀌었으면 다시 맞춘다 */
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) initGuest();
+      });
+    })();
+  </script>
+</body>
+</html>
