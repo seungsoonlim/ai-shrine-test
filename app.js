@@ -765,7 +765,7 @@
     el.dataset.character = 'jakmyeong';
 
     const add = (parent, file, rect, className) => {
-      const img = createLayerFrom(rect, `assets/rig/jakmyeong/${file}`, className);
+      const img = createLayerFrom(rect, `assets/rig/jakmyeong/${file}?v=2`, className);
       parent.appendChild(img);
       return img;
     };
