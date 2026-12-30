@@ -880,6 +880,12 @@ h4 {
   color: var(--mist-300);
 }
 
+.luck-colors li.is-today {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 224, 176, 0.14);
+}
+
 .luck-copy {
   display: flex;
   flex-wrap: wrap;
@@ -3619,6 +3625,10 @@ select.profile-input:disabled {
 .start-screen .luck-colors li {
   font-size: 13px;
   color: #5e5d59;
+}
+
+.start-screen .luck-colors li.is-today {
+  border-top-color: #dedcd1;
 }
 
 .start-screen .luck-copy b {

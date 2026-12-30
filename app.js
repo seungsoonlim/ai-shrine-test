@@ -3823,9 +3823,9 @@
   }
 
   /* 오늘 일진과 손님 사주를 견줘 '오늘의 색'을 정한다 (용신 단정 대신 '부족한 오행 보완').
-     손님에게 부족한 오행(needed)을 기준으로 하되, 오늘 일진과의 관계에 따라 입기 좋은 색이 날마다 바뀐다.
+     손님에게 부족한 오행(needed)이 '고정색'이고, 오늘 일진과의 관계에 따라 '오늘의 색'이 날마다 바뀐다.
      - same: 오늘=필요 / boost: 오늘→필요 / reverse: 필요→오늘 / clash: 오늘⇢필요 / overcome: 필요⇢오늘
-     피할 색은 '입기 좋은 오행을 극하는 오행'으로, 오늘 일진에 따라 바뀐다. */
+     피할 색은 고정색(needed)을 극하는 오행으로, 날에 상관없이 고정이다. */
   /* 오늘 일진 관계에 맞춘 코디 한 줄 제안 */
   function coordiLine(better) {
     if (!better || !better.good) return '';
@@ -3872,7 +3872,7 @@
       goodElement = todayElement;
     }
     const good = COLOR_BY_ELEMENT[goodElement];
-    const avoidElement = ELEMENT_OVERCOMER[goodElement];
+    const avoidElement = ELEMENT_OVERCOMER[needed];
     const bad = COLOR_BY_ELEMENT[avoidElement] || null;
     return { needed, todayElement, goodElement, good, bad, avoidElement: bad ? avoidElement : '', relation };
   }
@@ -3901,8 +3901,10 @@
       return `\n\n${text.replace(/^\n/, '')}\n자리·방향·시간·숫자·한마디는 그 주제가 나올 때만 한 줄로 가볍게 쓴다. 매 답변에 붙이지 않는다.`;
     }
 
-    let line = `[오늘의 색] 손님에게 필요한 오행은 ${better.needed}(부족). 입기 좋은 색: ${better.good.name}(${better.good.examples}).`;
-    if (better.bad) line += ` 피할 색: ${better.bad.name}(${better.bad.examples}).`;
+    const fixedColor = COLOR_BY_ELEMENT[better.needed];
+    let line = `[오늘의 색] 손님에게 필요한 오행은 ${better.needed}(부족). 고정색: ${fixedColor ? fixedColor.name : ''}(${fixedColor ? fixedColor.examples : ''}).`;
+    if (better.bad) line += ` 피할 색(고정): ${better.bad.name}(${better.bad.examples}).`;
+    line += ` 오늘의 색: ${better.good.name}(${better.good.examples}).`;
     if (better.relation === 'same') {
       line += ` 오늘 일진도 ${better.todayElement} 기운이라 같은 기운이 겹친다.`;
     } else if (better.relation === 'boost') {
@@ -4525,26 +4527,46 @@
     }
     todayLuck.append(makeEl('p', 'luck-relation', relationText));
 
+    const fixedColor = COLOR_BY_ELEMENT[better.needed] || null;
     const colorList = makeEl('ul', 'luck-colors');
     const colorItems = [
       {
-        label: '입기 좋은 색',
-        color: better.good,
-        element: better.goodElement,
+        label: '고정색',
+        color: fixedColor,
+        element: better.needed,
+        fixed: true,
         avoid: false,
-        note: '옷·소품·가방처럼 눈에 띄는 곳에 하나면 충분해요.',
+        note: '태어난 사주에서 필요한 색이에요 · 바뀌지 않아요.',
+        tags: false,
       },
       {
         label: '피할 색',
         color: better.bad,
         element: better.avoidElement,
+        fixed: true,
         avoid: true,
-        note: '오늘은 한두 가지 소품부터 빼 보세요.',
+        note: '고정색을 극하는 색이에요 · 바뀌지 않아요.',
+        tags: false,
+      },
+      {
+        label: '오늘의 색',
+        color: better.good,
+        element: better.goodElement,
+        fixed: false,
+        avoid: false,
+        note:
+          better.goodElement === better.needed
+            ? '오늘은 고정색과 같은 색이에요.'
+            : '오늘 일진과 견줘 정한 색이에요.',
+        tags: true,
       },
     ];
     colorItems.forEach((item) => {
       if (!item.color) return;
       const li = makeEl('li');
+      if (item.fixed) li.classList.add('is-fixed');
+      if (item.avoid) li.classList.add('is-avoid');
+      if (!item.fixed) li.classList.add('is-today');
       const swatch = makeEl('span', `luck-swatch${item.avoid ? ' is-avoid' : ''}`);
       const palette = item.color.palette || [];
       palette.forEach((hex, index) => {
@@ -4558,7 +4580,7 @@
         makeEl('b', '', `${item.label} ${item.color.name}`),
         document.createTextNode(item.color.examples),
       );
-      if (!item.avoid && item.color.tags && item.color.tags.length) {
+      if (item.tags && item.color.tags && item.color.tags.length) {
         const tags = makeEl('span', 'luck-tags');
         item.color.tags.forEach((tag) => tags.append(makeEl('span', 'luck-tag', `#${tag}`)));
         copy.append(tags);
@@ -4568,13 +4590,11 @@
       colorList.append(li);
     });
     todayLuck.append(colorList);
-    const neededColor = COLOR_BY_ELEMENT[better.needed];
-    const neededColorName = neededColor ? neededColor.name : '보완하는 색';
     todayLuck.append(
       makeEl(
         'p',
         'luck-color-note',
-        `타고난 사주에서 필요한 ${neededColorName}은 잘 바뀌지 않고, 오늘의 색은 그날 일진과 견줘 정해요. 일진 기운은 이틀씩 이어져서 같은 색이 이틀 나올 수 있어요.`,
+        '고정색과 피할 색은 타고난 사주에서 정해지고, 오늘의 색은 그날 일진과 견줘 정해요. 일진 기운은 이틀씩 이어져 이틀, 길면 나흘까지 같은 색일 수 있어요.',
       ),
     );
     const coordi = coordiLine(better);
