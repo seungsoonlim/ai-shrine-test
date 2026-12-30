@@ -311,6 +311,8 @@
   const sajuEmptyText = $('saju-empty-text');
   const sajuContent = $('saju-content');
   const sajuPillars = $('saju-pillars');
+  const sajuPillarsNote = $('saju-pillars-note');
+  const sajuAnimal = $('saju-animal');
   const sajuDay = $('saju-day');
   const sajuElements = $('saju-elements');
   const sajuTenGods = $('saju-ten-gods');
@@ -3310,6 +3312,28 @@
     }
   }
 
+  /* 12운성: 일간(천간) 기준으로 각 지지의 기운 단계. 양간은 순행, 음간은 역행 */
+  const STAGE_ORDER = ['장생', '목욕', '관대', '임관', '제왕', '쇠', '병', '사', '묘', '절', '태', '양'];
+  const STAGE_START = Object.freeze({ 갑: '해', 을: '오', 병: '인', 정: '유', 무: '인', 기: '유', 경: '사', 신: '자', 임: '신', 계: '묘' });
+  const YANG_STEMS = new Set(['갑', '병', '무', '경', '임']);
+  const BRANCH_ORDER = '자축인묘진사오미신유술해'.split('');
+  const BRANCH_ANIMAL = Object.freeze({
+    자: '쥐', 축: '소', 인: '호랑이', 묘: '토끼', 진: '용', 사: '뱀',
+    오: '말', 미: '양', 신: '원숭이', 유: '닭', 술: '개', 해: '돼지',
+  });
+  const ELEMENT_ANIMAL_COLOR = Object.freeze({ 목: '푸른', 화: '붉은', 토: '누런', 금: '하얀', 수: '검은' });
+
+  function twelveStage(dayStem, branch) {
+    const start = STAGE_START[dayStem];
+    const startIdx = BRANCH_ORDER.indexOf(start);
+    const idx = BRANCH_ORDER.indexOf(branch);
+    if (startIdx < 0 || idx < 0) return '';
+    const offset = YANG_STEMS.has(dayStem)
+      ? (idx - startIdx + 12) % 12
+      : (startIdx - idx + 12) % 12;
+    return STAGE_ORDER[offset] || '';
+  }
+
   /* 손님 사주를 계산해 둔다. 라이브러리가 없거나 입력이 이상하면 null */
   function computeSajuInfo() {
     const profile = readStoredProfile();
@@ -3396,6 +3420,31 @@
         /* 오늘 날짜 계산이 실패해도 사주 자체는 쓴다 */
       }
 
+      const pillarsDetail = [
+        { key: 'year', label: '연주' },
+        { key: 'month', label: '월주' },
+        { key: 'day', label: '일주' },
+      ];
+      if (timeParts) pillarsDetail.push({ key: 'hour', label: '시주' });
+      const pillarsFull = pillarsDetail.map(({ key, label }) => {
+        const pillar = result[key];
+        const gods = result.tenGods[key];
+        return {
+          key,
+          label,
+          stem: pillar.heavenlyStem,
+          branch: pillar.earthlyBranch,
+          stemGod: gods.stem,
+          branchGod: gods.branch,
+          stage: twelveStage(result.day.heavenlyStem, pillar.earthlyBranch),
+        };
+      });
+      const dayStem = result.day.heavenlyStem;
+      const dayBranch = result.day.earthlyBranch;
+      const animalName = BRANCH_ANIMAL[dayBranch] || '';
+      const colorName = ELEMENT_ANIMAL_COLOR[result.dayElement.stem] || '';
+      const dayAnimal = animalName ? `${colorName} ${animalName}`.trim() : '';
+
       return {
         year,
         month,
@@ -3404,7 +3453,12 @@
         leap,
         solarText,
         timeText: profile.time ? `태어난 시각은 ${profile.time}` : '태어난 시각은 모름',
+        hasTime: Boolean(timeParts),
         pillars,
+        pillarsFull,
+        dayStem,
+        dayBranch,
+        dayAnimal,
         dayElement: result.dayElement.stem,
         counts,
         tenGods,
@@ -4318,6 +4372,9 @@
       makeEl('b', '', `${info.dayElement}${dayMeta ? `(${dayMeta.label})` : ''}`),
       document.createTextNode(dayMeta ? ` · ${dayMeta.desc}` : ''),
     );
+    if (info.dayAnimal) {
+      dayLine.append(document.createTextNode(` · 일주 ${info.dayAnimal}`));
+    }
     lines.append(dayLine);
 
     const counts = Object.entries(info.counts).sort((a, b) => b[1] - a[1]);
@@ -4390,14 +4447,39 @@
 
     if (sajuPillars) {
       sajuPillars.replaceChildren();
+      const fullByKey = {};
+      (info.pillarsFull || []).forEach((item) => {
+        fullByKey[item.key] = item;
+      });
       parsePillars(info).forEach((pillar) => {
         let cls = 'pillar';
         if (pillar.key === 'day') cls += ' is-day';
         if (pillar.missing) cls += ' is-missing';
         const cell = makeEl('div', cls);
         cell.append(makeEl('small', '', pillar.label), makeEl('b', '', pillar.text));
+        const full = fullByKey[pillar.key === 'time' ? 'hour' : pillar.key];
+        if (full && !pillar.missing) {
+          const stemGod = full.stemGod === '일간' ? '일간' : full.stemGod;
+          cell.append(makeEl('span', 'pillar-gods', `${stemGod}·${full.branchGod}`));
+          if (full.stage) cell.append(makeEl('span', 'pillar-stage', full.stage));
+        }
         sajuPillars.append(cell);
       });
+    }
+    if (sajuPillarsNote) {
+      sajuPillarsNote.hidden = !(info.pillarsFull && info.pillarsFull.length);
+      sajuPillarsNote.textContent = '글자 아래는 천간·지지의 십신, 맨 아래는 일간 기준 12운성이에요.';
+    }
+    if (sajuAnimal) {
+      sajuAnimal.hidden = !info.dayAnimal;
+      sajuAnimal.replaceChildren();
+      if (info.dayAnimal) {
+        sajuAnimal.append(
+          document.createTextNode('일주는 '),
+          makeEl('b', '', info.dayAnimal),
+          document.createTextNode(` (${info.dayStem}${info.dayBranch})이에요.`),
+        );
+      }
     }
 
     if (sajuDay) {
@@ -4443,7 +4525,19 @@
 
     if (sajuTenGods) {
       sajuTenGods.replaceChildren();
-      if (info.tenGods.length) {
+      if (info.pillarsFull && info.pillarsFull.length) {
+        info.pillarsFull.forEach((item) => {
+          const row = makeEl('div', 'saju-ten-row');
+          row.append(makeEl('span', 'saju-ten-label', item.label));
+          const gods = [item.stemGod, item.branchGod].filter((name) => name && name !== '일간');
+          if (gods.length) {
+            gods.forEach((name) => row.append(makeEl('span', 'chip', name)));
+          } else {
+            row.append(makeEl('span', 'chips-empty', '일간 자신'));
+          }
+          sajuTenGods.append(row);
+        });
+      } else if (info.tenGods.length) {
         info.tenGods.forEach((name) => sajuTenGods.append(makeEl('span', 'chip', name)));
       } else {
         sajuTenGods.append(makeEl('span', 'chips-empty', '뽑아낼 십신이 없어요.'));

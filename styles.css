@@ -1779,6 +1779,68 @@ h4 {
   color: var(--mist-500);
 }
 
+.pillar-gods {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--mist-300);
+  white-space: nowrap;
+}
+
+.pillar-stage {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 224, 176, 0.08);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--lantern-300);
+  white-space: nowrap;
+}
+
+.saju-animal {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--mist-300);
+  word-break: keep-all;
+}
+
+.saju-animal b {
+  font-weight: 600;
+  color: var(--paper-100);
+}
+
+.saju-pillars-note,
+.saju-ten-note {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mist-400);
+  word-break: keep-all;
+}
+
+.saju-ten-list {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.saju-ten-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.saju-ten-label {
+  flex: 0 0 34px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mist-400);
+}
+
 .saju-day {
   display: flex;
   align-items: center;
@@ -4046,6 +4108,29 @@ select.profile-input:disabled {
 }
 
 .start-screen .pillar.is-missing b {
+  color: #66655f;
+}
+
+.start-screen .pillar-gods {
+  color: #66655f;
+}
+
+.start-screen .pillar-stage {
+  background: #dedcd1;
+  color: #3d3c38;
+}
+
+.start-screen .saju-animal {
+  color: #5e5d59;
+}
+
+.start-screen .saju-animal b {
+  color: #141413;
+}
+
+.start-screen .saju-pillars-note,
+.start-screen .saju-ten-note,
+.start-screen .saju-ten-label {
   color: #66655f;
 }
 
