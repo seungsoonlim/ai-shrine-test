@@ -3578,11 +3578,11 @@
 
   /* 오행 색: 전통 오방색 계열. 색 배속은 학파와 거의 상관없이 같다 */
   const COLOR_BY_ELEMENT = Object.freeze({
-    목: { name: '청록색', examples: '청색·연두·초록' },
-    화: { name: '붉은색', examples: '빨강·분홍·자주' },
-    토: { name: '누런색', examples: '노랑·베이지·갈색' },
-    금: { name: '흰색', examples: '흰색·은색·금색' },
-    수: { name: '검푸른색', examples: '검정·남색·파랑' },
+    목: { name: '청록색', examples: '청색·연두·초록', palette: ['#2f7d5b', '#8ac9a8', '#dcebd5'], tags: ['가디건', '셔츠', '니트'] },
+    화: { name: '붉은색', examples: '빨강·분홍·자주', palette: ['#c94a3f', '#e88b7d', '#f6d6cf'], tags: ['니트', '후드', '스카프'] },
+    토: { name: '누런색', examples: '노랑·베이지·갈색', palette: ['#b98a3e', '#d9b877', '#f0e2c4'], tags: ['트렌치', '면바지', '가방'] },
+    금: { name: '흰색', examples: '흰색·은색·금색', palette: ['#f2efe6', '#d7d3c6', '#b8b2a2'], tags: ['셔츠', '코트', '가방'] },
+    수: { name: '검푸른색', examples: '검정·남색·파랑', palette: ['#2b3a5c', '#5b6f96', '#cfd7e6'], tags: ['재킷', '니트', '가방'] },
   });
   const ELEMENT_ORDER = '수목화토금';
   /* 상생: 목→화→토→금→수→목 · 상극: 목→토→수→화→금→목 */
@@ -3724,6 +3724,18 @@
      손님에게 부족한 오행(needed)을 기준으로 하되, 오늘 일진과의 관계에 따라 입기 좋은 색이 날마다 바뀐다.
      - same: 오늘=필요 / boost: 오늘→필요 / reverse: 필요→오늘 / clash: 오늘⇢필요 / overcome: 필요⇢오늘
      피할 색은 '입기 좋은 오행을 극하는 오행'으로, 오늘 일진에 따라 바뀐다. */
+  /* 오늘 일진 관계에 맞춘 코디 한 줄 제안 */
+  function coordiLine(better) {
+    if (!better || !better.good) return '';
+    const name = better.good.name;
+    const tag = (better.good.tags && better.good.tags[0]) || '옷';
+    if (better.relation === 'same') return `오늘 같은 기운이 겹쳐요. ${name} ${tag} 하나면 충분해요.`;
+    if (better.relation === 'boost') return `오늘 ${better.todayElement} 기운이 받쳐 줘요. ${name} ${tag} 하나를 눈에 띄게.`;
+    if (better.relation === 'reverse') return `오늘은 ${name} ${tag}처럼 하나로 묶어 입기 좋은 날이에요.`;
+    if (better.relation === 'clash') return `오늘은 ${name} ${tag}으로 한 겹 받쳐 주면 마음이 놓여요.`;
+    return `오늘은 ${name} ${tag}으로 가볍게 기운을 보태 보세요.`;
+  }
+
   function todayColorInfo(info) {
     if (!info || !sajuLib) return null;
 
@@ -4206,20 +4218,31 @@
     colorItems.forEach((item) => {
       if (!item.color) return;
       const li = makeEl('li');
-      const dot = makeEl('span', `luck-dot${item.avoid ? ' is-avoid' : ''}`);
-      const dotMeta = ELEMENT_META[item.element];
-      if (dotMeta) dot.style.setProperty('--dot-color', dotMeta.dot);
-      dot.setAttribute('aria-hidden', 'true');
+      const swatch = makeEl('span', `luck-swatch${item.avoid ? ' is-avoid' : ''}`);
+      const palette = item.color.palette || [];
+      palette.forEach((hex, index) => {
+        const chip = makeEl('span', `swatch-chip${index === 0 ? ' is-main' : ''}`);
+        chip.style.setProperty('--chip-color', hex);
+        swatch.append(chip);
+      });
+      swatch.setAttribute('aria-hidden', 'true');
       const copy = makeEl('span', 'luck-copy');
       copy.append(
         makeEl('b', '', `${item.label} ${item.color.name}`),
         document.createTextNode(item.color.examples),
-        makeEl('small', '', item.note),
       );
-      li.append(dot, copy);
+      if (!item.avoid && item.color.tags && item.color.tags.length) {
+        const tags = makeEl('span', 'luck-tags');
+        item.color.tags.forEach((tag) => tags.append(makeEl('span', 'luck-tag', `#${tag}`)));
+        copy.append(tags);
+      }
+      copy.append(makeEl('small', '', item.note));
+      li.append(swatch, copy);
       colorList.append(li);
     });
     todayLuck.append(colorList);
+    const coordi = coordiLine(better);
+    if (coordi) todayLuck.append(makeEl('p', 'luck-coordi', coordi));
 
     const place = todayPlaceInfo(todayElement, better);
     if (place) {

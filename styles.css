@@ -925,6 +925,61 @@ h4 {
   transform: rotate(-45deg);
 }
 
+/* 3색 팔레트 스와치(겹친 원)·스타일 태그·코디 제안 */
+.luck-swatch {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.luck-swatch .swatch-chip {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--chip-color, var(--lantern-400));
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  margin-left: -4px;
+}
+
+.luck-swatch .swatch-chip:first-child {
+  margin-left: 0;
+}
+
+.luck-swatch .swatch-chip.is-main {
+  width: 18px;
+  height: 18px;
+}
+
+.luck-swatch.is-avoid {
+  opacity: 0.55;
+}
+
+.luck-tags {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.luck-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--paper-100);
+}
+
+.luck-coordi {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--paper-200);
+  word-break: keep-all;
+}
+
 .today-empty {
   position: relative;
   margin-top: 14px;
@@ -3414,6 +3469,22 @@ select.profile-input:disabled {
 
 .start-screen .luck-dot.is-avoid::after {
   background: #141413;
+}
+
+.start-screen .luck-swatch .swatch-chip {
+  border-color: rgba(20, 20, 19, 0.18);
+}
+
+.start-screen .luck-tag {
+  border-color: #d8d5ca;
+  color: #3d3c38;
+}
+
+.start-screen .luck-coordi {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #3d3c38;
+  word-break: keep-all;
 }
 
 .start-screen .today-empty {
