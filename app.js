@@ -2251,7 +2251,7 @@
     /* 사주 자료는 손님이 사주·운을 물을 때만 다시 붙인다. 평소 답변에까지 붙어 "물" 이야기가 반복되지 않게 */
     const wantsSaju = SAJU_QUESTION_RE.test(lastUserText);
     const sajuNotes = wantsSaju
-      ? guestProfileNote() + sajuReferenceNote(lastUserText) + classicsReferenceNote(lastUserText) + colorNote()
+      ? guestProfileNote() + sajuReferenceNote(lastUserText) + newyearReferenceNote(lastUserText) + classicsReferenceNote(lastUserText) + colorNote()
       : '';
     const systemContent =
       SYSTEM_PROMPT +
@@ -3476,7 +3476,7 @@
 
   /* 손님이 사주·운의 흐름을 묻는 말인지. 이때만 사주 자료를 요청에 다시 붙인다.
      (통화 시작 인사 이어말에는 늘 붙여서 처음 한 번 짚게 한다) */
-  const SAJU_QUESTION_RE = /(사주|운세|운의|운이|운은|운도|운을|기운|오행|신점|대운|세운|일진|올해|내년|한 해|올 한 해|앞날|앞으로|색깔|무슨 색|어울리는 색|옷차림|행운)/;
+  const SAJU_QUESTION_RE = /(사주|운세|운의|운이|운은|운도|운을|기운|오행|신점|대운|세운|일진|올해|내년|신년|새해|정미|한 해|올 한 해|앞날|앞으로|색깔|무슨 색|어울리는 색|옷차림|행운)/;
 
   /* 점 요청에 붙는 손님 정보. 비어 있으면 아무것도 붙이지 않는다 */
   function guestProfileNote() {
@@ -3557,6 +3557,57 @@
 
     const lines = ranked.map(({ card }) => `- ${card.title}: ${card.text}`).join('\n');
     return `\n\n[참고 자료]\n${lines}\n위 자료는 이 손님의 사주에서 뽑은 해석의 근거다. 그대로 읽지 말고 선녀보살 말투로 1~2개만 골라 풀어라. 자료에 없는 사실은 지어내지 마라.`;
+  }
+
+  /* 2027 정미년 신년운세를 묻는 말인지. 이때만 newyear-data.js 자료를 붙인다 */
+  const NEWYEAR_QUESTION_RE = /(신년|새해|정미|2027|내년|한 해|올 한 해)/;
+
+  /* 2027 정미년 신년운세 자료를 질문에 붙인다. 계산(일간·원국 지지)은 코드가 끝냈고 문구만 사전에서 고른다 */
+  function newyearReferenceNote(question) {
+    const data = window.NEWYEAR_DATA;
+    if (!data || !data.summary || !NEWYEAR_QUESTION_RE.test(question || '')) return '';
+    const info = computeSajuInfo();
+    const lines = [
+      `- 2027 정미년(${data.hanja}) "${data.nickname}": ${data.startNote}`,
+      `- 해의 결: ${data.summary.title} — ${data.summary.lines[0]} ${data.summary.lines[1]}`,
+    ];
+    if (info) {
+      const stem = data.byStem && data.byStem[info.dayStem];
+      if (stem) {
+        lines.push(`- 손님 일간 ${info.dayStem}(${info.dayElement})의 2027 정미년: 천간 ${stem.stemGod}·지지 ${stem.branchGod}, "${stem.keyword}". ${stem.total}`);
+        lines.push(`  · 일·직장: ${stem.work}`);
+        lines.push(`  · 재물: ${stem.money}`);
+        lines.push(`  · 연애: ${stem.love}`);
+        lines.push(`  · 건강: ${stem.health}`);
+        lines.push(`  · 한마디: ${stem.tip}`);
+      }
+      const pillarLabel = { year: '연지', month: '월지', day: '일지', hour: '시지' };
+      const branchLines = (info.pillarsFull || [])
+        .map((pillar) => {
+          const rel = data.byBranch && data.byBranch[pillar.branch];
+          if (!rel) return '';
+          return `${pillarLabel[pillar.key] || pillar.key} ${pillar.branch}(${rel.name}): ${rel.line}`;
+        })
+        .filter(Boolean);
+      if (branchLines.length) {
+        lines.push(`- 원국 지지와 미(양)의 관계:\n  · ${branchLines.join('\n  · ')}`);
+      }
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const thisMonth = Array.isArray(data.months) ? data.months.find((m) => today >= m.start && today < m.end) : null;
+      if (thisMonth) lines.push(`- 지금 시기의 절기월: ${thisMonth.name}(${thisMonth.ganji}) ${thisMonth.start}~${thisMonth.end} — ${thisMonth.line}`);
+    } else {
+      lines.push('- 손님 사주(생년월일)를 아직 몰라서 일간별 신년운세는 붙이지 못했다. 생년월일을 먼저 여쭤라.');
+    }
+    let timingNote = '';
+    try {
+      if (new Date() < new Date(data.start)) {
+        timingNote = ' 지금은 2026 병오년의 끝자락이라, 2027 정미년은 2027년 2월 4일 입춘부터 시작한다고 함께 안내하라.';
+      }
+    } catch (error) {
+      /* 날짜 비교가 실패하면 안내를 생략한다 */
+    }
+    return `\n\n[참고 자료 · 2027 정미년 신년운세]\n${lines.join('\n')}\n위 자료는 이 손님의 사주에서 뽑은 신년운세 근거다. 그대로 읽지 말고 선녀보살 말투로 1~2개만 골라 풀어라. "~한 해로 읽어요"처럼 단정하지 말고 부드럽게 말하라. 자료에 없는 사실은 지어내지 마라.${timingNote}`;
   }
 
   /* 아주 작은 BM25: 고전 발췌를 질문과 견줘 순위를 매긴다 (외부 검색 엔진 없이) */
