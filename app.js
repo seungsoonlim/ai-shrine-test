@@ -4891,7 +4891,7 @@
       if (hasBatchim && root.length === 2) variants.push(`${root}이`);
       else if (!hasBatchim && root.length === 2) variants.push(`${root}야`);
       variants.forEach((name) => {
-        if (!/^[가-힣]{2,3}$/.test(name) || existing.has(name)) return;
+        if (!/^[가-힣]{2,4}$/.test(name) || existing.has(name)) return;
         existing.add(name);
         out.push({ name, kind: 'both', mood: `"${story.slice(0, 16)}" 사연에서 나온 이름`, tags: [], styles: [], generated: true });
       });
@@ -4909,6 +4909,11 @@
     const storyWords = petStoryRoots(story);
     const scored = list.map((item, order) => {
       let score = 0;
+      /* 반려동물 이름은 기본 2음절, 길어야 3~4음절. 1음절은 쓰지 않는다 */
+      const nameLen = Array.from(item.name || '').length;
+      if (nameLen < 2 || nameLen > 4) return { item, order, score: -99 };
+      if (nameLen === 2) score += 3;
+      else if (nameLen === 4) score -= 1;
       if (kind === 'cat' || kind === 'dog') {
         if (item.kind === kind) score += 2;
         else if (item.kind === 'both') score += 1;
@@ -4916,22 +4921,23 @@
       }
       const tags = item.tags || [];
       const styles = item.styles || [];
-      /* 사진에서 읽은 털색·무늬를 가장 먼저, 대화 답(성격·분위기·사연)은 그다음으로 본다 */
-      photoTags.forEach((tag) => { if (tags.includes(tag)) score += 6; });
-      textTags.forEach((tag) => { if (tags.includes(tag)) score += 4; });
+      /* 외형(털색)은 약한 힌트로만 쓰고, 손님이 말한 사연·성격·분위기를 우선한다 */
+      photoTags.forEach((tag) => { if (tags.includes(tag)) score += 2; });
+      textTags.forEach((tag) => { if (tags.includes(tag)) score += 2; });
       answerTags.forEach((tag) => {
-        if (tags.includes(tag)) score += 4;
+        if (tags.includes(tag)) score += 5;
         if (styles.includes(tag)) score += 3;
       });
       if (petPersonality) {
         const p = petPersonality;
-        if (/활발/.test(p) && /활발|신나|씩씩|빠른|날렵|번개|탄탄/.test(item.mood)) score += 2;
-        if (/장난/.test(p) && /장난|신나|활발|귀엽|엉뚱/.test(item.mood)) score += 2;
-        if (/조용|순한/.test(p) && /조용|차분|순한|순둥/.test(item.mood)) score += 2;
-        if (/도도/.test(p) && /우아|고급|새침|고양이/.test(item.mood)) score += 2;
+        if (/활발/.test(p) && /활발|신나|씩씩|빠른|날렵|번개|탄탄/.test(item.mood)) score += 3;
+        if (/장난/.test(p) && /장난|신나|활발|귀엽|엉뚱/.test(item.mood)) score += 3;
+        if (/조용|순한/.test(p) && /조용|차분|순한|순둥/.test(item.mood)) score += 3;
+        if (/도도/.test(p) && /우아|고급|새침|고양이/.test(item.mood)) score += 3;
       }
       if (story) {
-        if (storyWords.some((w) => item.name.includes(w) || item.mood.includes(w))) score += 5;
+        if (item.generated) score += 6;
+        if (storyWords.some((w) => item.name.includes(w) || item.mood.includes(w))) score += 6;
         if (/바람|자유/.test(story) && /바람|날렵|밝은/.test(item.name + item.mood + tags.join(' '))) score += 3;
         if (/보물|소중|첫|가족/.test(story) && /귀여운|동글|밝은/.test(tags.join(' '))) score += 2;
       }
@@ -4953,11 +4959,6 @@
     const tags = item.tags || [];
     const styles = item.styles || [];
     const reasons = [];
-    if (photo && photo.tags) {
-      const colorTag = photo.tags.find((t) => tags.includes(t));
-      if (colorTag === '얼룩') reasons.push('사진의 얼룩 무늬');
-      else if (colorTag) reasons.push(`사진의 ${colorTag} 털`);
-    }
     const story = String(petStory || '').trim();
     const storyWords = petStoryRoots(story);
     if (story && (item.generated || storyWords.some((w) => item.name.includes(w) || item.mood.includes(w)))) {
@@ -4967,6 +4968,12 @@
     if (petVibe) {
       const style = petStyleOfVibe(petVibe);
       if (style && styles.includes(style)) reasons.push(`${petVibe} 분위기`);
+    }
+    /* 사연·성격·분위기로 이유를 못 대면 그때만 외형을 힌트로 쓴다 */
+    if (!reasons.length && photo && photo.tags) {
+      const colorTag = photo.tags.find((t) => tags.includes(t));
+      if (colorTag === '얼룩') reasons.push('사진의 얼룩 무늬');
+      else if (colorTag) reasons.push(`사진의 ${colorTag} 털`);
     }
     if (!reasons.length) return `${item.mood} 느낌이에요`;
     return `${reasons.slice(0, 2).reduce(joinWithAnd, '')}에 어울려요`;
@@ -4978,7 +4985,6 @@
     const kindLabel = kind === 'cat' ? '고양이' : kind === 'dog' ? '강아지' : '반려동물';
     const first = offset === 0;
     const summary = [
-      photo && photo.label ? photo.label : '',
       petPersonality ? `${petPersonality} 성격` : '',
       petVibe ? `${petVibe} 느낌` : '',
       petStory && petStory !== '없어요' ? `사연 "${petStory.slice(0, 18)}"` : '',
