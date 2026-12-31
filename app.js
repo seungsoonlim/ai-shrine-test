@@ -409,6 +409,12 @@
   const jkStartBtn = $('btn-start-jakmyeong');
   const jkPetStartBtn = $('btn-pet-jakmyeong');
   const quickRepliesEl = $('quick-replies');
+  const nameCardSheet = $('name-card-sheet');
+  const nameCardPicks = $('name-card-picks');
+  const nameCardCanvas = $('name-card-canvas');
+  const nameCardSaveBtn = $('btn-name-card-save');
+  const nameCardCloseBtn = $('btn-name-card-close');
+  const nameCardCloseBtn2 = $('btn-name-card-close2');
   const logExportBtn = $('btn-log-export');
   const logClearBtn = $('btn-log-clear');
   const logHint = $('log-hint');
@@ -514,6 +520,8 @@
   let petVibe = '';
   let petStory = '';
   let petGeneratedNames = []; // 사연 속 낱말로 상황에 맞게 만든 이름(이번 통화에서만)
+  let lastPetCard = null; // 마지막 반려동물 이름 추천(이름 카드에 쓰는 이름·이유·사진)
+  let currentCardIndex = 0;
   const JK_PREP_KEY = 'ai-shrine:jakmyeong-prep';
 
   let activeController = null;
@@ -3170,6 +3178,8 @@
     petVibe = '';
     petStory = '';
     petGeneratedNames = [];
+    lastPetCard = null;
+    closeNameCardSheet();
     hideQuickReplies();
     namingDirectReply = '';
     namingRecommendedFor = '';
@@ -3329,6 +3339,8 @@
     petVibe = '';
     petStory = '';
     petGeneratedNames = [];
+    lastPetCard = null;
+    closeNameCardSheet();
     hideQuickReplies();
     namingDirectReply = '';
     namingRecommendedFor = '';
@@ -4675,7 +4687,7 @@
     });
     if (!ok) return;
     const traits = analyzePetImage(img);
-    prepPetPhoto = { label: (traits && traits.label) || '사진 속 아이', tags: (traits && traits.tags) || [], kind: prepPetKind };
+    prepPetPhoto = { label: (traits && traits.label) || '사진 속 아이', tags: (traits && traits.tags) || [], kind: prepPetKind, imageUrl: dataUrl };
     if (jkPetImg) jkPetImg.src = dataUrl;
     if (jkPetTraits) jkPetTraits.textContent = prepPetPhoto.label || '사진을 읽었어요';
     if (jkPetPreview) jkPetPreview.hidden = false;
@@ -4786,18 +4798,44 @@
       quickRepliesEl.hidden = true;
       return;
     }
-    options.forEach((label) => {
-      const btn = makeEl('button', 'quick-reply', label);
+    options.forEach((opt) => {
+      const cfg = typeof opt === 'string' ? { label: opt, action: 'send', text: opt } : opt;
+      const btn = makeEl('button', 'quick-reply', cfg.label);
       btn.type = 'button';
       btn.addEventListener('click', () => {
         if (!callActive) return;
+        if (cfg.action === 'preview') {
+          if (state === 'speaking' || ttsRun) cancelSpeech();
+          previewPetName(cfg.name);
+          return;
+        }
+        if (cfg.action === 'card') {
+          openNameCardSheet();
+          return;
+        }
         hideQuickReplies();
         if (state === 'speaking' || ttsRun) cancelSpeech();
-        startUserTurn(label);
+        startUserTurn(cfg.text || cfg.label);
       });
       quickRepliesEl.appendChild(btn);
     });
     quickRepliesEl.hidden = false;
+  }
+
+  /* 고른 반려동물 이름을 작명 선생 목소리로 불러 보게 한다(자막·이력에는 답변으로 쌓지 않음) */
+  function previewPetName(name) {
+    if (!callActive || !name) return;
+    const line = `${name}! ${name}야, 이리 와.`;
+    speak(line, callToken, null, {
+      onStart: () => renderPlainSubtitle(line),
+    });
+  }
+
+  function petPreviewChips(candidates) {
+    const chips = candidates.slice(0, 3).map((c) => ({ label: `▶ ${c.name} 불러보기`, action: 'preview', name: c.name }));
+    chips.push({ label: '이름 카드', action: 'card' });
+    chips.push({ label: '다른 이름', action: 'send', text: '다른 이름 추천해 주세요' });
+    return chips;
   }
 
   function parsePetPersonality(text) {
@@ -4996,6 +5034,206 @@
       : `${kindLabel} 이름을 다른 느낌으로 더 골라 봤어요.`;
     const list = shown.map((c, i) => `${c.name}(${c.mood})는 ${petReasonFor(c, photo, first ? i : 99)}`).join('. ');
     return `${photoPart}${lead} ${list}. 이 중 마음에 드는 이름이 있으세요?`;
+  }
+
+  /* ── 반려동물 이름 카드: 고른 이름·이유·사진을 한 장 이미지로 ── */
+  function rememberPetCard(kind, photo, candidates) {
+    const kindLabel = kind === 'cat' ? '고양이' : kind === 'dog' ? '강아지' : '반려동물';
+    const now = new Date();
+    const dateText = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.${String(now.getDate()).padStart(2, '0')}`;
+    lastPetCard = {
+      kindLabel,
+      photoLabel: photo && photo.label ? photo.label : '',
+      imageUrl: photo && photo.imageUrl ? photo.imageUrl : '',
+      dateText,
+      cards: candidates.slice(0, 3).map((c, i) => ({
+        name: c.name,
+        mood: c.mood,
+        reason: petReasonFor(c, photo, i),
+      })),
+    };
+  }
+
+  function closeNameCardSheet() {
+    if (nameCardSheet) nameCardSheet.hidden = true;
+  }
+
+  function openNameCardSheet() {
+    if (!nameCardSheet || !lastPetCard || !lastPetCard.cards.length) return;
+    currentCardIndex = 0;
+    nameCardSheet.hidden = false;
+    renderNameCardPicks();
+    renderNameCard().catch(() => {});
+  }
+
+  function renderNameCardPicks() {
+    if (!nameCardPicks) return;
+    nameCardPicks.replaceChildren();
+    lastPetCard.cards.forEach((card, index) => {
+      const btn = makeEl('button', 'name-card-pick', card.name);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(index === currentCardIndex));
+      btn.addEventListener('click', () => {
+        currentCardIndex = index;
+        Array.from(nameCardPicks.querySelectorAll('.name-card-pick')).forEach((b, i) => {
+          b.setAttribute('aria-pressed', String(i === currentCardIndex));
+        });
+        renderNameCard().catch(() => {});
+      });
+      nameCardPicks.appendChild(btn);
+    });
+  }
+
+  function canvasRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawWrappedText(ctx, text, cx, y, maxWidth, lineHeight, maxLines, fontSize) {
+    const chars = Array.from(String(text || ''));
+    let line = '';
+    let lineIndex = 0;
+    const lines = [];
+    chars.forEach((ch) => {
+      if (ch === '\n') { lines.push(line); line = ''; return; }
+      const next = line + ch;
+      if (ctx.measureText(next).width > maxWidth && line) {
+        lines.push(line);
+        line = ch;
+      } else {
+        line = next;
+      }
+    });
+    if (line) lines.push(line);
+    lines.slice(0, maxLines).forEach((ln) => {
+      ctx.fillText(ln, cx, y + lineIndex * lineHeight);
+      lineIndex += 1;
+    });
+  }
+
+  async function renderNameCard() {
+    if (!nameCardCanvas || !lastPetCard || !lastPetCard.cards.length) return;
+    const card = lastPetCard.cards[currentCardIndex] || lastPetCard.cards[0];
+    const ctx = nameCardCanvas.getContext('2d');
+    if (!ctx) return;
+    const W = nameCardCanvas.width;
+    const H = nameCardCanvas.height;
+    ctx.clearRect(0, 0, W, H);
+    /* 종이 바탕과 테두리 */
+    ctx.fillStyle = '#f7f3ea';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#d8cbb3';
+    ctx.lineWidth = 4;
+    canvasRoundRect(ctx, 34, 34, W - 68, H - 68, 30);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(185, 138, 74, 0.5)';
+    ctx.lineWidth = 2;
+    canvasRoundRect(ctx, 52, 52, W - 104, H - 104, 22);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#7a6a52';
+    ctx.font = '600 30px "Malgun Gothic", "Noto Sans KR", sans-serif';
+    ctx.fillText('AI 신당 · 작명 선생', W / 2, 120);
+
+    /* 사진 영역(있으면 사진, 없으면 종이 표식) */
+    const px = 120, py = 170, pw = W - 240, ph = 560;
+    ctx.save();
+    canvasRoundRect(ctx, px, py, pw, ph, 26);
+    ctx.clip();
+    let drewImage = false;
+    if (lastPetCard.imageUrl) {
+      try {
+        const img = new Image();
+        const loaded = await new Promise((resolve) => {
+          img.onload = () => resolve(true);
+          img.onerror = () => resolve(false);
+          img.src = lastPetCard.imageUrl;
+        });
+        if (loaded) {
+          const scale = Math.max(pw / img.width, ph / img.height);
+          const dw = img.width * scale;
+          const dh = img.height * scale;
+          ctx.drawImage(img, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+          drewImage = true;
+        }
+      } catch (error) {
+        /* 사진을 못 그리면 아래 기본 영역으로 */
+      }
+    }
+    if (!drewImage) {
+      const grad = ctx.createLinearGradient(px, py, px + pw, py + ph);
+      grad.addColorStop(0, '#efe6d5');
+      grad.addColorStop(1, '#e6d9c2');
+      ctx.fillStyle = grad;
+      ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = '#c9b99c';
+      ctx.beginPath();
+      ctx.arc(W / 2, py + ph / 2, 96, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbf8f1';
+      ctx.font = '700 110px "Batang", "Noto Serif KR", serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('名', W / 2, py + ph / 2 + 8);
+      ctx.textBaseline = 'alphabetic';
+    }
+    ctx.restore();
+
+    /* 이름: 2~4음절이 카드 폭에 맞게 크기 조절 */
+    let nameSize = 156;
+    ctx.fillStyle = '#1c1a17';
+    do {
+      ctx.font = `700 ${nameSize}px "Batang", "Noto Serif KR", serif`;
+      if (ctx.measureText(card.name).width <= 820) break;
+      nameSize -= 10;
+    } while (nameSize > 80);
+    ctx.fillText(card.name, W / 2, 900);
+
+    ctx.fillStyle = '#5d5142';
+    ctx.font = '500 42px "Malgun Gothic", "Noto Sans KR", sans-serif';
+    drawWrappedText(ctx, card.mood || '', W / 2, 975, 820, 54, 2, 42);
+
+    ctx.fillStyle = '#8a5a1a';
+    ctx.font = '600 34px "Malgun Gothic", "Noto Sans KR", sans-serif';
+    ctx.fillText('작명 선생이 고른 이유', W / 2, 1085);
+    ctx.fillStyle = '#3a332b';
+    ctx.font = '400 34px "Malgun Gothic", "Noto Sans KR", sans-serif';
+    drawWrappedText(ctx, card.reason || '', W / 2, 1142, 800, 48, 3, 34);
+
+    ctx.fillStyle = '#8b7d68';
+    ctx.font = '400 26px "Malgun Gothic", "Noto Sans KR", sans-serif';
+    ctx.fillText(`${lastPetCard.kindLabel} · ${lastPetCard.dateText} · 오락·참고용`, W / 2, H - 82);
+  }
+
+  async function saveNameCard() {
+    if (!nameCardCanvas || !lastPetCard || !lastPetCard.cards.length) return;
+    const card = lastPetCard.cards[currentCardIndex] || lastPetCard.cards[0];
+    const filename = `ai-shrine-${card.name}-이름카드.png`;
+    const blob = await new Promise((resolve) => nameCardCanvas.toBlob(resolve, 'image/png'));
+    if (!blob) return;
+    try {
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: `${card.name} 이름 카드`, text: `${card.name} - ${card.mood}` });
+        return;
+      }
+    } catch (error) {
+      /* 공유를 취소했거나 지원하지 않으면 저장으로 넘어간다 */
+      if (error && error.name === 'AbortError') return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
   function buildPureNameCandidates(data, ctx, offset = 0) {
@@ -5205,7 +5443,11 @@
         petCandidates = buildPetNameCandidates(data, petKind, hintText, petPhoto, namingOffset);
         if (petCandidates.length) {
           namingDirectReply = buildPetDirectReply({ kind: petKind, photo: petPhoto, candidates: petCandidates, offset: namingOffset });
-          if (namingDirectReply) namingRecommendedFor = 'pet';
+          if (namingDirectReply) {
+            namingRecommendedFor = 'pet';
+            rememberPetCard(petKind, petPhoto, petCandidates);
+            showQuickReplies(petPreviewChips(petCandidates));
+          }
         }
       }
       const kindLabel = petKind === 'cat' ? '고양이' : petKind === 'dog' ? '강아지' : '반려동물';
@@ -6728,6 +6970,9 @@
       } else if (event.key === 'Escape' && jkSheet && !jkSheet.hidden) {
         event.preventDefault();
         closeJkSheet();
+      } else if (event.key === 'Escape' && nameCardSheet && !nameCardSheet.hidden) {
+        event.preventDefault();
+        closeNameCardSheet();
       }
     });
 
@@ -6737,6 +6982,10 @@
     if (jkSheetClose) jkSheetClose.addEventListener('click', closeJkSheet);
     if (jkSheetGo) jkSheetGo.addEventListener('click', startJakmyeongFromSheet);
     if (jkSheet) jkSheet.addEventListener('click', (event) => { if (event.target === jkSheet) closeJkSheet(); });
+    if (nameCardCloseBtn) nameCardCloseBtn.addEventListener('click', closeNameCardSheet);
+    if (nameCardCloseBtn2) nameCardCloseBtn2.addEventListener('click', closeNameCardSheet);
+    if (nameCardSaveBtn) nameCardSaveBtn.addEventListener('click', () => { saveNameCard().catch(() => {}); });
+    if (nameCardSheet) nameCardSheet.addEventListener('click', (event) => { if (event.target === nameCardSheet) closeNameCardSheet(); });
 
     /* 관상 보고 전화: 얼굴 한 장(기기 안에서만·저장 안 함) → 통화, 사진 없이 전화도 그대로 */
     if (gwanCallBtn) gwanCallBtn.addEventListener('click', openGwanSheet);

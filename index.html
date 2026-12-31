@@ -14,14 +14,14 @@
   <noscript>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   </noscript>
-  <link rel="stylesheet" href="styles.css?v=65">
+  <link rel="stylesheet" href="styles.css?v=66">
   <script src="saju-classics.js?v=1" defer></script>
   <script src="saju-cards.js?v=1" defer></script>
   <script src="motion-clips.js?v=2" defer></script>
   <script src="gwansang-norms.js?v=1" defer></script>
   <script src="gwansang-data.js?v=1" defer></script>
   <script src="newyear-data.js?v=1" defer></script>
-  <script src="app.js?v=108" defer></script>
+  <script src="app.js?v=109" defer></script>
 </head>
 <body>
   <!-- Shared paint recipes for both illustration instances -->
@@ -346,7 +346,7 @@
                 </div>
                 <div class="counselor-info">
                   <h4 class="counselor-name" id="counselor-jakmyeong-name">작명 선생</h4>
-                  <p class="counselor-fields">이름 · 한자 · 오행</p>
+                  <p class="counselor-fields">사람·반려동물 이름</p>
                   <p class="counselor-line">이름 한 글자에 담긴 뜻과 기운을 차분히 풀어 드려요.</p>
                   <p class="counselor-state"><span class="open-dot" aria-hidden="true"></span>지금 통화할 수 있어요</p>
                 </div>
@@ -657,6 +657,7 @@
             </div>
           </div>
         </section>
+
       </section>
 
       <!-- ───────────── 통화 화면 ───────────── -->
@@ -762,6 +763,25 @@
           </div>
         </footer>
       </section>
+
+        <!-- 반려동물 이름 카드: 고른 이름과 이유를 이미지로 저장·공유 -->
+        <section class="gwan-sheet name-card-sheet" id="name-card-sheet" role="dialog" aria-modal="true" aria-labelledby="name-card-title" hidden>
+          <div class="gwan-card">
+            <div class="sheet-head">
+              <h2 class="sheet-title" id="name-card-title">이름 카드</h2>
+              <button class="sheet-close" id="btn-name-card-close" type="button">닫기</button>
+            </div>
+            <p class="sheet-lead">마음에 드는 이름을 골라 카드로 저장해 보세요. 사진은 이 기기 안에서만 그려요.</p>
+            <div class="name-card-picks" id="name-card-picks" role="group" aria-label="이름 고르기"></div>
+            <div class="name-card-stage">
+              <canvas id="name-card-canvas" width="1080" height="1350" aria-label="이름 카드 미리보기"></canvas>
+            </div>
+            <div class="gwan-actions">
+              <button class="btn-gwan-shot" id="btn-name-card-save" type="button">이미지 저장</button>
+              <button class="btn-gwan-skip" id="btn-name-card-close2" type="button">닫기</button>
+            </div>
+          </div>
+        </section>
     </div>
   </main>
 
