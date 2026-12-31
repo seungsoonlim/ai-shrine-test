@@ -3989,7 +3989,8 @@
         sound: sound || null,
         given: (given && Array.isArray(given.names)) ? given.names : [],
         pure: (given && Array.isArray(given.pure)) ? given.pure : [],
-      })).catch(() => ({ hanja: {}, suri: [], sound: null, given: [], pure: [] }));
+        plain: (given && Array.isArray(given.plain)) ? given.plain : [],
+      })).catch(() => ({ hanja: {}, suri: [], sound: null, given: [], pure: [], plain: [] }));
     }
     return namingDataPromise;
   }
@@ -4100,7 +4101,8 @@
     [/빼어난|뛰어난|재능|재주/, /빼어날|뛰어날|재주|재능|준걸|슬기/],
   ]);
 
-  const PURE_NAME_RE = /(순우리말|순한글|한글\s*이름|한글로\s*(?:만|지|해)|한자\s*없이|한자\s*없는)/;
+  const PURE_NAME_RE = /(순우리말|순한글|한글\s*이름|한글로\s*(?:만|지|해))/;
+  const PLAIN_NAME_RE = /(한자\s*없이|한자\s*없는|한자\s*없|한자\s*안\s*쓰|외래|외국|영어\s*이름|기독교|세례명|국제\s*결혼|(?:^|[^가-힣])이든)/;
   const RECOMMEND_TEXT_RE = /(작명|지어|추천|골라|뽑아|좋은\s*(?:이름|걸|거|것)|예쁜\s*(?:이름|걸)|멋진\s*(?:이름|걸)|아무거나|알아서|해\s*주|해\s*줘|해\s*봐|보여\s*주|후보|개명\s*(?:할|하고|좀|을)|이름\s*(?:좀|을|이|도)?\s*(?:봐|보|주|정해|지어|추천))/;
   /* 성씨를 말하기 전에 이미 "작명해 주세요"처럼 분명히 요청했는지 볼 때 쓰는 더 좁은 규칙 */
   const RECOMMEND_STRICT_RE = /(작명|추천|지어|골라|뽑아|좋은\s*(?:이름|걸|거|것)|예쁜\s*(?:이름|걸)|멋진\s*(?:이름|걸)|아무거나|알아서|보여\s*주|후보)/;
@@ -4226,13 +4228,20 @@
 
   /* 추천 요청이 들어오면 모델에게 맡기지 않고 코드가 후보·한자·뜻·사격을 그대로 안내한다.
      모델이 후보에 없는 이름(예: 임명수)이나 한자를 더 지어내는 일을 막는다 */
-  function buildNamingDirectReply({ surname, candidates, info, hints, hintText, ctx, wantsPure, data, offset = 0 }) {
+  function buildNamingDirectReply({ surname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset = 0 }) {
     if (wantsPure) {
       const pureNames = buildPureNameCandidates(data, ctx, offset);
       if (!pureNames.length) return '';
       const shown = pureNames.slice(0, 3);
       const lastPure = shown[shown.length - 1].split('(')[0];
       return `${surname}씨시군요, 순우리말 이름은 한자가 없어 획수나 수리 풀이 없이 뜻과 소리로만 골라 봤어요. ${shown.join(', ')}${hasBatchim(lastPure) ? '을' : '를'} 추천해요. 부르기 편하고 뜻이 좋은 이름이에요. 마음에 드는 이름이 있으세요?`;
+    }
+    if (wantsPlain) {
+      const plainNames = buildPlainNameCandidates(data, ctx, offset);
+      if (!plainNames.length) return '';
+      const shown = plainNames.slice(0, 3);
+      const lastPlain = shown[shown.length - 1].split('(')[0];
+      return `${surname}씨시군요, 한자 없이 쓰는 이름은 획수나 수리 풀이 없이 부르기와 뜻으로만 골라 봤어요. ${shown.join(', ')}${hasBatchim(lastPlain) ? '을' : '를'} 추천해요. 요즘은 이런 이름도 많이 써요. 마음에 드는 이름이 있으세요?`;
     }
     if (!candidates.length) return '';
     let reason = '사주 오행이 고루 있어서 뜻과 소리, 수리를 함께 봤어요';
@@ -4306,6 +4315,33 @@
     return picked.map((x) => `${x.item.name}(${x.item.mood || '순우리말'})`);
   }
 
+  function buildPlainNameCandidates(data, ctx, offset = 0) {
+    const weight = (item) => {
+      const g = item.gender || item.g || 'u';
+      let score = 0;
+      if (ctx.gender && g !== 'u' && g !== ctx.gender) return -1;
+      if (g === ctx.gender) score += 2;
+      if (g === 'u') score += 1;
+      if (ctx.ageBand === 'older') score += item.era === 'classic' || item.era === 'any' ? 1 : -1;
+      if (ctx.ageBand === 'young') score += item.era === 'modern' ? 2 : 1;
+      if (ctx.hints.length) score += 1;
+      return score;
+    };
+    const ranked = (data.plain || []).map((item, order) => ({ item, order, score: weight(item) }))
+      .filter((x) => x.score >= 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order);
+    if (!ranked.length) return [];
+    const start = ((offset % ranked.length) + ranked.length) % ranked.length;
+    const picked = Array.from({ length: Math.min(4, ranked.length) }, (_, i) => ranked[(start + i) % ranked.length]);
+    return picked.map((x) => `${x.item.name}(${x.item.mood || '한자 없는 이름'})`);
+  }
+
+  function buildPlainNameMentionReply(item) {
+    if (!item) return '';
+    const kindLabel = { 기독교: '기독교·성경', 외래: '외래', 지음: '새로 지은 한글' }[item.kind] || '한자 없는';
+    return `말씀하신 ${item.name}${hasBatchim(item.name) ? '은' : '는'} 한자 없이 쓰는 ${kindLabel} 이름이에요. 뜻·느낌은 '${item.mood}' 쪽으로 봐요. 획수나 수리 풀이 없이 부르기와 뜻으로만 봐요. 마음에 드시나요?`;
+  }
+
   async function namingReferenceNote(question) {
     namingDirectReply = '';
     const text = String(question || '');
@@ -4365,14 +4401,20 @@
       gender: namingGenderContext(hintText, profile),
       ageBand: namingAgeBand(hintText, profile),
     };
-    const wantsPure = PURE_NAME_RE.test(hintText);
+    const wantsPureNow = PURE_NAME_RE.test(text);
+    const wantsPlainNow = PLAIN_NAME_RE.test(text);
+    const wantsPure = wantsPureNow || (!wantsPlainNow && PURE_NAME_RE.test(hintText));
+    const wantsPlain = !wantsPure && (wantsPlainNow || PLAIN_NAME_RE.test(hintText));
+    const mentionedPlain = wantsPlain ? (data.plain || []).find((x) => text.includes(x.name)) : null;
     const userTexts = history.filter((m) => m.role === 'user').map((m) => m.content);
     const prevUserText = userTexts.slice(0, -1).slice(-3).join(' ');
     const pendingRecommendation = Boolean(namingSurname) && RECOMMEND_STRICT_RE.test(prevUserText) && namingRecommendedFor !== namingSurname;
+    const wantsPlainRecommendation = wantsPlain && /(추천|지어|골라|뽑아|작명|해\s*주|해\s*줘|보여\s*주|후보|다른|또|더)/.test(text);
     const wantsRecommendation = RECOMMEND_TEXT_RE.test(text)
       || (wantsPure && /(이름|추천|지어|해\s*주|해\s*줘)/.test(text))
+      || wantsPlainRecommendation
       || pendingRecommendation;
-    const filterKey = [namingSurname, needed.join(','), ctx.gender, ctx.ageBand, avoid.join(','), hints.map(([when]) => when.source).join(','), wantsPure].join('|');
+    const filterKey = [namingSurname, needed.join(','), ctx.gender, ctx.ageBand, avoid.join(','), hints.map(([when]) => when.source).join(','), wantsPure, wantsPlain].join('|');
     if (filterKey !== namingFilterKey) {
       namingFilterKey = filterKey;
       namingOffset = 0;
@@ -4391,9 +4433,11 @@
       const { primary, alternates, candidates } = buildNameCandidates(data, namingSurname, needed, ctx, namingOffset);
       if (wantsRecommendation) {
         namingDirectReply = buildNamingDirectReply({
-          surname: namingSurname, candidates, info, hints, hintText, ctx, wantsPure, data, offset: namingOffset,
+          surname: namingSurname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset: namingOffset,
         });
         if (namingDirectReply) namingRecommendedFor = namingSurname;
+      } else if (mentionedPlain && !wantsPure) {
+        namingDirectReply = buildPlainNameMentionReply(mentionedPlain);
       }
       const candidateInfo = [
         `- 성씨: ${namingSurname}(${primary ? primary.hanja : '한자 미상'}, ${primary ? primary.strokes : '?'}획, 자원오행 ${primary ? primary.element : '미정'}).`,
@@ -4409,6 +4453,11 @@
         const pureNames = buildPureNameCandidates(data, ctx, namingOffset);
         if (pureNames.length) candidateInfo.push(`- 순우리말 후보(한자·획수·81수리 없음): ${pureNames.join(', ')}`);
       }
+      if (wantsPlain) {
+        if (mentionedPlain) candidateInfo.push(`- 손님이 말한 '${mentionedPlain.name}'은(는) 한자 없이 쓰는 이름(${mentionedPlain.kind || '한자 없음'})으로 자료에 있다. 뜻·느낌: ${mentionedPlain.mood || '-'}. 한자·획수·수리 풀이는 하지 않는다.`);
+        const plainNames = buildPlainNameCandidates(data, ctx, namingOffset);
+        if (plainNames.length) candidateInfo.push(`- 한자 없는 이름 후보(획수·81수리 없음): ${plainNames.join(', ')}`);
+      }
       const linesCandidates = candidateLines(candidates);
       candidateInfo.push(`- 추천 요청 여부: ${wantsRecommendation ? '예' : '아니오'}`);
       if (linesCandidates.length) {
@@ -4423,6 +4472,7 @@
       bottom.push('81수리는 참고용임을 한 번 짚고, 후보에 없는 유파 해석이나 격명 풀이를 덧붙이지 마라.');
       if (primary && alternates.length) bottom.push(`성씨 한자는 ${primary.hanja} 기준으로 계산했다. 손님 성씨 한자가 다르면 수리가 달라진다고만 짧게 덧붙여라.`);
       if (wantsPure) bottom.push('순우리말을 원하면 순우리말 후보 중에서 고르고 한자·수리 풀이는 하지 마라.');
+      if (wantsPlain) bottom.push('한자 없는 이름(외래·기독교·새로 지은 이름)을 원하면 한자 없는 이름 후보 중에서 고르고 한자·획수·수리 풀이는 하지 마라.');
     }
     if (!lines.length && namingSurname) {
       lines.push('- 손님이 말한 한자·뜻·성씨 조건을 위 후보와 함께 풀어 준다.');
