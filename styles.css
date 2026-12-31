@@ -5007,19 +5007,61 @@ select.profile-input:disabled {
 }
 
 
-/* ── 작명 선생 통화 전 준비(선택): 카드 밖의 별도 섹션(상담사 카드와 같은 톤) ── */
-.jk-prep-section {
-  margin-top: 12px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px solid #e4e2d8;
-  background: #f5f4ed;
+/* ── 상담 카드 공통 틀: 사진·소개 위, 버튼은 카드 아래 전체 폭 한 행 ── */
+.start-screen .counselor-card {
+  flex-wrap: wrap;
+  align-items: flex-start;
 }
-.jk-prep {
+.start-screen .counselor-info {
+  flex: 1 1 0;
+}
+.counselor-actions {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 100%;
+  margin-top: 12px;
+}
+.counselor-actions .btn-start {
+  flex: 1 1 0;
+  width: auto;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  min-height: 48px;
+  margin-top: 0;
+  padding: 0 10px;
+  font-size: 13.5px;
+}
+.counselor-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #dedcd1;
+  background: #f5f4ed;
+  color: #141413;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.counselor-secondary:hover {
+  background: #e8e6dc;
+  border-color: #c2c0b6;
+}
+.counselor-secondary .icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.7;
+}
+.jk-sheet .jk-prep-body {
+  margin-top: 14px;
+}
+.jk-sheet .gwan-actions {
+  margin-top: 16px;
 }
 .jk-prep > summary {
   cursor: pointer;

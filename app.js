@@ -399,6 +399,15 @@
   const jkPetImg = $('jk-pet-img');
   const jkPetTraits = $('jk-pet-traits');
   const jkPetClear = $('jk-pet-clear');
+  const jkSheet = $('jk-sheet');
+  const jkSheetTitle = $('jk-sheet-title');
+  const jkSheetLead = $('jk-sheet-lead');
+  const jkSheetGo = $('btn-jk-sheet-go');
+  const jkSheetClose = $('btn-jk-sheet-close');
+  const jkNameBlock = $('jk-name-block');
+  const jkPetBlock = $('jk-pet-block');
+  const jkStartBtn = $('btn-start-jakmyeong');
+  const jkPetStartBtn = $('btn-pet-jakmyeong');
   const logExportBtn = $('btn-log-export');
   const logClearBtn = $('btn-log-clear');
   const logHint = $('log-hint');
@@ -3316,7 +3325,9 @@
     setTab(callReturnTab || 'consult', { keepScroll: true });
 
     window.requestAnimationFrame(() => {
-      const activeStartBtn = document.querySelector(`[data-start-character="${activeCharacterId}"]`) || startBtn;
+      const activeStartBtn = activeCharacterId === 'seonnyeo'
+        ? gwanCallBtn
+        : activeCharacterId === 'jakmyeong' ? jkStartBtn : (document.querySelector(`[data-start-character="${activeCharacterId}"]`) || startBtn);
       if (activeTab === 'consult' && activeStartBtn) {
         activeStartBtn.focus({ preventScroll: true });
         return;
@@ -4672,6 +4683,33 @@
     });
     if (jkPetPhoto) jkPetPhoto.addEventListener('change', () => { onJakmyeongPetPhotoChange().catch(() => {}); });
     if (jkPetClear) jkPetClear.addEventListener('click', clearJakmyeongPetPhoto);
+  }
+
+  let jkSheetMode = 'person';
+
+  function openJkSheet(mode) {
+    if (!jkSheet) return;
+    jkSheetMode = mode === 'pet' ? 'pet' : 'person';
+    jkSheet.hidden = false;
+    if (jkSheetTitle) jkSheetTitle.textContent = jkSheetMode === 'pet' ? '반려동물 이름 짓기' : '이름 작명 전에';
+    if (jkSheetLead) {
+      jkSheetLead.textContent = jkSheetMode === 'pet'
+        ? '반려동물 사진을 넣으면 이 기기 안에서 털색·무늬만 보고 어울리는 이름을 골라요. 사진은 어디에도 저장하지 않아요. 종류·사진은 넣지 않아도 돼요.'
+        : '개명 상담이면 지금 이름을 미리 넣어 두면 작명 선생이 먼저 보고, 같은 글자는 피해 이름을 골라요. 한자는 몰라도 돼요.';
+    }
+    if (jkNameBlock) jkNameBlock.hidden = jkSheetMode !== 'person';
+    if (jkPetBlock) jkPetBlock.hidden = jkSheetMode !== 'pet';
+    if (jkSheetGo) jkSheetGo.textContent = jkSheetMode === 'pet' ? '반려동물 이름 지으러 전화' : '작명 선생에게 전화';
+  }
+
+  function closeJkSheet() {
+    if (jkSheet) jkSheet.hidden = true;
+  }
+
+  function startJakmyeongFromSheet() {
+    closeJkSheet();
+    setActiveCharacter('jakmyeong');
+    startCall();
   }
 
   function applyJakmyeongPrepToCall() {
@@ -6431,8 +6469,18 @@
       } else if (event.key === 'Escape' && gwanSheet && !gwanSheet.hidden) {
         event.preventDefault();
         closeGwanSheet();
+      } else if (event.key === 'Escape' && jkSheet && !jkSheet.hidden) {
+        event.preventDefault();
+        closeJkSheet();
       }
     });
+
+    /* 작명 선생: 카드의 두 버튼은 시트를 열고, 시트 안에서 선택 입력 후 전화한다 */
+    if (jkStartBtn) jkStartBtn.addEventListener('click', () => openJkSheet('person'));
+    if (jkPetStartBtn) jkPetStartBtn.addEventListener('click', () => openJkSheet('pet'));
+    if (jkSheetClose) jkSheetClose.addEventListener('click', closeJkSheet);
+    if (jkSheetGo) jkSheetGo.addEventListener('click', startJakmyeongFromSheet);
+    if (jkSheet) jkSheet.addEventListener('click', (event) => { if (event.target === jkSheet) closeJkSheet(); });
 
     /* 관상 보고 전화: 얼굴 한 장(기기 안에서만·저장 안 함) → 통화, 사진 없이 전화도 그대로 */
     if (gwanCallBtn) gwanCallBtn.addEventListener('click', openGwanSheet);
