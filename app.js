@@ -475,6 +475,8 @@
   let namingRecommendedFor = ''; // 이번 통화에서 이미 추천해 준 성씨(성씨 확인 뒤 대기 중이던 요청을 한 번만 처리)
   let namingOffset = 0; // "다른 이름도" 했을 때 다음 후보 묶음으로 넘기기
   let namingFilterKey = '';
+  let namingClan = ''; // 손님이 말한 본관(예: 풍천). 성씨 한자(任/林)를 고르는 데 쓴다
+  let namingClanHanja = ''; // 본관으로 정해진 성씨 한자(없으면 SURNAME_HANJA 첫 글자)
 
   let activeController = null;
   let ttsRun = null; // 문장 단위로 나눠 읽는 한 번의 발화 묶음
@@ -2567,6 +2569,7 @@
       answer = dedupeSentences(answer);
       answer = stripBannedInterjections(answer);
       answer = stripAnswerMarkdown(answer);
+      if (activeCharacterId === 'jakmyeong') answer = answer.replace(/계명/g, '개명');
       answer = capAnswerLength(answer);
     } catch (error) {
       if (!callActive || token !== callToken) return;
@@ -2755,8 +2758,27 @@
     /* 작명 선생: 받아쓰기가 '개명'을 '계명'으로 적는 일이 잦아 바로잡는다 */
     if (activeCharacterId === 'jakmyeong') {
       text = normalizeJakmyeongSpeech(text);
+      const clanHit = detectClanInText(text);
+      if (clanHit) {
+        namingClan = clanHit.clan;
+        namingSurname = clanHit.surname;
+        namingClanHanja = clanHit.hanja;
+      }
       const detectedSurname = detectSurnameInText(text);
-      if (detectedSurname) namingSurname = detectedSurname;
+      if (detectedSurname) {
+        namingSurname = detectedSurname;
+        if (!namingClanHanja && namingClan && SURNAME_CLAN[namingClan] && SURNAME_CLAN[namingClan][detectedSurname]) {
+          namingClanHanja = SURNAME_CLAN[namingClan][detectedSurname];
+        }
+      }
+      if (namingClan && !namingClanHanja) {
+        /* 본관을 먼저 말하고 성씨를 나중에 말한 경우 */
+        const byClan = SURNAME_CLAN[namingClan];
+        if (byClan && Object.keys(byClan).length === 1) {
+          namingClanHanja = byClan[Object.keys(byClan)[0]];
+          if (!namingSurname) namingSurname = Object.keys(byClan)[0];
+        }
+      }
     }
     greetingPending = false;
     clearNeuralPrefetch();
@@ -3084,6 +3106,8 @@
     failedText = null;
     lastUserText = '';
     namingSurname = '';
+    namingClan = '';
+    namingClanHanja = '';
     namingDirectReply = '';
     namingRecommendedFor = '';
     namingOffset = 0;
@@ -3190,6 +3214,12 @@
     lastUserText = '';
     failedText = null;
     namingSurname = '';
+    namingClan = '';
+    namingClanHanja = '';
+    namingDirectReply = '';
+    namingRecommendedFor = '';
+    namingOffset = 0;
+    namingFilterKey = '';
 
     if (state !== 'idle') setState('idle');
     else syncComposeState();
@@ -4013,6 +4043,34 @@
     서문: ['西門'], 독고: ['獨孤'],
   });
   const SURNAME_PATTERN = Object.keys(SURNAME_HANJA).sort((a, b) => b.length - a.length).join('|');
+  /* 본관 → 성씨 한자. 임씨는 풍천·장흥 등이 任(맡길 임), 나주·평택 등은 林(수풀 임)이라 본관에 따라 사격·수리가 달라진다 */
+  const SURNAME_CLAN = Object.freeze({
+    풍천: { 임: '任' }, 장흥: { 임: '任' }, 곡성: { 임: '任' }, 과천: { 임: '任' }, 회덕: { 임: '任' },
+    진주: { 임: '任', 강: '姜', 정: '鄭' }, 함풍: { 임: '任' },
+    나주: { 임: '林' }, 평택: { 임: '林' }, 울진: { 임: '林' }, 예천: { 임: '林', 권: '權' },
+    조양: { 임: '林' }, 옥야: { 임: '林' },
+    전주: { 이: '李', 최: '崔', 류: '柳' }, 경주: { 김: '金', 이: '李', 최: '崔', 정: '鄭', 손: '孫', 박: '朴' },
+    김해: { 김: '金' }, 안동: { 김: '金', 권: '權' }, 광산: { 김: '金' }, 의성: { 김: '金' },
+    밀양: { 박: '朴', 손: '孫' }, 반남: { 박: '朴' }, 고령: { 박: '朴' },
+    파평: { 윤: '尹' }, 해주: { 최: '崔' }, 연일: { 정: '鄭' }, 동래: { 정: '鄭' }, 하동: { 정: '鄭' },
+    풍산: { 홍: '洪' }, 남양: { 홍: '洪' }, 달성: { 서: '徐' }, 이천: { 서: '徐' },
+    한양: { 조: '趙' }, 풍양: { 조: '趙' }, 창녕: { 조: '曺' }, 남평: { 문: '文' },
+    여흥: { 민: '閔' }, 제주: { 고: '高' }, 진성: { 이: '李' }, 성주: { 이: '李' },
+    한산: { 이: '李' }, 덕수: { 이: '李' }, 연안: { 이: '李' },
+  });
+
+  function detectClanInText(raw) {
+    const text = String(raw || '');
+    for (const [clan, map] of Object.entries(SURNAME_CLAN)) {
+      const idx = text.indexOf(clan);
+      if (idx < 0) continue;
+      const names = Object.keys(map).sort((a, b) => b.length - a.length).join('|');
+      const tail = text.slice(idx + clan.length, idx + clan.length + 8);
+      const hit = tail.match(new RegExp(`^\\s*(${names})\\s*(?:씨|시)?`));
+      if (hit && map[hit[1]]) return { clan, surname: hit[1], hanja: map[hit[1]] };
+    }
+    return null;
+  }
   const NAMING_ELEMENT_ORDER = ['목', '화', '토', '금', '수'];
   const HANGUL_INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 
@@ -4023,10 +4081,16 @@
       .replace(/계명/g, '개명')
       .replace(/(?:개념|계념)\s*좀/g, '개명 좀')
       .replace(/개명정하고/g, '개명 좀 하고')
-      .replace(/임시요/g, '임씨요')
       .replace(/펑션/g, '성은')
       .replace(/넘게\s*한지/g, '넘게 산 지')
       .replace(/(\d+\s*년)\s*한지/g, '$1 산 지');
+    /* 성씨 '임씨'를 받아쓰기가 '임시'로 적는 일이 잦다. 성씨 뒤 '시'만 '씨'로 고친다 */
+    const clanPattern = Object.keys(SURNAME_CLAN).sort((a, b) => b.length - a.length).join('|');
+    text = text
+      .replace(new RegExp(`(${SURNAME_PATTERN})\\s*시\\s*역`, 'g'), '$1씨요')
+      .replace(new RegExp(`(${clanPattern})\\s*(${SURNAME_PATTERN})\\s*시(?=[\\s,.!?]|$)`, 'g'), '$1 $2씨')
+      .replace(new RegExp(`(^|[\\s,.!?])(${SURNAME_PATTERN})\\s*시(?=\\s*(?:요|예요|이에요|에요|입니다|이라고|라고|라구))`, 'g'), '$1$2씨')
+      .replace(new RegExp(`(^|[\\s,.!?])(${SURNAME_PATTERN})\\s*시(?=[\\s,.!?]|$)`, 'g'), '$1$2씨');
     text = text.replace(/장명진\s*(?=(?:좀\s*)?(?:해\s*주|해\s*줘|해\s*봐|해보|하자|해(?:\s|$)|해\s*보세요))/g, '작명 ');
     return text;
   }
@@ -4050,8 +4114,12 @@
     return '';
   }
 
-  function surnameOptions(surname, hanjaMap) {
-    const list = SURNAME_HANJA[surname] || [];
+  function surnameOptions(surname, hanjaMap, preferredHanja = '') {
+    const list = (SURNAME_HANJA[surname] || []).slice();
+    if (preferredHanja && list.includes(preferredHanja)) {
+      list.splice(list.indexOf(preferredHanja), 1);
+      list.unshift(preferredHanja);
+    }
     return list.map((str) => {
       const chars = Array.from(str).map((ch) => {
         const entry = hanjaMap[ch];
@@ -4130,8 +4198,8 @@
     return '';
   }
 
-  function buildNameCandidates(data, surname, needed, ctx, offset = 0) {
-    const options = surnameOptions(surname, data.hanja);
+  function buildNameCandidates(data, surname, needed, ctx, offset = 0, preferredHanja = '') {
+    const options = surnameOptions(surname, data.hanja, preferredHanja);
     if (!options.length) return { primary: null, alternates: [], candidates: [] };
     const primary = options[0];
     const alternates = options.slice(1);
@@ -4408,13 +4476,20 @@
     const mentionedPlain = wantsPlain ? (data.plain || []).find((x) => text.includes(x.name)) : null;
     const userTexts = history.filter((m) => m.role === 'user').map((m) => m.content);
     const prevUserText = userTexts.slice(0, -1).slice(-3).join(' ');
+    const lastAssistantText = [...history].reverse().find((m) => m.role === 'assistant')?.content || '';
     const pendingRecommendation = Boolean(namingSurname) && RECOMMEND_STRICT_RE.test(prevUserText) && namingRecommendedFor !== namingSurname;
+    /* "어떤 느낌의 이름을 원하시나요?"라고 물은 뒤 뜻·느낌·동의로 답하면 그것도 추천 요청으로 본다 */
+    const assistantAskedNaming = /(어떤\s*느낌|느낌의\s*(?:이름|뜻)|원하는\s*(?:이름|뜻|느낌)|(?:이름|성명).{0,20}(?:지어|찾|추천|어떠|어떨|보여|괜찮|좋을|정해)|지어\s*보겠|찾아\s*보겠)/.test(lastAssistantText);
+    const agreesToNaming = /(네|예|응|좋아|그래|해\s*주|해\s*줘|부탁|그렇게|알아서|아무거나|해\s*보|추천|보여|지어)/.test(text);
+    const feelingAnswer = Boolean(namingSurname) && namingRecommendedFor !== namingSurname
+      && (hints.length > 0 || (assistantAskedNaming && (agreesToNaming || text.length <= 25)));
     const wantsPlainRecommendation = wantsPlain && /(추천|지어|골라|뽑아|작명|해\s*주|해\s*줘|보여\s*주|후보|다른|또|더)/.test(text);
     const wantsRecommendation = RECOMMEND_TEXT_RE.test(text)
       || (wantsPure && /(이름|추천|지어|해\s*주|해\s*줘)/.test(text))
       || wantsPlainRecommendation
+      || feelingAnswer
       || pendingRecommendation;
-    const filterKey = [namingSurname, needed.join(','), ctx.gender, ctx.ageBand, avoid.join(','), hints.map(([when]) => when.source).join(','), wantsPure, wantsPlain].join('|');
+    const filterKey = [namingSurname, namingClanHanja, needed.join(','), ctx.gender, ctx.ageBand, avoid.join(','), hints.map(([when]) => when.source).join(','), wantsPure, wantsPlain].join('|');
     if (filterKey !== namingFilterKey) {
       namingFilterKey = filterKey;
       namingOffset = 0;
@@ -4428,9 +4503,10 @@
     if (!namingSurname) {
       lines.push('- 성씨가 아직 확인되지 않았다. 성씨를 먼저 한 번 묻고, 성씨를 확인하기 전에는 어떤 이름 후보도 추천하지 마라.');
       bottom.push('성씨가 확인되지 않았으면 이름 후보를 만들거나 제안하지 말고, 성씨가 어떻게 되는지 한 번만 묻는다.');
+      bottom.push('손님이 한 말을 받아쓴 문장(예: "임시역 풍천 임시")을 그대로 되읊지 말고, 성씨처럼 들려도 네가 성씨를 추측해 확정하지 마라.');
       candidateSection = `\n[이름 후보 — 코드 선정]\n- 없음(성씨 미확인). 성씨를 확인하기 전에는 이름·한자를 지어내지 마라.`;
     } else {
-      const { primary, alternates, candidates } = buildNameCandidates(data, namingSurname, needed, ctx, namingOffset);
+      const { primary, alternates, candidates } = buildNameCandidates(data, namingSurname, needed, ctx, namingOffset, namingClanHanja);
       if (wantsRecommendation) {
         namingDirectReply = buildNamingDirectReply({
           surname: namingSurname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset: namingOffset,
@@ -4439,9 +4515,9 @@
       } else if (mentionedPlain && !wantsPure) {
         namingDirectReply = buildPlainNameMentionReply(mentionedPlain);
       }
-      const candidateInfo = [
-        `- 성씨: ${namingSurname}(${primary ? primary.hanja : '한자 미상'}, ${primary ? primary.strokes : '?'}획, 자원오행 ${primary ? primary.element : '미정'}).`,
-      ];
+      const candidateInfo = [];
+      if (namingClan) candidateInfo.push(`- 손님이 말한 본관: ${namingClan} ${namingSurname}씨 → 성씨 한자는 ${primary ? primary.hanja : namingClanHanja} 기준. 다른 본관이면 성씨 한자와 사격·수리가 달라진다.`);
+      candidateInfo.push(`- 성씨: ${namingSurname}(${primary ? primary.hanja : '한자 미상'}, ${primary ? primary.strokes : '?'}획, 자원오행 ${primary ? primary.element : '미정'}).`);
       if (alternates.length) {
         candidateInfo.push(`- 같은 성씨의 다른 한자: ${alternates.map((a) => `${a.hanja}(${a.strokes}획)`).join(', ')}. 이 한자면 사격·수리가 달라진다.`);
       }
@@ -4471,6 +4547,7 @@
       bottom.push('후보를 말할 때는 "한글이름(한자)"처럼 한글과 한자를 같이 쓰고, 각 한자의 뜻은 후보 자료에 적힌 음과 뜻을 그대로 풀어 말한다. 사격은 숫자와 길흉만 짧게 말한다.');
       bottom.push('81수리는 참고용임을 한 번 짚고, 후보에 없는 유파 해석이나 격명 풀이를 덧붙이지 마라.');
       if (primary && alternates.length) bottom.push(`성씨 한자는 ${primary.hanja} 기준으로 계산했다. 손님 성씨 한자가 다르면 수리가 달라진다고만 짧게 덧붙여라.`);
+      if (namingClan) bottom.push(`손님이 말한 본관(${namingClan})에 맞는 성씨 한자는 ${primary ? primary.hanja : namingClanHanja}다. 이 한자로 말하고, 다른 본관이면 달라진다고만 짧게 덧붙여라.`);
       if (wantsPure) bottom.push('순우리말을 원하면 순우리말 후보 중에서 고르고 한자·수리 풀이는 하지 마라.');
       if (wantsPlain) bottom.push('한자 없는 이름(외래·기독교·새로 지은 이름)을 원하면 한자 없는 이름 후보 중에서 고르고 한자·획수·수리 풀이는 하지 마라.');
     }
@@ -4478,6 +4555,8 @@
       lines.push('- 손님이 말한 한자·뜻·성씨 조건을 위 후보와 함께 풀어 준다.');
     }
     if (!bottom.length) bottom.push('후보에 없는 이름·한자·획수·수리·유파 해석은 지어내지 마라.');
+    bottom.push('개명·법적 절차 안내나 전문가 상담 권유는 길게 늘이지 말고, 손님이 힘든 사정을 말하면 짧게 공감한 뒤 성씨나 원하는 느낌을 묻는 쪽으로 이어라.');
+    bottom.push('받아쓴 말이 이상해도 그대로 되읊지 말고, 손님이 한 말 중 확실한 것만 짧게 확인하라.');
     return `\n\n[참고 자료 · 작명]\n${lines.join('\n')}${candidateSection}\n[작명 지시]\n${bottom.join('\n')}\n위 자료는 naming/ 데이터에서 코드가 바로 뽑은 사실이다. 자료에 있는 한자·뜻·획수·오행만 써서 작명 선생 말투로 풀어라. 81수리는 참고용이고 단정하지 마라.`;
   }
 
