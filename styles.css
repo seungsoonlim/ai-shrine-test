@@ -5007,16 +5007,19 @@ select.profile-input:disabled {
 }
 
 
-/* ── 작명 선생 통화 전 준비(선택): 내 이름·한자, 반려동물 사진 ── */
-.counselor-card:has(.jk-prep) {
-  flex-wrap: wrap;
+/* ── 작명 선생 통화 전 준비(선택): 카드 밖의 별도 섹션(상담사 카드와 같은 톤) ── */
+.jk-prep-section {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid #e4e2d8;
+  background: #f5f4ed;
 }
 .jk-prep {
-  flex: 1 1 100%;
   min-width: 0;
-  margin-top: 2px;
-  padding-top: 12px;
-  border-top: 1px solid #e4e2d8;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .jk-prep > summary {
   cursor: pointer;
