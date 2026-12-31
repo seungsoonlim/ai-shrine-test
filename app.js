@@ -390,6 +390,15 @@
   const portraitEls = Array.from(document.querySelectorAll('[data-portrait]'));
   const appShell = $('app-shell');
   const lookToggles = Array.from(document.querySelectorAll('[data-look-btn]'));
+  const jkNameInput = $('jk-name-input');
+  const jkHanjaList = $('jk-hanja-list');
+  const jkNameHint = $('jk-name-hint');
+  const jkPetKind = $('jk-pet-kind');
+  const jkPetPhoto = $('jk-pet-photo');
+  const jkPetPreview = $('jk-pet-preview');
+  const jkPetImg = $('jk-pet-img');
+  const jkPetTraits = $('jk-pet-traits');
+  const jkPetClear = $('jk-pet-clear');
   const logExportBtn = $('btn-log-export');
   const logClearBtn = $('btn-log-clear');
   const logHint = $('log-hint');
@@ -481,6 +490,15 @@
   let namingFilterKey = '';
   let namingClan = ''; // 손님이 말한 본관(예: 풍천). 성씨 한자(任/林)를 고르는 데 쓴다
   let namingClanHanja = ''; // 본관으로 정해진 성씨 한자(없으면 SURNAME_HANJA 첫 글자)
+  let namingCurrentName = ''; // 통화 전에 적어 둔 현재 이름(이름 부분, 개명 상담용)
+  let namingCurrentFullName = ''; // 통화 전에 적어 둔 현재 이름(성 포함)
+  let namingCurrentHanja = ''; // 통화 전에 고른 현재 이름 한자(없으면 빈 값)
+  let namingSubject = ''; // '' 사람 / 'pet' 반려동물
+  let namingDataCache = null; // 불러온 naming/ 자료(한자 읽기·미리보기에서 재사용)
+  let prepPetPhoto = null; // 기기 안에서만 읽은 반려동물 사진 특징(저장 안 함)
+  let prepPetKind = ''; // 미리 고른 반려동물 종류(cat/dog/other)
+  let jkPrepNameTimer = null;
+  const JK_PREP_KEY = 'ai-shrine:jakmyeong-prep';
 
   let activeController = null;
   let ttsRun = null; // 문장 단위로 나눠 읽는 한 번의 발화 묶음
@@ -1595,10 +1613,23 @@
   }
 
   /* 읽기 전에 글을 소리 내기 좋은 모양으로 다듬는다 */
+  /* TTS가 한자를 중국어 독음으로 읽지 않도록, 화면 자막과 별개로 읽을 문장에서 한자를 한글 독음으로 바꾼다.
+     이름 뒤 (林俊序)는 읽지 않고, 俊(준걸 준)은 안의 뜻 '준걸 준'만 읽는다 */
+  function hanjaReadingForSpeech(block) {
+    const map = namingDataCache && namingDataCache.hanja;
+    if (!map) return '';
+    return Array.from(block).map((ch) => {
+      const entry = map[ch];
+      return entry && Array.isArray(entry.r) && entry.r.length ? entry.r[0] : '';
+    }).join('');
+  }
+
   function speakableText(text) {
     return String(text || '')
       .replace(/(?<!\d)119(?!\d)/g, '일일구') // 응급 번호는 숫자가 아니라 이름으로 읽는다
       .replace(/(?<!\d)109(?!\d)/g, '일공구')
+      .replace(/\([\u4e00-\u9fff\u3400-\u4dbf]+\)/g, '') // 이름 뒤 한자 묶음은 읽지 않는다
+      .replace(/[\u4e00-\u9fff\u3400-\u4dbf]+\(([^)]+)\)/g, '$1') // 俊(준걸 준) → 준걸 준
       .replace(/```[\s\S]*?```/g, ' ') // 코드 묶음은 읽지 않는다
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // 링크는 글자만 읽는다
@@ -1607,6 +1638,7 @@
       .replace(/[()[\]{}<>〈〉「」『』《》（）［］｛｝【】]/g, ' ') // 괄호는 기호만 지우고 안의 말은 남긴다
       .replace(/[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, ' ') // 이모지·그림문자
       .replace(/…+/g, '…')
+      .replace(/[\u4e00-\u9fff\u3400-\u4dbf]+/g, (block) => hanjaReadingForSpeech(block)) // 남은 한자는 한글 독음으로
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -3112,6 +3144,10 @@
     namingSurname = '';
     namingClan = '';
     namingClanHanja = '';
+    namingCurrentName = '';
+    namingCurrentFullName = '';
+    namingCurrentHanja = '';
+    namingSubject = '';
     namingDirectReply = '';
     namingRecommendedFor = '';
     namingOffset = 0;
@@ -3190,7 +3226,10 @@
     resetCallUi();
 
     const character = getActiveCharacter();
-    if (character.id === 'jakmyeong') loadNamingData();
+    if (character.id === 'jakmyeong') {
+      applyJakmyeongPrepToCall();
+      loadNamingData();
+    }
     const greeting = character.openers[Math.floor(Math.random() * character.openers.length)];
     history = [{ role: 'assistant', content: greeting }];
     historySummary = '';
@@ -3258,6 +3297,10 @@
     namingSurname = '';
     namingClan = '';
     namingClanHanja = '';
+    namingCurrentName = '';
+    namingCurrentFullName = '';
+    namingCurrentHanja = '';
+    namingSubject = '';
     namingDirectReply = '';
     namingRecommendedFor = '';
     namingOffset = 0;
@@ -4055,14 +4098,20 @@
         fetch('naming/suri81.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('naming/sound.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('naming/given-names.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      ]).then(([hanja, suri, sound, given]) => ({
-        hanja: (hanja && hanja.chars) || {},
-        suri: (suri && suri.numbers) || [],
-        sound: sound || null,
-        given: (given && Array.isArray(given.names)) ? given.names : [],
-        pure: (given && Array.isArray(given.pure)) ? given.pure : [],
-        plain: (given && Array.isArray(given.plain)) ? given.plain : [],
-      })).catch(() => ({ hanja: {}, suri: [], sound: null, given: [], pure: [], plain: [] }));
+        fetch('naming/pet-names.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]).then(([hanja, suri, sound, given, pet]) => {
+        const data = {
+          hanja: (hanja && hanja.chars) || {},
+          suri: (suri && suri.numbers) || [],
+          sound: sound || null,
+          given: (given && Array.isArray(given.names)) ? given.names : [],
+          pure: (given && Array.isArray(given.pure)) ? given.pure : [],
+          plain: (given && Array.isArray(given.plain)) ? given.plain : [],
+          pet: (pet && Array.isArray(pet.names)) ? pet.names : [],
+        };
+        namingDataCache = data;
+        return data;
+      }).catch(() => ({ hanja: {}, suri: [], sound: null, given: [], pure: [], plain: [], pet: [] }));
     }
     return namingDataPromise;
   }
@@ -4212,6 +4261,8 @@
   ]);
 
   const PURE_NAME_RE = /(순우리말|순한글|한글\s*이름|한글로\s*(?:만|지|해))/;
+  const PET_SUBJECT_RE = /(고양이|고양|냥이|냥냥|반려동물|반려견|반려묘|애완|강아지|강쥐|댕댕|멍멍|토끼|햄스터|앵무|물고기|거북이|고슴도치)/;
+  const HUMAN_BABY_RE = /(아기|신생아|딸|아들|여아|남아|출생|사람|본명|개명|학생|아이)/;
   const PLAIN_NAME_RE = /(한자\s*없이|한자\s*없는|한자\s*없|한자\s*안\s*쓰|외래|외국|영어\s*이름|기독교|세례명|국제\s*결혼|(?:^|[^가-힣])이든)/;
   const RECOMMEND_TEXT_RE = /(작명|지어|추천|골라|뽑아|좋은\s*(?:이름|걸|거|것)|예쁜\s*(?:이름|걸)|멋진\s*(?:이름|걸)|아무거나|알아서|해\s*주|해\s*줘|해\s*봐|보여\s*주|후보|개명\s*(?:할|하고|좀|을)|이름\s*(?:좀|을|이|도)?\s*(?:봐|보|주|정해|지어|추천))/;
   /* 성씨를 말하기 전에 이미 "작명해 주세요"처럼 분명히 요청했는지 볼 때 쓰는 더 좁은 규칙 */
@@ -4338,7 +4389,7 @@
 
   /* 추천 요청이 들어오면 모델에게 맡기지 않고 코드가 후보·한자·뜻·사격을 그대로 안내한다.
      모델이 후보에 없는 이름(예: 임명수)이나 한자를 더 지어내는 일을 막는다 */
-  function buildNamingDirectReply({ surname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset = 0 }) {
+  function buildNamingDirectReply({ surname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset = 0, currentName = '', currentHanja = '' }) {
     if (wantsPure) {
       const pureNames = buildPureNameCandidates(data, ctx, offset);
       if (!pureNames.length) return '';
@@ -4367,7 +4418,7 @@
     }
     const hintWords = hints.map(([when]) => (hintText.match(when) || [''])[0]).filter(Boolean).slice(0, 2);
     const hintPart = hintWords.length ? `, 원하신 ${hintWords.join('·')} 느낌도 살폈어요` : '';
-    const parts = [`${surname}씨시군요, ${reason}${hintPart}.`];
+    const parts = [`${currentName ? `${currentName}${currentHanja ? `(${currentHanja})` : ''}님` : `${surname}씨시군요`}, ${reason}${hintPart}.`];
     candidates.forEach((c) => {
       const chars = c.chars.map((ch) => `${ch.ch}(${ch.m[0]})`).join(', ');
       const elems = Array.from(new Set(c.chars.map((ch) => ch.j))).join('·');
@@ -4402,6 +4453,295 @@
       const bad = c.grids.filter((g) => g.cls === '흉').length;
       return `- 후보 ${index + 1}: ${c.full}(${c.surnameHanja}${c.hanja}) — 성씨 ${c.surnameHanja}(${c.surnameMeaning}, ${c.surnameStrokes}획, 자원오행 ${c.surnameElement}) + 이름 ${charsText} · 소리오행 ${soundText} · 사격 ${gridText} · 81수리 길 ${good}·반길 ${mid}·흉 ${bad}`;
     });
+  }
+
+  /* ── 작명 통화 전 준비: 내 이름·한자(사진 아님), 반려동물 사진(기기 안에서만) ── */
+  function readJakmyeongPrep() {
+    try {
+      const raw = window.localStorage.getItem(JK_PREP_KEY);
+      const obj = raw ? JSON.parse(raw) : null;
+      if (!obj || typeof obj !== 'object') return { name: '', hanja: '', petKind: '' };
+      return { name: String(obj.name || '').slice(0, 8), hanja: String(obj.hanja || '').slice(0, 8), petKind: String(obj.petKind || '') };
+    } catch (error) {
+      return { name: '', hanja: '', petKind: '' };
+    }
+  }
+
+  function saveJakmyeongPrep(patch) {
+    const current = readJakmyeongPrep();
+    const next = Object.assign({}, current, patch);
+    try {
+      window.localStorage.setItem(JK_PREP_KEY, JSON.stringify(next));
+    } catch (error) {
+      /* 저장 못 해도 이번 화면 입력은 유지 */
+    }
+  }
+
+  function parsePrepName(raw) {
+    const compact = String(raw || '').replace(/\s+/g, '');
+    if (!compact || !/^[가-힣]{2,4}$/.test(compact)) return { name: compact, surname: '', given: '', surnameFound: false };
+    const surname = Object.keys(SURNAME_HANJA).sort((a, b) => b.length - a.length)
+      .find((s) => compact.startsWith(s) && compact.length > s.length) || '';
+    return { name: compact, surname, given: surname ? compact.slice(surname.length) : compact, surnameFound: Boolean(surname) };
+  }
+
+  function hanjaOptionsForSyllable(syllable, hanjaMap, isSurname, surname, givenData) {
+    if (isSurname && surname && SURNAME_HANJA[surname]) {
+      return (SURNAME_HANJA[surname] || []).filter((ch) => hanjaMap[ch] && hanjaMap[ch].w && hanjaMap[ch].m);
+    }
+    /* 이름 목록에 자주 나오는 한자를 먼저 보여 준다(희귀 글자가 앞에 오지 않게) */
+    if (givenData && !givenData._hanjaPop) {
+      const pop = new Map();
+      (givenData.given || []).forEach((item) => (item.hanja || []).forEach((pair) => pair.forEach((ch) => pop.set(ch, (pop.get(ch) || 0) + 1))));
+      givenData._hanjaPop = pop;
+    }
+    const pop = (givenData && givenData._hanjaPop) || new Map();
+    const hits = Object.entries(hanjaMap).filter(([, e]) => Array.isArray(e.r) && e.r.includes(syllable)
+      && e.w && Array.isArray(e.m) && e.m.length && e.j);
+    hits.sort((a, b) => (pop.get(b[0]) || 0) - (pop.get(a[0]) || 0) || a[1].w - b[1].w);
+    return hits.slice(0, 8).map(([ch]) => ch);
+  }
+
+  async function renderJakmyeongPrepHanja() {
+    if (!jkHanjaList) return;
+    const name = String((jkNameInput && jkNameInput.value) || '').replace(/\s+/g, '');
+    const parsed = parsePrepName(name);
+    if (!parsed.name || !/^[가-힣]{2,4}$/.test(parsed.name)) {
+      jkHanjaList.hidden = true;
+      jkHanjaList.replaceChildren();
+      if (jkNameHint) jkNameHint.textContent = '한자는 몰라도 돼요. 넣어 두면 작명 선생이 미리 보고 현재 이름과 겹치지 않게 골라요.';
+      return;
+    }
+    const data = await loadNamingData();
+    const hanjaMap = data.hanja || {};
+    if (!Object.keys(hanjaMap).length) return;
+    const saved = readJakmyeongPrep();
+    const savedChars = Array.from(saved.hanja || '');
+    const picks = Array.from(parsed.name).map((ch, i) => (savedChars.length === parsed.name.length ? (savedChars[i] || '') : ''));
+    jkHanjaList.replaceChildren();
+    Array.from(parsed.name).forEach((syllable, index) => {
+      const isSurname = Boolean(parsed.surname) && index < parsed.surname.length;
+      const options = hanjaOptionsForSyllable(syllable, hanjaMap, isSurname, parsed.surname, data);
+      if (!options.length) return;
+      const row = makeEl('div', 'jk-hanja-row');
+      row.append(makeEl('span', 'jk-hanja-syl', isSurname ? `${syllable}(성)` : syllable));
+      options.forEach((ch) => {
+        const entry = hanjaMap[ch] || {};
+        const label = `${ch} ${(entry.m && entry.m[0]) || ''}`.trim();
+        const btn = makeEl('button', 'jk-hanja-chip', label);
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', String(picks[index] === ch));
+        btn.addEventListener('click', () => {
+          picks[index] = picks[index] === ch ? '' : ch;
+          Array.from(row.querySelectorAll('.jk-hanja-chip')).forEach((b) => {
+            const bch = (b.textContent || '').split(' ')[0];
+            b.setAttribute('aria-pressed', String(picks[index] === bch));
+          });
+          const complete = picks.every(Boolean);
+          saveJakmyeongPrep({ hanja: complete ? picks.join('') : '' });
+          if (jkNameHint) {
+            jkNameHint.textContent = complete
+              ? `한자 이름: ${parsed.name} → ${picks.join('')} (성씨 한자는 본관에서 다시 확인해요)`
+              : '한자는 몰라도 돼요. 고른 글자만 저장하고, 다 고르면 한자 이름으로 함께 봐요.';
+          }
+        });
+        row.append(btn);
+      });
+      jkHanjaList.append(row);
+    });
+    jkHanjaList.hidden = !jkHanjaList.children.length;
+    if (picks.every(Boolean) && picks.length) {
+      if (jkNameHint) jkNameHint.textContent = `한자 이름: ${parsed.name} → ${picks.join('')} (성씨 한자는 본관에서 다시 확인해요)`;
+    }
+  }
+
+  function onJakmyeongNameInput() {
+    const value = String((jkNameInput && jkNameInput.value) || '').trim();
+    const parsed = parsePrepName(value);
+    saveJakmyeongPrep({ name: parsed.name, hanja: '' });
+    if (jkNameHint) jkNameHint.textContent = '한자를 불러오는 중…';
+    if (jkPrepNameTimer) window.clearTimeout(jkPrepNameTimer);
+    jkPrepNameTimer = window.setTimeout(() => {
+      renderJakmyeongPrepHanja().catch((error) => {
+        console.warn('[작명 준비] 한자 불러오기 실패:', error);
+        if (jkNameHint) jkNameHint.textContent = '한자를 불러오지 못했어요. 이름만 저장하고 통화할 수 있어요.';
+      });
+    }, 220);
+  }
+
+  function rgbToHsl(r, g, b) {
+    const R = r / 255, G = g / 255, B = b / 255;
+    const max = Math.max(R, G, B), min = Math.min(R, G, B);
+    const l = (max + min) / 2;
+    if (max === min) return [0, 0, l];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h = 0;
+    if (max === R) h = ((G - B) / d + (G < B ? 6 : 0)) / 6;
+    else if (max === G) h = ((B - R) / d + 2) / 6;
+    else h = ((R - G) / d + 4) / 6;
+    return [h * 360, s, l];
+  }
+
+  /* 반려동물 사진에서 대표 털색·무늬만 기기 안에서 읽는다(업로드·저장 안 함) */
+  function analyzePetImage(img) {
+    const size = 48;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    g.drawImage(img, 0, 0, size, size);
+    let pixels;
+    try { pixels = g.getImageData(0, 0, size, size).data; } catch (error) { return null; }
+    const counts = { 검은: 0, 하얀: 0, 회색: 0, 갈색: 0, 주황: 0, 노란: 0 };
+    let total = 0;
+    /* 가운데 60%만 본다: 배경·테두리를 줄이기 위해 */
+    for (let y = Math.floor(size * 0.2); y < Math.floor(size * 0.8); y += 1) {
+      for (let x = Math.floor(size * 0.2); x < Math.floor(size * 0.8); x += 1) {
+        const i = (y * size + x) * 4;
+        const [h, s, l] = rgbToHsl(pixels[i], pixels[i + 1], pixels[i + 2]);
+        total += 1;
+        if (l < 0.22) counts['검은'] += 1;
+        else if (s < 0.16 && l > 0.78) counts['하얀'] += 1;
+        else if (s < 0.16) counts['회색'] += 1;
+        else if (s >= 0.18) {
+          if (h >= 15 && h <= 48) {
+            if (l <= 0.42) counts['갈색'] += 1;
+            else counts['주황'] += 1;
+          } else if (h > 48 && h <= 75) counts['노란'] += 1;
+        }
+      }
+    }
+    if (!total) return null;
+    const ranked = Object.entries(counts).filter(([, n]) => n / total >= 0.14).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const tags = ranked.map(([color]) => color);
+    if (ranked.length >= 2 && ranked[1][1] / total >= 0.22) tags.push('얼룩');
+    let label = '';
+    if (ranked.length >= 2 && tags.includes('얼룩')) {
+      const first = { 검은: '검고', 하얀: '하얗고', 회색: '회색에', 갈색: '갈색에', 주황: '주황에', 노란: '노랗고' }[ranked[0][0]] || `${ranked[0][0]}에`;
+      label = `${first} ${ranked[1][0]} 얼룩`;
+    } else if (ranked.length) label = `${ranked[0][0]} 털`;
+    return { label, tags };
+  }
+
+  async function onJakmyeongPetPhotoChange() {
+    const file = jkPetPhoto && jkPetPhoto.files && jkPetPhoto.files[0];
+    if (!file) return;
+    const dataUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(file);
+    });
+    if (!dataUrl) return;
+    const img = new Image();
+    const ok = await new Promise((resolve) => {
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = dataUrl;
+    });
+    if (!ok) return;
+    const traits = analyzePetImage(img);
+    prepPetPhoto = { label: (traits && traits.label) || '사진 속 아이', tags: (traits && traits.tags) || [], kind: prepPetKind };
+    if (jkPetImg) jkPetImg.src = dataUrl;
+    if (jkPetTraits) jkPetTraits.textContent = prepPetPhoto.label || '사진을 읽었어요';
+    if (jkPetPreview) jkPetPreview.hidden = false;
+    if (jkPetPhoto) jkPetPhoto.value = '';
+  }
+
+  function clearJakmyeongPetPhoto() {
+    prepPetPhoto = null;
+    if (jkPetImg) jkPetImg.removeAttribute('src');
+    if (jkPetTraits) jkPetTraits.textContent = '';
+    if (jkPetPreview) jkPetPreview.hidden = true;
+  }
+
+  function initJakmyeongPrep() {
+    const saved = readJakmyeongPrep();
+    if (jkNameInput && saved.name) jkNameInput.value = saved.name;
+    if (jkPetKind) {
+      prepPetKind = ['cat', 'dog', 'other'].includes(saved.petKind) ? saved.petKind : '';
+      jkPetKind.value = prepPetKind;
+    }
+    if (saved.name) renderJakmyeongPrepHanja().catch(() => {});
+    if (jkNameInput) jkNameInput.addEventListener('input', onJakmyeongNameInput);
+    if (jkPetKind) jkPetKind.addEventListener('change', () => {
+      prepPetKind = jkPetKind.value;
+      saveJakmyeongPrep({ petKind: prepPetKind });
+      if (prepPetPhoto) prepPetPhoto.kind = prepPetKind;
+    });
+    if (jkPetPhoto) jkPetPhoto.addEventListener('change', () => { onJakmyeongPetPhotoChange().catch(() => {}); });
+    if (jkPetClear) jkPetClear.addEventListener('click', clearJakmyeongPetPhoto);
+  }
+
+  function applyJakmyeongPrepToCall() {
+    const prep = readJakmyeongPrep();
+    if (!prep.name) return;
+    const parsed = parsePrepName(prep.name);
+    if (prep.hanja) {
+      const chars = Array.from(prep.hanja);
+      if (chars.length === parsed.name.length) namingCurrentHanja = prep.hanja;
+    }
+    namingCurrentName = parsed.given || '';
+    namingCurrentFullName = parsed.name;
+  }
+
+  function detectPetKind(text) {
+    const t = String(text || '');
+    if (/(고양이|고양|냥이|냥냥|반려묘|야옹|치즈냥|삼색이|길냥)/.test(t)) return 'cat';
+    if (/(강아지|강쥐|댕댕|멍멍|반려견|퍼피|시츄|포메|푸들|말티즈|치와와|코기|리트리버|진돗개|비숑|스피츠|테리어|믹스견)/.test(t)) return 'dog';
+    return '';
+  }
+
+  function petTagsFromText(text) {
+    const t = String(text || '');
+    const tags = [];
+    if (/검|까만|까망|흑/.test(t)) tags.push('검은');
+    if (/하얀|하양|흰|백/.test(t)) tags.push('하얀');
+    if (/회색|쥐색/.test(t)) tags.push('회색');
+    if (/갈색|밤색|초코/.test(t)) tags.push('갈색');
+    if (/주황|귤|살구/.test(t)) tags.push('주황');
+    if (/노란|노랑|치즈/.test(t)) tags.push('노란');
+    if (/얼룩|점박|무늬|삼색/.test(t)) tags.push('얼룩');
+    if (/동글|뚱뚱|몽글/.test(t)) tags.push('동글');
+    if (/복슬|털복|복실|폭신/.test(t)) tags.push('복슬');
+    if (/날렵|날씬|빠른/.test(t)) tags.push('날렵');
+    if (/귀엽|사랑/.test(t)) tags.push('귀여운');
+    if (/밝|환한|반짝/.test(t)) tags.push('밝은');
+    if (/조용|차분|순한|순둥/.test(t)) tags.push('조용한');
+    if (/활발|신나|장난/.test(t)) tags.push('활발한');
+    return tags;
+  }
+
+  function buildPetNameCandidates(data, kind, hintTextValue, photo, offset = 0) {
+    const list = data.pet || [];
+    const tags = Array.from(new Set([...(photo && photo.tags ? photo.tags : []), ...petTagsFromText(hintTextValue)]));
+    const scored = list.map((item, order) => {
+      let score = 0;
+      if (kind === 'cat' || kind === 'dog') {
+        if (item.kind === kind) score += 4;
+        else if (item.kind === 'both') score += 1;
+        else score -= 10;
+      } else if (kind === 'other') {
+        score += 0;
+      }
+      (item.tags || []).forEach((tag) => { if (tags.includes(tag)) score += 3; });
+      return { item, order, score };
+    }).filter((x) => x.score >= 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order);
+    if (!scored.length) return [];
+    const start = ((offset % scored.length) + scored.length) % scored.length;
+    return Array.from({ length: Math.min(4, scored.length) }, (_, i) => scored[(start + i) % scored.length].item);
+  }
+
+  function buildPetDirectReply({ kind, photo, candidates }) {
+    if (!candidates.length) return '';
+    const shown = candidates.slice(0, 3);
+    const kindLabel = kind === 'cat' ? '고양이' : kind === 'dog' ? '강아지' : '반려동물';
+    const photoPart = photo && photo.label ? `사진 속 아이는 ${photo.label}이네요. ` : '';
+    const list = shown.map((c) => `${c.name}(${c.mood})`).join(', ');
+    const last = shown[shown.length - 1].name;
+    return `${photoPart}${kindLabel} 이름은 성씨나 한자, 수리 없이 부르기 좋고 느낌이 잘 맞는 쪽으로 골라 봤어요. ${list}${hasBatchim(last) ? '을' : '를'} 추천해요. 마음에 드는 이름이 있으세요?`;
   }
 
   function buildPureNameCandidates(data, ctx, offset = 0) {
@@ -4503,8 +4843,29 @@
     const profile = readStoredProfile();
     const recentUserText = history.filter((m) => m.role === 'user').map((m) => m.content).slice(-6).join(' ');
     const hintText = `${recentUserText} ${text}`;
+    const petInText = PET_SUBJECT_RE.test(text);
+    const humanInText = HUMAN_BABY_RE.test(text);
+    const wantsPet = petInText || (namingSubject === 'pet' && !humanInText) || (PET_SUBJECT_RE.test(recentUserText) && !humanInText);
+    if (wantsPet) namingSubject = 'pet';
+    else if (humanInText && !petInText) namingSubject = '';
+    const isBabyRequest = /(아기|딸|아들|여아|남아|신생아|출생)/.test(hintText);
+    /* 통화 전에 적어 둔 현재 이름은 개명(본인) 상담일 때만 성씨·현재 이름으로 쓴다. 아기·반려동물 이름에는 쓰지 않는다 */
+    if (!wantsPet && !isBabyRequest && namingCurrentFullName && (!namingSurname || namingSurname === parsePrepName(namingCurrentFullName).surname)) {
+      const parsedPrep = parsePrepName(namingCurrentFullName);
+      if (parsedPrep.surname) {
+        namingSurname = parsedPrep.surname;
+        if (namingCurrentHanja) {
+          const firstHanja = Array.from(namingCurrentHanja)[0] || '';
+          if ((SURNAME_HANJA[namingSurname] || []).includes(firstHanja)) namingClanHanja = firstHanja;
+        }
+      }
+    }
     const hints = MEANING_HINTS.filter(([when]) => when.test(hintText));
     const avoid = Array.from(new Set(Array.from(hintText.matchAll(/['"‘“]([가-힣])['"’”]|([가-힣])\s*(?:자는|글자는|자를|자\s*(?:빼고|피하|싫))/g)).map((m) => m[1] || m[2])));
+    /* 개명 상담이면 통화 전에 적어 둔 현재 이름과 같은 글자는 피한다 */
+    if (!wantsPet && !isBabyRequest && namingCurrentName) {
+      Array.from(namingCurrentName).forEach((syllable) => { if (syllable && !avoid.includes(syllable)) avoid.push(syllable); });
+    }
     const ctx = {
       hints,
       avoid,
@@ -4526,23 +4887,46 @@
     const feelingAnswer = Boolean(namingSurname) && namingRecommendedFor !== namingSurname
       && (hints.length > 0 || (assistantAskedNaming && (agreesToNaming || text.length <= 25)));
     const wantsPlainRecommendation = wantsPlain && /(추천|지어|골라|뽑아|작명|해\s*주|해\s*줘|보여\s*주|후보|다른|또|더)/.test(text);
-    const wantsRecommendation = RECOMMEND_TEXT_RE.test(text)
-      || (wantsPure && /(이름|추천|지어|해\s*주|해\s*줘)/.test(text))
-      || wantsPlainRecommendation
-      || feelingAnswer
-      || pendingRecommendation;
-    const filterKey = [namingSurname, namingClanHanja, needed.join(','), ctx.gender, ctx.ageBand, avoid.join(','), hints.map(([when]) => when.source).join(','), wantsPure, wantsPlain].join('|');
+    const petWantsRecommendation = wantsPet && /(이름|추천|지어|지워|골라|뽑아|주려|주세요|해\s*주|해\s*줘|보여\s*주|후보|다른|또|더|아무거나|알아서)/.test(text);
+    const wantsRecommendation = wantsPet
+      ? petWantsRecommendation
+      : (RECOMMEND_TEXT_RE.test(text)
+        || (wantsPure && /(이름|추천|지어|해\s*주|해\s*줘)/.test(text))
+        || wantsPlainRecommendation
+        || feelingAnswer
+        || pendingRecommendation);
+    const subjectKey = wantsPet ? 'pet' : namingSurname;
+    const petKind = wantsPet
+      ? (detectPetKind(text) || detectPetKind(recentUserText) || (prepPetPhoto && prepPetPhoto.kind) || prepPetKind || '')
+      : '';
+    const petPhoto = wantsPet ? prepPetPhoto : null;
+    const filterKey = [subjectKey, namingClanHanja, needed.join(','), ctx.gender, ctx.ageBand, avoid.join(','), hints.map(([when]) => when.source).join(','), wantsPure, wantsPlain, petKind, petPhoto ? petPhoto.tags.join(',') : ''].join('|');
     if (filterKey !== namingFilterKey) {
       namingFilterKey = filterKey;
       namingOffset = 0;
     }
-    if (wantsRecommendation && namingRecommendedFor === namingSurname && /(다른|또|더|새로운|새\s|추가|다시|여러|많이)/.test(text)) {
+    if (wantsRecommendation && namingRecommendedFor === subjectKey && /(다른|또|더|새로운|새\s|추가|다시|여러|많이)/.test(text)) {
       namingOffset += 3;
     }
 
     let candidateSection = '';
     const bottom = [];
-    if (!namingSurname) {
+    if (wantsPet) {
+      const petCandidates = buildPetNameCandidates(data, petKind, hintText, petPhoto, namingOffset);
+      if (petWantsRecommendation && petCandidates.length) {
+        namingDirectReply = buildPetDirectReply({ kind: petKind, photo: petPhoto, candidates: petCandidates });
+        if (namingDirectReply) namingRecommendedFor = 'pet';
+      }
+      const kindLabel = petKind === 'cat' ? '고양이' : petKind === 'dog' ? '강아지' : '반려동물';
+      const petInfo = [`- 반려동물(${kindLabel}) 이름 상담이다. 사람 이름과 달리 성씨·한자·사주·81수리를 묻거나 풀이하지 않는다.`];
+      if (petPhoto && petPhoto.label) petInfo.push(`- 사진에서 읽은 겉모습: ${petPhoto.label} (기기 안에서만 봄, 저장 안 함).`);
+      if (petCandidates.length) petInfo.push(`- 반려동물 후보: ${petCandidates.map((c) => `${c.name}(${c.mood})`).join(', ')}`);
+      petInfo.push(`- 추천 요청 여부: ${petWantsRecommendation ? '예' : '아니오'}`);
+      candidateSection = `\n[이름 후보 — 반려동물]\n${petInfo.join('\n')}`;
+      lines.push('- 반려동물 이름 상담이다. 성씨를 묻지 않는다.');
+      bottom.push('반려동물 이름이면 성씨·한자·사주·81수리를 묻거나 풀이하지 말고 위 반려동물 후보 중에서만 고른다.');
+      bottom.push('반려동물 이름은 부르기 좋고 느낌이 잘 맞는 쪽으로 2~3개 고르고, 후보에 없는 이름을 지어내지 마라.');
+    } else if (!namingSurname) {
       lines.push('- 성씨가 아직 확인되지 않았다. 성씨를 먼저 한 번 묻고, 성씨를 확인하기 전에는 어떤 이름 후보도 추천하지 마라.');
       bottom.push('성씨가 확인되지 않았으면 이름 후보를 만들거나 제안하지 말고, 성씨가 어떻게 되는지 한 번만 묻는다.');
       bottom.push('손님이 한 말을 받아쓴 문장(예: "임시역 풍천 임시")을 그대로 되읊지 말고, 성씨처럼 들려도 네가 성씨를 추측해 확정하지 마라.');
@@ -4552,12 +4936,14 @@
       if (wantsRecommendation) {
         namingDirectReply = buildNamingDirectReply({
           surname: namingSurname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset: namingOffset,
+          currentName: isBabyRequest ? '' : namingCurrentFullName, currentHanja: isBabyRequest ? '' : namingCurrentHanja,
         });
-        if (namingDirectReply) namingRecommendedFor = namingSurname;
+        if (namingDirectReply) namingRecommendedFor = subjectKey;
       } else if (mentionedPlain && !wantsPure) {
         namingDirectReply = buildPlainNameMentionReply(mentionedPlain);
       }
       const candidateInfo = [];
+      if (!isBabyRequest && namingCurrentFullName) candidateInfo.push(`- 손님이 통화 전에 적어 둔 현재 이름: ${namingCurrentFullName}${namingCurrentHanja ? `(${namingCurrentHanja})` : ''}. 개명 상담이면 현재 이름의 한자·뜻을 짚고 같은 글자는 피해 추천한다.`);
       if (namingClan) candidateInfo.push(`- 손님이 말한 본관: ${namingClan} ${namingSurname}씨 → 성씨 한자는 ${primary ? primary.hanja : namingClanHanja} 기준. 다른 본관이면 성씨 한자와 사격·수리가 달라진다.`);
       candidateInfo.push(`- 성씨: ${namingSurname}(${primary ? primary.hanja : '한자 미상'}, ${primary ? primary.strokes : '?'}획, 자원오행 ${primary ? primary.element : '미정'}).`);
       if (alternates.length) {
@@ -6243,6 +6629,7 @@
   }
 
   function init() {
+    initJakmyeongPrep();
     mountPortraits();
     mountPhotoRigs();
     bindEvents();
