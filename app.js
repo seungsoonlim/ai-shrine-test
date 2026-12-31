@@ -513,6 +513,7 @@
   let petPersonality = '';
   let petVibe = '';
   let petStory = '';
+  let petGeneratedNames = []; // 사연 속 낱말로 상황에 맞게 만든 이름(이번 통화에서만)
   const JK_PREP_KEY = 'ai-shrine:jakmyeong-prep';
 
   let activeController = null;
@@ -3168,6 +3169,7 @@
     petPersonality = '';
     petVibe = '';
     petStory = '';
+    petGeneratedNames = [];
     hideQuickReplies();
     namingDirectReply = '';
     namingRecommendedFor = '';
@@ -3326,6 +3328,7 @@
     petPersonality = '';
     petVibe = '';
     petStory = '';
+    petGeneratedNames = [];
     hideQuickReplies();
     namingDirectReply = '';
     namingRecommendedFor = '';
@@ -4864,13 +4867,46 @@
     return tags;
   }
 
+  function petStoryRoots(story) {
+    const stop = /^(없어요|싫어요|좋아요|같이|부르기|좋게|느낌|우리|아이|이름|사연|다른|느낌|같은)$/;
+    return String(story || '').split(/[\s,.!?~"]+/)
+      .map((w) => w.replace(/(처럼|같이|답게|스럽게|롭게|하게|하고|해요|이요|요)$/g, ''))
+      .filter((w) => /^[가-힣]{2,3}$/.test(w) && !stop.test(w))
+      .filter((w, i, arr) => arr.indexOf(w) === i)
+      .slice(0, 6);
+  }
+
+  function refreshPetGeneratedNames(data) {
+    const story = String(petStory || '').trim();
+    if (!story || story === '없어요') {
+      petGeneratedNames = [];
+      return;
+    }
+    const existing = new Set((data.pet || []).map((x) => x.name));
+    const out = [];
+    petStoryRoots(story).forEach((root) => {
+      const lastCode = root.charCodeAt(root.length - 1) - 0xac00;
+      const hasBatchim = lastCode >= 0 && lastCode <= 11171 && lastCode % 28 !== 0;
+      const variants = [root];
+      if (hasBatchim && root.length === 2) variants.push(`${root}이`);
+      else if (!hasBatchim && root.length === 2) variants.push(`${root}야`);
+      variants.forEach((name) => {
+        if (!/^[가-힣]{2,3}$/.test(name) || existing.has(name)) return;
+        existing.add(name);
+        out.push({ name, kind: 'both', mood: `"${story.slice(0, 16)}" 사연에서 나온 이름`, tags: [], styles: [], generated: true });
+      });
+    });
+    petGeneratedNames = out.slice(0, 12);
+  }
+
   function buildPetNameCandidates(data, kind, hintTextValue, photo, offset = 0) {
-    const list = data.pet || [];
+    refreshPetGeneratedNames(data);
+    const list = (data.pet || []).concat(petGeneratedNames);
     const photoTags = photo && photo.tags ? photo.tags : [];
     const textTags = petTagsFromText(hintTextValue).filter((tag) => !photoTags.includes(tag));
     const answerTags = petMatchTags(petPersonality, petVibe);
     const story = String(petStory || '');
-    const storyWords = story.split(/[\s,.!?~]+/).filter((w) => w.length >= 2 && !/^(없어요|싫어요|좋아요|같이|부르기|좋게|느낌)$/.test(w)).slice(0, 4);
+    const storyWords = petStoryRoots(story);
     const scored = list.map((item, order) => {
       let score = 0;
       if (kind === 'cat' || kind === 'dog') {
@@ -4923,8 +4959,8 @@
       else if (colorTag) reasons.push(`사진의 ${colorTag} 털`);
     }
     const story = String(petStory || '').trim();
-    const storyWords = story.split(/[\s,.!?~]+/).filter((w) => w.length >= 2 && !/^(없어요|싫어요|좋아요|같이|부르기|좋게|느낌)$/.test(w));
-    if (story && storyWords.some((w) => item.name.includes(w) || item.mood.includes(w))) {
+    const storyWords = petStoryRoots(story);
+    if (story && (item.generated || storyWords.some((w) => item.name.includes(w) || item.mood.includes(w)))) {
       reasons.push(`"${story.slice(0, 18)}" 사연`);
     }
     if (petPersonality && petMatchTags(petPersonality, '').some((t) => tags.includes(t) || styles.includes(t))) reasons.push(`${petPersonality} 성격`);
