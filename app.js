@@ -4172,6 +4172,7 @@
         });
         if (item.g === 'u') score += 1.5;
         else if (ctx.gender && item.g === ctx.gender) score += 3;
+        if (typeof item.pop === 'number') score += item.pop;
         if (ctx.ageBand === 'older') score += item.era === 'classic' ? 3.5 : item.era === 'any' ? 2 : -1.5;
         else if (ctx.ageBand === 'young') score += item.era === 'modern' ? 3.5 : item.era === 'any' ? 2 : -2;
         grids.forEach((g) => {
@@ -4199,7 +4200,15 @@
     const byName = new Map();
     scored.sort((a, b) => b.score - a.score);
     scored.forEach((c) => { if (!byName.has(c.name)) byName.set(c.name, c); });
-    const ranked = Array.from(byName.values());
+    const ranked = [];
+    const seenNames = new Set();
+    Array.from(byName.values()).forEach((c) => {
+      /* 미소·소미처럼 글자 순서만 바꾼 이름은 앞에 나온 쪽만 남긴다 */
+      const reverse = c.name[1] + c.name[0];
+      if (reverse !== c.name && seenNames.has(reverse)) return;
+      seenNames.add(c.name);
+      ranked.push(c);
+    });
     const start = ranked.length ? ((offset % ranked.length) + ranked.length) % ranked.length : 0;
     const candidates = ranked.slice(start, start + 3);
     if (candidates.length < 3 && ranked.length > candidates.length) {
