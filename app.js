@@ -364,6 +364,7 @@
   const gwanSkipBtn = $('btn-gwan-skip');
   const gwanCloseBtn = $('btn-gwan-close');
   const endBtn = $('btn-end');
+  const callTimerEl = $('call-timer');
   const statusText = $('status-text');
   const captions = $('captions');
   const captionSpeakerName = $('caption-speaker-name');
@@ -461,6 +462,9 @@
   let callActive = false;
   let callToken = 0;
   let callSessionId = ''; // 대화록에서 한 통화를 묶는 표시
+  let callStartedAt = 0; // 통화 시작 시각(ms). 경과 시간 표시·기록에 쓴다
+  let callTimerId = null;
+  let callElapsedSec = 0;
 
   let history = []; // 통화 중에만 유지하는 대화 내역
   let historySummary = ''; // 내역에서 밀려난 앞부분의 한 줄 요약
@@ -3134,6 +3138,38 @@
     clearTransientHint();
   }
 
+  function formatCallDuration(totalSec) {
+    const total = Math.max(0, Math.floor(Number(totalSec) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const mm = String(minutes).padStart(2, '0');
+    const ss = String(seconds).padStart(2, '0');
+    return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
+  function updateCallTimer() {
+    if (!callStartedAt) return;
+    callElapsedSec = Math.max(0, Math.floor((Date.now() - callStartedAt) / 1000));
+    if (callTimerEl) callTimerEl.textContent = formatCallDuration(callElapsedSec);
+  }
+
+  function startCallTimer() {
+    stopCallTimer();
+    callStartedAt = Date.now();
+    callElapsedSec = 0;
+    if (callTimerEl) callTimerEl.textContent = '00:00';
+    callTimerId = window.setInterval(updateCallTimer, 1000);
+  }
+
+  function stopCallTimer() {
+    if (callTimerId) {
+      window.clearInterval(callTimerId);
+      callTimerId = null;
+    }
+    callStartedAt = 0;
+  }
+
   function startCall() {
     if (callActive) return;
 
@@ -3144,6 +3180,7 @@
     callToken += 1;
     const token = callToken;
     callSessionId = new Date().toISOString();
+    startCallTimer();
 
     abortActiveRequest();
     abortActiveRecognition();
@@ -3187,6 +3224,11 @@
 
   function endCall() {
     if (!callActive) return;
+
+    updateCallTimer();
+    const durationSec = callElapsedSec;
+    stopCallTimer();
+    if (callSessionId && durationSec > 0) markSessionDuration(callSessionId, durationSec);
 
     /* 공개 페이지에는 기록을 맡길 서버가 없다: 통화를 마치면 이번 통화 대화록을 자동으로 내려받는다.
        로컬 서버(localhost)는 매 답변을 프로젝트 폴더 파일에 저장하므로 중복으로 받지 않는다 */
@@ -4982,13 +5024,31 @@
     syncConversationLogHint();
   }
 
+  /* 통화를 마칠 때 그 통화의 기록 모두에 통화 시간(초)을 붙인다. 대화록·분석에서 비용 계산의 기초로 쓴다 */
+  function markSessionDuration(sessionId, durationSec) {
+    try {
+      const list = readConversationLog();
+      let changed = false;
+      list.forEach((entry) => {
+        if (entry.session === sessionId) {
+          entry.durationSec = durationSec;
+          changed = true;
+        }
+      });
+      if (changed) window.localStorage.setItem(CONVERSATION_LOG_KEY, JSON.stringify(list));
+    } catch (error) {
+      /* 저장 실패해도 통화 종료는 계속한다 */
+    }
+  }
+
   function formatConversationLog(list) {
     const lines = [];
     let lastSession = null;
     list.forEach((entry) => {
       if (entry.session && entry.session !== lastSession) {
         lastSession = entry.session;
-        lines.push(`===== 통화 ${formatLogTime(entry.session)} =====`);
+        const durationNote = Number(entry.durationSec) > 0 ? ` (통화 ${formatCallDuration(entry.durationSec)})` : '';
+        lines.push(`===== 통화 ${formatLogTime(entry.session)}${durationNote} =====`);
       }
       lines.push(`[${formatLogTime(entry.at)}] 나: ${entry.user || ''}`);
       if (entry.answer) lines.push(`${entry.character || '선녀보살'}: ${entry.answer}`);

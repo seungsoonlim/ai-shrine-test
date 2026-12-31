@@ -2620,40 +2620,24 @@ select.profile-input:disabled {
   flex: 0 0 auto;
 }
 
-/* 통화 중에도 그림을 바꿀 수 있는 작은 버튼 */
-.btn-look {
-  display: grid;
-  place-items: center;
+/* 통화 경과 시간: 통화 중 비용 감각을 잡을 수 있게 상단에 작게 보여 준다 */
+.call-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+  min-width: 58px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
   border: 1px solid rgba(247, 244, 239, 0.14);
-  background: var(--night-800);
-  color: var(--paper-50);
-  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease,
-    transform 0.15s ease;
-}
-
-.btn-look .icon {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.6;
-}
-
-.btn-look:hover {
-  border-color: rgba(247, 244, 239, 0.36);
-  background: var(--night-700);
-  color: var(--paper-50);
-}
-
-.btn-look:active {
-  transform: scale(0.95);
-}
-
-.btn-look[data-state="ink"] {
-  color: var(--paper-50);
-  border-color: rgba(247, 244, 239, 0.42);
+  background: rgba(247, 244, 239, 0.04);
+  color: var(--paper-100);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 .btn-end .icon {
