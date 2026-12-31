@@ -4256,7 +4256,7 @@
     [/어진|착한|선한|덕|인자/, /어질|착할|선할|덕|인자|베풀/],
     [/강한|굳센|용기|씩씩|힘/, /굳셀|강할|힘쓸|용기|씩씩|이룰|빼어날/],
     [/편안|평안|평화|안정/, /편안|평안|편할|뜰|정할/],
-    [/재물|돈|복|부자|풍요|넉넉/, /복|재물|재주|넉넉|풍성|풍채|富|裕|源/],
+    [/재물|돈|복(?=[이가을은도만받줄])|부자|풍요|넉넉/, /복|재물|재주|넉넉|풍성|풍채|富|裕|源/],
     [/성공|출세|명예|높은|높게/, /이룰|성공|출세|높을|빼어날|뛰어날|클|상서|영화/],
     [/건강|장수|오래|튼튼/, /건강|튼튼|굳셀|오래|장수|길|영/],
     [/아름|예쁜|곱|우아/, /아름|고울|예쁠|우아|곱|상서|빛/],
@@ -4273,6 +4273,8 @@
 
   const PURE_NAME_RE = /(순우리말|순한글|한글\s*이름|한글로\s*(?:만|지|해))/;
   const PET_SUBJECT_RE = /(고양이|고양|냥이|냥냥|반려동물|반려견|반려묘|애완|강아지|강쥐|댕댕|멍멍|토끼|햄스터|앵무|물고기|거북이|고슴도치)/;
+  /* 추천 뒤 "다른 이름/별로/흔해/반복" 같은 반응이면 같은 후보를 다시 읽지 않고 다음 묶음으로 넘긴다 */
+  const NEXT_NAME_RE = /(다른|다르|또|더|새로운|새\s|추가|다시|여러|많이|별로|흔하|식상|싫|말고|빼고|새로|반복|같은\s*(?:이름|말|거)|그\s*이름|이\s*이름|아니|말도\s*안)/;
   const HUMAN_BABY_RE = /(아기|신생아|딸|아들|여아|남아|출생|사람|본명|개명|학생|아이)/;
   const PLAIN_NAME_RE = /(한자\s*없이|한자\s*없는|한자\s*없|한자\s*안\s*쓰|외래|외국|영어\s*이름|기독교|세례명|국제\s*결혼|(?:^|[^가-힣])이든)/;
   const RECOMMEND_TEXT_RE = /(작명|지어|추천|골라|뽑아|좋은\s*(?:이름|걸|거|것)|예쁜\s*(?:이름|걸)|멋진\s*(?:이름|걸)|아무거나|알아서|해\s*주|해\s*줘|해\s*봐|보여\s*주|후보|개명\s*(?:할|하고|좀|을)|이름\s*(?:좀|을|이|도)?\s*(?:봐|보|주|정해|지어|추천))/;
@@ -4753,17 +4755,19 @@
 
   function buildPetNameCandidates(data, kind, hintTextValue, photo, offset = 0) {
     const list = data.pet || [];
-    const tags = Array.from(new Set([...(photo && photo.tags ? photo.tags : []), ...petTagsFromText(hintTextValue)]));
+    const photoTags = photo && photo.tags ? photo.tags : [];
+    const textTags = petTagsFromText(hintTextValue).filter((tag) => !photoTags.includes(tag));
     const scored = list.map((item, order) => {
       let score = 0;
       if (kind === 'cat' || kind === 'dog') {
-        if (item.kind === kind) score += 4;
+        if (item.kind === kind) score += 2;
         else if (item.kind === 'both') score += 1;
         else score -= 10;
-      } else if (kind === 'other') {
-        score += 0;
       }
-      (item.tags || []).forEach((tag) => { if (tags.includes(tag)) score += 3; });
+      const tags = item.tags || [];
+      /* 사진에서 읽은 털색·무늬를 가장 먼저, 말로 말한 느낌은 그다음으로 본다 */
+      photoTags.forEach((tag) => { if (tags.includes(tag)) score += 6; });
+      textTags.forEach((tag) => { if (tags.includes(tag)) score += 4; });
       return { item, order, score };
     }).filter((x) => x.score >= 0)
       .sort((a, b) => b.score - a.score || a.order - b.order);
@@ -4772,14 +4776,18 @@
     return Array.from({ length: Math.min(4, scored.length) }, (_, i) => scored[(start + i) % scored.length].item);
   }
 
-  function buildPetDirectReply({ kind, photo, candidates }) {
+  function buildPetDirectReply({ kind, photo, candidates, offset = 0 }) {
     if (!candidates.length) return '';
     const shown = candidates.slice(0, 3);
     const kindLabel = kind === 'cat' ? '고양이' : kind === 'dog' ? '강아지' : '반려동물';
-    const photoPart = photo && photo.label ? `사진 속 아이는 ${photo.label}이네요. ` : '';
+    const first = offset === 0;
+    const photoPart = first && photo && photo.label ? `사진 속 아이는 ${photo.label}이네요. ` : '';
+    const lead = first
+      ? `${kindLabel} 이름은 성씨나 한자, 수리 없이 부르기 좋고 느낌이 잘 맞는 쪽으로 골라 봤어요.`
+      : `${kindLabel} 이름을 다른 느낌으로 더 골라 봤어요.`;
     const list = shown.map((c) => `${c.name}(${c.mood})`).join(', ');
     const last = shown[shown.length - 1].name;
-    return `${photoPart}${kindLabel} 이름은 성씨나 한자, 수리 없이 부르기 좋고 느낌이 잘 맞는 쪽으로 골라 봤어요. ${list}${hasBatchim(last) ? '을' : '를'} 추천해요. 마음에 드는 이름이 있으세요?`;
+    return `${photoPart}${lead} ${list}${hasBatchim(last) ? '을' : '를'} 추천해요. 마음에 드는 이름이 있으세요?`;
   }
 
   function buildPureNameCandidates(data, ctx, offset = 0) {
@@ -4925,14 +4933,16 @@
     const feelingAnswer = Boolean(namingSurname) && namingRecommendedFor !== namingSurname
       && (hints.length > 0 || (assistantAskedNaming && (agreesToNaming || text.length <= 25)));
     const wantsPlainRecommendation = wantsPlain && /(추천|지어|골라|뽑아|작명|해\s*주|해\s*줘|보여\s*주|후보|다른|또|더)/.test(text);
-    const petWantsRecommendation = wantsPet && /(이름|추천|지어|지워|골라|뽑아|주려|주세요|해\s*주|해\s*줘|보여\s*주|후보|다른|또|더|아무거나|알아서)/.test(text);
+    const petWantsRecommendation = wantsPet && (/(이름|추천|지어|지워|골라|뽑아|주려|주세요|해\s*주|해\s*줘|보여\s*주|후보|아무거나|알아서)/.test(text)
+      || (namingRecommendedFor === 'pet' && NEXT_NAME_RE.test(text)));
     const wantsRecommendation = wantsPet
       ? petWantsRecommendation
       : (RECOMMEND_TEXT_RE.test(text)
         || (wantsPure && /(이름|추천|지어|해\s*주|해\s*줘)/.test(text))
         || wantsPlainRecommendation
         || feelingAnswer
-        || pendingRecommendation);
+        || pendingRecommendation
+        || (Boolean(namingSurname) && namingRecommendedFor === namingSurname && NEXT_NAME_RE.test(text)));
     const subjectKey = wantsPet ? 'pet' : namingSurname;
     const petKind = wantsPet
       ? (detectPetKind(text) || detectPetKind(recentUserText) || (prepPetPhoto && prepPetPhoto.kind) || prepPetKind || '')
@@ -4943,7 +4953,7 @@
       namingFilterKey = filterKey;
       namingOffset = 0;
     }
-    if (wantsRecommendation && namingRecommendedFor === subjectKey && /(다른|또|더|새로운|새\s|추가|다시|여러|많이)/.test(text)) {
+    if (wantsRecommendation && namingRecommendedFor === subjectKey && NEXT_NAME_RE.test(text)) {
       namingOffset += 3;
     }
 
@@ -4952,7 +4962,7 @@
     if (wantsPet) {
       const petCandidates = buildPetNameCandidates(data, petKind, hintText, petPhoto, namingOffset);
       if (petWantsRecommendation && petCandidates.length) {
-        namingDirectReply = buildPetDirectReply({ kind: petKind, photo: petPhoto, candidates: petCandidates });
+        namingDirectReply = buildPetDirectReply({ kind: petKind, photo: petPhoto, candidates: petCandidates, offset: namingOffset });
         if (namingDirectReply) namingRecommendedFor = 'pet';
       }
       const kindLabel = petKind === 'cat' ? '고양이' : petKind === 'dog' ? '강아지' : '반려동물';
