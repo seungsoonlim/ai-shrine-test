@@ -5208,3 +5208,37 @@ select.profile-input:disabled {
   background: #fff;
   color: #30302e;
 }
+
+
+/* ── 통화 중 빠른 답변 칩: 작명 선생 질문에 말 대신 눌러서 답하기 ── */
+.quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0 4px;
+}
+.quick-replies[hidden] {
+  display: none;
+}
+.quick-reply {
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 244, 239, 0.28);
+  background: rgba(247, 244, 239, 0.1);
+  color: var(--paper-50);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  word-break: keep-all;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.quick-reply:hover {
+  background: rgba(247, 244, 239, 0.18);
+  border-color: rgba(247, 244, 239, 0.45);
+}
+.quick-reply:active {
+  transform: scale(0.97);
+}
