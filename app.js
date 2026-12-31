@@ -4891,7 +4891,7 @@
       if (hasBatchim && root.length === 2) variants.push(`${root}이`);
       else if (!hasBatchim && root.length === 2) variants.push(`${root}야`);
       variants.forEach((name) => {
-        if (!/^[가-힣]{2,4}$/.test(name) || existing.has(name)) return;
+        if (!/^[가-힣]{1,4}$/.test(name) || existing.has(name)) return;
         existing.add(name);
         out.push({ name, kind: 'both', mood: `"${story.slice(0, 16)}" 사연에서 나온 이름`, tags: [], styles: [], generated: true });
       });
@@ -4909,10 +4909,11 @@
     const storyWords = petStoryRoots(story);
     const scored = list.map((item, order) => {
       let score = 0;
-      /* 반려동물 이름은 기본 2음절, 길어야 3~4음절. 1음절은 쓰지 않는다 */
+      /* 반려동물 이름은 기본 2음절. 1음절(콩·밤)은 가끔, 길어야 3~4음절 */
       const nameLen = Array.from(item.name || '').length;
-      if (nameLen < 2 || nameLen > 4) return { item, order, score: -99 };
+      if (nameLen < 1 || nameLen > 4) return { item, order, score: -99 };
       if (nameLen === 2) score += 3;
+      else if (nameLen === 1) score -= 3;
       else if (nameLen === 4) score -= 1;
       if (kind === 'cat' || kind === 'dog') {
         if (item.kind === kind) score += 2;
