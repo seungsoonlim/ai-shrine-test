@@ -174,6 +174,14 @@ npm test       # naming/test-*.js 전체
   `stopListening`·`toggleListening`·`resayLastSpeech` 얇은 래퍼만 남기고, 바깥의 `activeRecognition` 검사는 `sttController.isListening()`으로 교체.
 - `app.js` 6817→6687줄, 기준선 6687. 테스트 `naming/test-stt-controller.js` 추가(가짜 인식기·host로 begin/결과/오류/echo/TTS 먼저 중단/토글/다시 말하기/무음 타이머/abort/stop 검사).
 
+## 열네 번째 추출(완료 — 화면 첫 조각, 입 모양 타임라인)
+
+- `modules/ui/mouth-timeline.js` — `buildMouthQueue(text)`(한글 중성·받침·문장부호·공백 → 입 파츠 이름·지속 시간·원문 위치),
+  `findMouthIndex(queue, charIndex)`(브라우저 음성 글자 경계에 맞는 위치), `mouthEntryAtRatio(queue, ratio)`(신경망 오디오 재생 비율에 맞는 입 모양).
+  상수 `VOWEL_MOUTH`·`LIP_ONSET`·`LIP_CODA`·`MOUTH_MS`도 함께 옮겼다.
+- app의 `buildMouthQueue`·입 모양 상수 정의를 지우고 모듈 호출로 바꿨다. `app.js` 6687→6641줄, 기준선 6641.
+  테스트 `naming/test-mouth-timeline.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
