@@ -3368,6 +3368,8 @@
     updateCallTimer();
     const durationSec = callElapsedSec;
     stopCallTimer();
+    /* 통화가 끝나면 실명·한자를 지우고 대화록 이름을 가린 뒤 내보내기·지난 통화 저장을 한다 */
+    forgetStoredRealName();
     if (callSessionId && durationSec > 0) markSessionDuration(callSessionId, durationSec);
 
     /* 공개 페이지에는 기록을 맡길 서버가 없다: 통화를 마치면 이번 통화 대화록을 자동으로 내려받는다.
@@ -3606,6 +3608,99 @@
       birthGenderSelect.value = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
     }
     renderProfileViews();
+  }
+
+  /* 통화가 끝나면 손님이 넣어 둔 실명·한자를 브라우저 저장소와 대화록에서 지운다.
+     생년월일·반려동물 종류 같은 나머지 정보는 그대로 둔다 */
+  function forgetStoredRealName() {
+    const tokens = new Set();
+    const addToken = (raw, minLen = 2) => {
+      const value = String(raw || '').replace(/\s+/g, ' ').trim();
+      if (!value) return;
+      if (value.length >= minLen) tokens.add(value);
+      const withoutNim = value.replace(/님$/, '').trim();
+      if (withoutNim.length >= minLen) tokens.add(withoutNim);
+      const parsed = parsePrepName(withoutNim);
+      if (parsed.given && parsed.given.length >= minLen) tokens.add(parsed.given);
+    };
+
+    const profile = readStoredProfile();
+    addToken(profile.name);
+    const prep = readJakmyeongPrep();
+    addToken(prep.name);
+    addToken(namingCurrentFullName);
+    addToken(namingCurrentName);
+    Array.from(String(prep.hanja || '')).forEach((ch) => {
+      if (/[\u4e00-\u9fff]/.test(ch)) tokens.add(ch);
+    });
+
+    const list = Array.from(tokens).sort((a, b) => b.length - a.length);
+    const scrub = (value) => {
+      if (typeof value !== 'string' || !value) return value;
+      return list.reduce((text, token) => text.split(token).join('○○'), value);
+    };
+
+    try {
+      /* 이름 칸 비우기 — 생년월일·종류 등 나머지는 유지 */
+      const rawProfile = window.localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (rawProfile) {
+        const next = Object.assign({}, JSON.parse(rawProfile), { name: '' });
+        window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
+      }
+      const rawPrep = window.localStorage.getItem(JK_PREP_KEY);
+      if (rawPrep) {
+        const next = Object.assign({}, JSON.parse(rawPrep), { name: '', hanja: '' });
+        window.localStorage.setItem(JK_PREP_KEY, JSON.stringify(next));
+      }
+      /* 대화록·지난 통화에 이미 남은 이름은 ○○로 가린다 */
+      const rawLog = window.localStorage.getItem(CONVERSATION_LOG_KEY);
+      if (rawLog && list.length) {
+        const log = JSON.parse(rawLog);
+        if (Array.isArray(log)) {
+          let changed = false;
+          log.forEach((entry) => {
+            if (!entry || typeof entry !== 'object') return;
+            ['user', 'answer', 'error'].forEach((key) => {
+              if (typeof entry[key] === 'string') {
+                const masked = scrub(entry[key]);
+                if (masked !== entry[key]) {
+                  entry[key] = masked;
+                  changed = true;
+                }
+              }
+            });
+          });
+          if (changed) window.localStorage.setItem(CONVERSATION_LOG_KEY, JSON.stringify(log));
+        }
+      }
+      const rawLast = window.localStorage.getItem(LAST_CALL_KEY);
+      if (rawLast && list.length) {
+        const last = JSON.parse(rawLast);
+        if (last && typeof last.topics === 'string') {
+          const masked = scrub(last.topics);
+          if (masked !== last.topics) {
+            window.localStorage.setItem(LAST_CALL_KEY, JSON.stringify(Object.assign({}, last, { topics: masked })));
+          }
+        }
+      }
+    } catch (error) {
+      /* 저장소를 못 읽어도 통화 종료는 계속한다 */
+    }
+
+    /* 화면 입력칸과 메모리 기록도 비운다 */
+    if (profileNameInput) profileNameInput.value = '';
+    if (jkNameInput) {
+      jkNameInput.value = '';
+      renderJakmyeongPrepHanja().catch(() => {});
+    }
+    if (Array.isArray(history)) {
+      history.forEach((m) => {
+        if (m && typeof m.content === 'string') m.content = scrub(m.content);
+      });
+    }
+    historySummary = '';
+    lastCallNote = '';
+    if (typeof renderProfileChip === 'function') renderProfileChip();
   }
 
   /* ───────────── 12.5 통화 전 관상(얼굴 한 장, 기기 안에서만·저장 안 함) ─────────────
