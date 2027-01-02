@@ -389,11 +389,6 @@
     mountSeonnyeoRig, createLayerFrom, mountJakmyeongRig, mountCallRig, mountPhotoRigs,
   } = rigMount;
 
-  /* 눈 깜빡임: 3~6초 사이 무작위 간격으로 120ms 동안 눈을 감는다 */
-  const BLINK_MS = Object.freeze({ min: 3000, max: 6000, hold: 120 });
-  /* 숨쉬기 주기(초) */
-  const BREATHE_SEC = Object.freeze({ min: 4, max: 6 });
-
   const reducedMotionQuery =
     typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -448,10 +443,6 @@
         /* 이미 멈춘 영상은 그대로 둔다 */
       }
     });
-  }
-
-  function randomBetween(min, max) {
-    return min + Math.random() * (max - min);
   }
 
   function setPhotoState(name, value) {
@@ -530,38 +521,24 @@
     mouthLoop.hideProp();
   }
 
-  /* ── 눈: 말할 때도 가만히 있을 때도 3~6초마다 한 번씩 깜빡인다 ── */
-
-  let blinkTimer = null;
-  let blinkOffTimer = null;
-
-  function scheduleBlink() {
-    if (blinkTimer !== null) window.clearTimeout(blinkTimer);
-    blinkTimer = window.setTimeout(() => {
-      blinkTimer = null;
-      setPhotoState('blink', 'true');
-      blinkOffTimer = window.setTimeout(() => {
-        blinkOffTimer = null;
-        setPhotoState('blink', 'false');
-        scheduleBlink();
-      }, BLINK_MS.hold);
-    }, randomBetween(BLINK_MS.min, BLINK_MS.max));
-  }
+  /* 눈 깜빡임·숨쉬기는 modules/ui/rig-idle.js에서 온다(MODULARITY.md) */
+  const { createRigIdle } = globalThis.AIShrineRigIdle;
+  const rigIdle = createRigIdle({
+    photoEls,
+    host: {
+      isReducedMotion: () => prefersReducedMotion(),
+      setPhotoState: (name, value) => setPhotoState(name, value),
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (id) => window.clearTimeout(id),
+    },
+  });
 
   function startBlinkLoop() {
-    if (prefersReducedMotion()) return;
-    if (blinkTimer !== null || blinkOffTimer !== null) return;
-    scheduleBlink();
+    rigIdle.startBlinkLoop();
   }
 
-  /* ── 숨쉬기: 초상화마다 4~6초 사이의 주기를 무작위로 준다 ── */
-
   function randomizeBreathing() {
-    photoEls.forEach((el) => {
-      const cycle = randomBetween(BREATHE_SEC.min, BREATHE_SEC.max);
-      el.style.setProperty('--breathe-duration', `${cycle.toFixed(2)}s`);
-      el.style.setProperty('--breathe-delay', `${(-cycle * Math.random()).toFixed(2)}s`);
-    });
+    rigIdle.randomizeBreathing();
   }
 
   /* 동작 클립·몸짓은 modules/ui/rig-motion.js에서 온다(MODULARITY.md) */

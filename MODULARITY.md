@@ -385,6 +385,14 @@ npm test       # naming/test-*.js 전체
 - app의 `LOOK_STORAGE_KEY`·`LOOK_PHOTO`·`LOOK_INK`·`look`·`normalizeLook`·`readStoredLook`·`applyLook`·`setLook`·`toggleLook` 구현을 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 4375→4355줄, 기준선 4355. 테스트 `naming/test-portrait-look.js` 추가(`npm test`에 포함).
 
+## 마흔세 번째 추출(완료 — 화면: 깜빡임·숨쉬기)
+
+- `modules/ui/rig-idle.js` — `BLINK_MS`·`BREATHE_SEC`·`randomBetween`과
+  `createRigIdle({ photoEls, host }).startBlinkLoop()/randomizeBreathing()/scheduleBlink()/stopBlinkLoop()`.
+  3~6초마다 120ms 눈 감기(가만히 있을 때도 계속), 초상화마다 4~6초 숨쉬기 주기·마이너스 지연, 움직임 줄이기면 깜빡이지 않음.
+- app의 `BLINK_MS`·`BREATHE_SEC`·`randomBetween`·`blinkTimer`·`blinkOffTimer`·`scheduleBlink`·`startBlinkLoop`·`randomizeBreathing` 구현을 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 4355→4332줄, 기준선 4332. 테스트 `naming/test-rig-idle.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
