@@ -451,6 +451,14 @@ npm test       # naming/test-*.js 전체
 - app의 `buildPureNameCandidates`·`buildPlainNameCandidates`·`buildPlainNameMentionReply` 구현과 `buildNamingDirectReply` 래퍼를 지우고 모듈에서 바로 꺼내 쓴다.
   `app.js` 3677→3622줄, 기준선 3622. `naming/test-naming-candidates.js`에 두 후보 함수·언급 답변 검사 추가, `naming-candidates.js?v=2`로 캐시 갱신.
 
+## 쉰두 번째 추출(완료 — 규칙: 관상 비율·요약)
+
+- `modules/rules/gwan.js` — 얼굴 점 표(`GWAN_P`·`GWAN_BROW`·`GWAN_EYE`)·특징 문구(`GWAN_FEATURES`)·얼굴형(`GWAN_TYPES`)과
+  `createGwanRules({ host }).gwanBandFor()/gwanFaceType()/gwanMeasure()/gwanSummaryFromRatios()`.
+  얼굴 점 좌표 → 비율 10가지(삼정·얼굴 세로가로·눈·코·입·턱·눈썹), 기준표 백분위로 높음/보통/낮음 → 얼굴형(목·화·토·금·수) → 한 문장 관상 요약(특징 2개까지).
+- app의 `GWAN_P`·`GWAN_BROW`·`GWAN_EYE`·`GWAN_FEATURES`·`GWAN_TYPES`·`gwanBandFor`·`gwanFaceType`·`gwanMeasure`·`gwanSummaryFromRatios` 구현을 지우고 이 모듈 래퍼로 바꿨다(기준표 `GWANSANG_NORMS`는 host 주입, `gwanNote`는 app 유지).
+  `app.js` 3622→3542줄, 기준선 3542. 테스트 `naming/test-gwan.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
