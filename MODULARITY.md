@@ -211,6 +211,13 @@ npm test       # naming/test-*.js 전체
 - app의 `openNameCardSheet`·`closeNameCardSheet`·`renderNameCardPicks` 구현을 지우고 이 컨트롤러 래퍼로 바꿨다.
   `app.js` 6521→6515줄, 기준선 6515. 테스트 `naming/test-name-card-sheet.js` 추가(`npm test`에 포함).
 
+## 열아홉 번째 추출(완료 — 화면: 이름 카드 캔버스)
+
+- `modules/ui/name-card-canvas.js` — `canvasRoundRect(ctx, ...)`·`drawWrappedText(ctx, ...)`(순수 그리기 도우미)와
+  `createNameCardRenderer({ canvas, getCard, getSummary, ImageCtor }).render()`(종이 바탕·테두리·사진/名 표식·이름·뜻·이유·꼬리말).
+- app의 `canvasRoundRect`·`drawWrappedText`·`renderNameCard` 구현을 지우고 렌더러 래퍼로 바꿨다(저장·공유 `saveNameCard`는 app에 유지).
+  `app.js` 6515→6406줄, 기준선 6406. 테스트 `naming/test-name-card-canvas.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
