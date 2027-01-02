@@ -378,6 +378,13 @@ npm test       # naming/test-*.js 전체
 - app의 `mouthTimer`·`propTimer`·`mouthSpeechText`·`mouthAudio`·`mouthAudioPending`·`mouthQueue`·`mouthQueueSource`·`mouthQueueIndex` 변수와 `ensureMouthQueue`·`syncMouthToChar`·`hideProp`·`showProp`·`resetMouthTimeline`·`stopMouthLoop`·`stepMouth`·`startMouthLoop` 구현을 지우고 이 모듈 래퍼·TTS 콜백(`setPart` 등)으로 바꿨다.
   `app.js` 4471→4375줄, 기준선 4375. 테스트 `naming/test-rig-mouth.js` 추가(`npm test`에 포함).
 
+## 마흔두 번째 추출(완료 — 화면: 그림 방식 전환)
+
+- `modules/ui/portrait-look.js` — `normalizeLook(value)`와 `createPortraitLook({ shell, toggles, storageKey, host }).read()/apply()/set()/toggle()/get()`.
+  저장된 그림 방식 읽기(실패 시 새 이미지), 셸 `data-look`·전환 버튼 라벨·선택 버튼 `aria-pressed`, 바꿀 때 저장.
+- app의 `LOOK_STORAGE_KEY`·`LOOK_PHOTO`·`LOOK_INK`·`look`·`normalizeLook`·`readStoredLook`·`applyLook`·`setLook`·`toggleLook` 구현을 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 4375→4355줄, 기준선 4355. 테스트 `naming/test-portrait-look.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

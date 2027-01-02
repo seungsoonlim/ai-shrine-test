@@ -393,9 +393,6 @@
   const BLINK_MS = Object.freeze({ min: 3000, max: 6000, hold: 120 });
   /* 숨쉬기 주기(초) */
   const BREATHE_SEC = Object.freeze({ min: 4, max: 6 });
-  const LOOK_STORAGE_KEY = 'aishindang.look';
-  const LOOK_PHOTO = 'photo';
-  const LOOK_INK = 'ink';
 
   const reducedMotionQuery =
     typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -463,49 +460,32 @@
     });
   }
 
-  /* ── 그림 방식: 새 이미지(사진) ↔ 옛 그림(SVG) ── */
-
-  let look = LOOK_PHOTO;
-
-  function normalizeLook(value) {
-    return value === LOOK_INK ? LOOK_INK : LOOK_PHOTO;
-  }
+  /* 그림 방식(사진 ↔ 옛 그림)은 modules/ui/portrait-look.js에서 온다(MODULARITY.md) */
+  const { createPortraitLook } = globalThis.AIShrinePortraitLook;
+  const portraitLook = createPortraitLook({
+    shell: appShell,
+    toggles: lookToggles,
+    storageKey: 'aishindang.look',
+    host: {
+      readStorage: (key) => window.localStorage.getItem(key),
+      writeStorage: (key, value) => window.localStorage.setItem(key, value),
+    },
+  });
 
   function readStoredLook() {
-    try {
-      return normalizeLook(window.localStorage.getItem(LOOK_STORAGE_KEY));
-    } catch (error) {
-      return LOOK_PHOTO; // 저장소를 못 쓰는 브라우저에서는 새 이미지로 시작한다
-    }
+    return portraitLook.read();
   }
 
   function applyLook(next) {
-    look = normalizeLook(next);
-    appShell.dataset.look = look;
-
-    lookToggles.forEach((btn) => {
-      const target = btn.dataset.lookBtn;
-      if (target === 'switch') {
-        const showingPhoto = look === LOOK_PHOTO;
-        btn.setAttribute('aria-label', showingPhoto ? '옛 그림으로 바꾸기' : '새 이미지로 바꾸기');
-        btn.dataset.state = look;
-      } else {
-        btn.setAttribute('aria-pressed', String(target === look));
-      }
-    });
+    portraitLook.apply(next);
   }
 
   function setLook(next) {
-    applyLook(next);
-    try {
-      window.localStorage.setItem(LOOK_STORAGE_KEY, look);
-    } catch (error) {
-      /* 저장하지 못해도 이번 통화 동안은 바꾼 그림으로 본다 */
-    }
+    portraitLook.set(next);
   }
 
   function toggleLook() {
-    setLook(look === LOOK_PHOTO ? LOOK_INK : LOOK_PHOTO);
+    portraitLook.toggle();
   }
 
   /* 입 모양 루프·소품 보여 주기는 modules/ui/rig-mouth.js에서 온다(MODULARITY.md) */
