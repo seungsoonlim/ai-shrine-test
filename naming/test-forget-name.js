@@ -45,11 +45,20 @@ const sandbox = {
   renderJakmyeongPrepHanja: async () => { counters.prepHanjaCalls += 1; },
   renderProfileChip: () => { counters.chipCalls += 1; },
 };
+const namingPrep = require(path.join(root, 'modules/rules/naming-prep.js'));
+sandbox.parsePrepName = namingPrep.parsePrepName;
+sandbox.readJakmyeongPrep = namingPrep.createPrepStore({
+  storageKey: 'ai-shrine:jakmyeong-prep',
+  host: {
+    getItem: (k) => sandbox.window.localStorage.getItem(k),
+    setItem: (k, v) => sandbox.window.localStorage.setItem(k, v),
+  },
+}).read;
 
 const keyConsts = ['PROFILE_STORAGE_KEY', 'JK_PREP_KEY', 'CONVERSATION_LOG_KEY', 'LAST_CALL_KEY']
   .map(extractConst)
   .join('\n');
-const fnNames = ['readStoredProfile', 'readJakmyeongPrep', 'parsePrepName', 'forgetStoredRealName'];
+const fnNames = ['readStoredProfile', 'forgetStoredRealName'];
 const runCode = `
 ${keyConsts}
 ${fnNames.map(extractFn).join('\n')}

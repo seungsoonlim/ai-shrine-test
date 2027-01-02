@@ -437,6 +437,13 @@ npm test       # naming/test-*.js 전체
 - app의 `todayColorInfo`·`colorNote` 구현을 지우고 이 모듈 래퍼로 바꿨다(만세력 라이브러리·오늘 입력·사주는 host 주입).
   `app.js` 3771→3706줄, 기준선 3706. 테스트 `naming/test-today-color.js` 추가(`npm test`에 포함).
 
+## 쉰 번째 추출(완료 — 규칙: 작명 준비 저장소·이름 해석)
+
+- `modules/rules/naming-prep.js` — `parsePrepName(raw)`(통화 전 이름을 성씨/이름으로), `hanjaOptionsForSyllable(...)`(성씨는 성씨 한자, 이름 음절은 자주 쓰는 한자 우선·획수 순·8개까지),
+  `createPrepStore({ storageKey, host }).read()/save(patch)`(이름·한자 8자 제한, 일부만 고치면 유지, 저장소 오류면 기본값).
+- app의 `readJakmyeongPrep`·`saveJakmyeongPrep`·`parsePrepName`·`hanjaOptionsForSyllable` 구현을 지우고 이 모듈 래퍼로 바꿨다(저장소 접근은 host 주입).
+  `app.js` 3706→3677줄, 기준선 3677. 테스트 `naming/test-naming-prep.js` 추가(`npm test`에 포함). `test-forget-name.js`는 모듈 함수를 샌드박스에 주입하도록 수정.
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

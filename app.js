@@ -2372,52 +2372,23 @@
   }
 
   /* ── 작명 통화 전 준비: 내 이름·한자(사진 아님), 반려동물 사진(기기 안에서만) ── */
+  /* 작명 준비 저장소·이름 해석은 modules/rules/naming-prep.js에서 온다(MODULARITY.md) */
+  const { parsePrepName, hanjaOptionsForSyllable, createPrepStore } = globalThis.AIShrineNamingPrep;
+  const jakmyeongPrepStore = createPrepStore({
+    storageKey: JK_PREP_KEY,
+    host: {
+      getItem: (key) => window.localStorage.getItem(key),
+      setItem: (key, value) => window.localStorage.setItem(key, value),
+    },
+  });
+
   function readJakmyeongPrep() {
-    try {
-      const raw = window.localStorage.getItem(JK_PREP_KEY);
-      const obj = raw ? JSON.parse(raw) : null;
-      if (!obj || typeof obj !== 'object') return { name: '', hanja: '', petKind: '' };
-      return { name: String(obj.name || '').slice(0, 8), hanja: String(obj.hanja || '').slice(0, 8), petKind: String(obj.petKind || '') };
-    } catch (error) {
-      return { name: '', hanja: '', petKind: '' };
-    }
+    return jakmyeongPrepStore.read();
   }
 
   function saveJakmyeongPrep(patch) {
-    const current = readJakmyeongPrep();
-    const next = Object.assign({}, current, patch);
-    try {
-      window.localStorage.setItem(JK_PREP_KEY, JSON.stringify(next));
-    } catch (error) {
-      /* 저장 못 해도 이번 화면 입력은 유지 */
-    }
+    jakmyeongPrepStore.save(patch);
   }
-
-  function parsePrepName(raw) {
-    const compact = String(raw || '').replace(/\s+/g, '');
-    if (!compact || !/^[가-힣]{2,4}$/.test(compact)) return { name: compact, surname: '', given: '', surnameFound: false };
-    const surname = Object.keys(SURNAME_HANJA).sort((a, b) => b.length - a.length)
-      .find((s) => compact.startsWith(s) && compact.length > s.length) || '';
-    return { name: compact, surname, given: surname ? compact.slice(surname.length) : compact, surnameFound: Boolean(surname) };
-  }
-
-  function hanjaOptionsForSyllable(syllable, hanjaMap, isSurname, surname, givenData) {
-    if (isSurname && surname && SURNAME_HANJA[surname]) {
-      return (SURNAME_HANJA[surname] || []).filter((ch) => hanjaMap[ch] && hanjaMap[ch].w && hanjaMap[ch].m);
-    }
-    /* 이름 목록에 자주 나오는 한자를 먼저 보여 준다(희귀 글자가 앞에 오지 않게) */
-    if (givenData && !givenData._hanjaPop) {
-      const pop = new Map();
-      (givenData.given || []).forEach((item) => (item.hanja || []).forEach((pair) => pair.forEach((ch) => pop.set(ch, (pop.get(ch) || 0) + 1))));
-      givenData._hanjaPop = pop;
-    }
-    const pop = (givenData && givenData._hanjaPop) || new Map();
-    const hits = Object.entries(hanjaMap).filter(([, e]) => Array.isArray(e.r) && e.r.includes(syllable)
-      && e.w && Array.isArray(e.m) && e.m.length && e.j);
-    hits.sort((a, b) => (pop.get(b[0]) || 0) - (pop.get(a[0]) || 0) || a[1].w - b[1].w);
-    return hits.slice(0, 8).map(([ch]) => ch);
-  }
-
 
   /* 반려동물 사진에서 대표 털색·무늬만 기기 안에서 읽는다(업로드·저장 안 함) */
   function analyzePetImage(img) {
