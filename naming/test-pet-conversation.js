@@ -264,7 +264,7 @@ async function simulateCall(utterances, { photo = null } = {}) {
   const requestReply = extractFn('requestReply');
   const greetingContinuation = extractFn('requestGreetingContinuation');
   check('startCall: pet 모드로 시작하면 beginPetConversation', /startCall\(options = \{\}\)[\s\S]*beginPetConversation\(\)/.test(src));
-  check('작명 시트: 고른 모드(pet/person)를 통화 시작에 넘김', src.includes("startCall({ namingMode: jkSheetMode === 'pet' ? 'pet' : 'person' })"));
+  check('작명 시트: 고른 모드(pet/person)를 통화 시작에 넘김', src.includes('startCall({ namingMode: mode })') && fs.readFileSync(path.join(root, 'modules/ui/jakmyeong-sheet.js'), 'utf8').includes("nextMode === 'pet' ? 'pet' : 'person'") && src.includes('createJakmyeongSheet'));
   check('startUserTurn: pet 통화에서는 받아쓰기 보정·성씨·본관을 읽지 않음', /if \(activeCharacterId === 'jakmyeong' && !isPetCall\(\)\) \{\s*\n\s*text = normalizeJakmyeongSpeech/.test(startUserTurn));
   check('requestReply: pet 통화에서는 사람 프로필·사람 프롬프트를 붙이지 않음', requestReply.includes("petCall ? '' : guestProfileNote()") && requestReply.includes('petCall ? JAKMYEONG_PET_PROMPT : getActiveCharacter().prompt'));
   check('requestGreetingContinuation: pet 통화면 사람 작명 이어말을 만들지 않음', greetingContinuation.includes("activeCharacterId === 'jakmyeong' && namingCallMode === 'pet'") && greetingContinuation.includes('return;'));

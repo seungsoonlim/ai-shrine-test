@@ -239,6 +239,13 @@ npm test       # naming/test-*.js 전체
 - app의 `sheetReturnFocus` 변수와 `openProfileSheet`·`closeProfileSheet` 구현을 지우고 모듈 래퍼로 바꿨다.
   `app.js` 6395→6388줄, 기준선 6388. 테스트 `naming/test-profile-sheet.js` 추가(`npm test`에 포함).
 
+## 스물세 번째 추출(완료 — 화면: 작명 시작 시트)
+
+- `modules/ui/jakmyeong-sheet.js` — `createJakmyeongSheet({ els, onStart }).open(mode)/close()/start()/getMode()`.
+  모드(사람/반려동물)에 따라 제목·안내·이름/반려동물 칸·전화 버튼 문구를 바꾸고, 시작 시 시트를 닫고 모드를 콜백으로 넘긴다.
+- app의 `jkSheetMode` 변수와 `openJkSheet`·`closeJkSheet`·`startJakmyeongFromSheet` 구현을 지우고 모듈 래퍼로 바꿨다.
+  `app.js` 6388→6390줄(설정 코드로 2줄 증가), 기준선 6390. 테스트 `naming/test-jakmyeong-sheet.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

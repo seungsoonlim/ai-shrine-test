@@ -4240,31 +4240,33 @@
     if (jkPetClear) jkPetClear.addEventListener('click', clearJakmyeongPetPhoto);
   }
 
-  let jkSheetMode = 'person';
+  /* 작명 시작 시트(사람/반려동물)는 modules/ui/jakmyeong-sheet.js에서 온다(MODULARITY.md) */
+  const { createJakmyeongSheet } = globalThis.AIShrineJakmyeongSheet;
+  const jakmyeongSheet = createJakmyeongSheet({
+    els: {
+      sheet: jkSheet,
+      title: jkSheetTitle,
+      lead: jkSheetLead,
+      go: jkSheetGo,
+      nameBlock: jkNameBlock,
+      petBlock: jkPetBlock,
+    },
+    onStart: (mode) => {
+      setActiveCharacter('jakmyeong');
+      startCall({ namingMode: mode });
+    },
+  });
 
   function openJkSheet(mode) {
-    if (!jkSheet) return;
-    jkSheetMode = mode === 'pet' ? 'pet' : 'person';
-    jkSheet.hidden = false;
-    if (jkSheetTitle) jkSheetTitle.textContent = jkSheetMode === 'pet' ? '반려동물 이름 짓기' : '이름 작명 전에';
-    if (jkSheetLead) {
-      jkSheetLead.textContent = jkSheetMode === 'pet'
-        ? '반려동물 사진을 넣으면 이 기기 안에서 털색·무늬만 보고 어울리는 이름을 골라요. 사진은 어디에도 저장하지 않아요. 종류·사진은 넣지 않아도 돼요.'
-        : '개명 상담이면 지금 이름을 미리 넣어 두면 작명 선생이 먼저 보고, 같은 글자는 피해 이름을 골라요. 한자는 몰라도 돼요.';
-    }
-    if (jkNameBlock) jkNameBlock.hidden = jkSheetMode !== 'person';
-    if (jkPetBlock) jkPetBlock.hidden = jkSheetMode !== 'pet';
-    if (jkSheetGo) jkSheetGo.textContent = jkSheetMode === 'pet' ? '반려동물 이름 지으러 전화' : '작명 선생에게 전화';
+    jakmyeongSheet.open(mode);
   }
 
   function closeJkSheet() {
-    if (jkSheet) jkSheet.hidden = true;
+    jakmyeongSheet.close();
   }
 
   function startJakmyeongFromSheet() {
-    closeJkSheet();
-    setActiveCharacter('jakmyeong');
-    startCall({ namingMode: jkSheetMode === 'pet' ? 'pet' : 'person' });
+    jakmyeongSheet.start();
   }
 
   function applyJakmyeongPrepToCall() {
