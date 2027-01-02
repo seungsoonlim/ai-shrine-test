@@ -5795,169 +5795,37 @@
     homeSajuUi.render(info);
   }
 
-  /* 내 사주 탭: 명식·일간·오행 막대·십신·대운·세운 */
+  /* 내 사주 탭 UI는 modules/ui/saju-tab.js에서 온다(MODULARITY.md) */
+  const { createSajuTab } = globalThis.AIShrineSajuTab;
+  const sajuTabUi = createSajuTab({
+    els: {
+      empty: sajuEmpty,
+      content: sajuContent,
+      emptyText: sajuEmptyText,
+      solar: sajuSolar,
+      pillars: sajuPillars,
+      pillarsNote: sajuPillarsNote,
+      animal: sajuAnimal,
+      day: sajuDay,
+      elements: sajuElements,
+      tenGods: sajuTenGods,
+      luck: sajuLuck,
+      year: sajuYear,
+    },
+    doc: document,
+    elementMeta: ELEMENT_META,
+    elementOrder: ELEMENT_ORDER,
+    parsePillars: (info) => parsePillars(info),
+    parseLuckTerms: (text) => parseLuckTerms(text),
+    currentLuckTerm: (terms) => currentLuckTerm(terms),
+    hasBirthDate: () => hasBirthDate(),
+    isSajuLibReady: () => Boolean(sajuLib),
+    getProfile: () => readStoredProfile(),
+    getNowYear: () => new Date().getFullYear(),
+  });
+
   function renderSajuTab(info) {
-    if (!sajuEmpty || !sajuContent) return;
-    if (!info) {
-      sajuEmpty.hidden = false;
-      sajuContent.hidden = true;
-      if (sajuEmptyText) {
-        if (!hasBirthDate()) {
-          sajuEmptyText.textContent = '생년월일을 넣으면 사주명식을 여기 펼쳐 보여 드려요.';
-        } else if (!sajuLib) {
-          sajuEmptyText.textContent = '사주명식을 펼치는 중이에요. 잠시만 기다려 주세요.';
-        } else {
-          sajuEmptyText.textContent = '사주명식을 계산하지 못했어요. 손님 정보를 한 번 더 확인해 주세요.';
-        }
-      }
-      return;
-    }
-    sajuEmpty.hidden = true;
-    sajuContent.hidden = false;
-
-    if (sajuSolar) {
-      const isLunar = info.calendar === '음력';
-      const showSolar = isLunar && Boolean(info.solarText);
-      sajuSolar.hidden = !showSolar;
-      sajuSolar.textContent = showSolar
-        ? `음력 ${info.year}년 ${info.month}월 ${info.day}일${info.leap ? '(윤달)' : ''} → ${info.solarText}으로 풀었어요.`
-        : '';
-    }
-
-    if (sajuPillars) {
-      sajuPillars.replaceChildren();
-      const fullByKey = {};
-      (info.pillarsFull || []).forEach((item) => {
-        fullByKey[item.key] = item;
-      });
-      parsePillars(info).forEach((pillar) => {
-        let cls = 'pillar';
-        if (pillar.key === 'day') cls += ' is-day';
-        if (pillar.missing) cls += ' is-missing';
-        const cell = makeEl('div', cls);
-        cell.append(makeEl('small', '', pillar.label), makeEl('b', '', pillar.text));
-        const full = fullByKey[pillar.key === 'time' ? 'hour' : pillar.key];
-        if (full && !pillar.missing) {
-          const stemGod = full.stemGod === '일간' ? '일간' : full.stemGod;
-          cell.append(makeEl('span', 'pillar-gods', `${stemGod}·${full.branchGod}`));
-          if (full.stage) cell.append(makeEl('span', 'pillar-stage', full.stage));
-        }
-        sajuPillars.append(cell);
-      });
-    }
-    if (sajuPillarsNote) {
-      sajuPillarsNote.hidden = !(info.pillarsFull && info.pillarsFull.length);
-      sajuPillarsNote.textContent = '글자 아래는 천간·지지의 십신, 맨 아래는 일간 기준 12운성이에요.';
-    }
-    if (sajuAnimal) {
-      sajuAnimal.hidden = !info.dayAnimal;
-      sajuAnimal.replaceChildren();
-      if (info.dayAnimal) {
-        sajuAnimal.append(
-          document.createTextNode('일주는 '),
-          makeEl('b', '', info.dayAnimal),
-          document.createTextNode(` (${info.dayStem}${info.dayBranch})이에요.`),
-        );
-      }
-    }
-
-    if (sajuDay) {
-      sajuDay.replaceChildren();
-      const meta = ELEMENT_META[info.dayElement];
-      sajuDay.append(makeEl('span', 'saju-day-char', info.dayElement));
-      const text = makeEl('p', 'saju-day-text');
-      text.append(makeEl('b', '', '일간 오행'), document.createTextNode(meta ? `${meta.label} · ${meta.desc}` : info.dayElement));
-      sajuDay.append(text);
-    }
-
-    if (sajuElements) {
-      sajuElements.replaceChildren();
-      const order = ELEMENT_ORDER.split('');
-      const max = Math.max(1, ...order.map((name) => info.counts[name] || 0));
-      order.forEach((name) => {
-        const count = info.counts[name] || 0;
-        const row = makeEl('div', `el-row${count === 0 ? ' is-empty' : ''}`);
-        const track = makeEl('span', 'el-track');
-        const fill = makeEl('span', 'el-fill');
-        fill.style.width = `${Math.round((count / max) * 100)}%`;
-        if (ELEMENT_META[name]) fill.style.setProperty('--el-color', ELEMENT_META[name].dot);
-        track.append(fill);
-        row.append(
-          makeEl('span', 'el-name', name),
-          track,
-          makeEl('span', 'el-count', `${count}개`),
-        );
-        sajuElements.append(row);
-      });
-      const top = [...order].sort((a, b) => (info.counts[b] || 0) - (info.counts[a] || 0))[0];
-      const empty = order.filter((name) => !info.counts[name]);
-      sajuElements.append(
-        makeEl(
-          'p',
-          'saju-elements-note',
-          empty.length
-            ? `가장 많은 오행은 ${top}(${info.counts[top] || 0}개), 비어 있는 오행은 ${empty.join('·')}이에요.`
-            : `가장 많은 오행은 ${top}(${info.counts[top] || 0}개)이고, 다섯 오행이 고루 들어 있어요.`,
-        ),
-      );
-    }
-
-    if (sajuTenGods) {
-      sajuTenGods.replaceChildren();
-      if (info.pillarsFull && info.pillarsFull.length) {
-        info.pillarsFull.forEach((item) => {
-          const row = makeEl('div', 'saju-ten-row');
-          row.append(makeEl('span', 'saju-ten-label', item.label));
-          const gods = [item.stemGod, item.branchGod].filter((name) => name && name !== '일간');
-          if (gods.length) {
-            gods.forEach((name) => row.append(makeEl('span', 'chip', name)));
-          } else {
-            row.append(makeEl('span', 'chips-empty', '일간 자신'));
-          }
-          sajuTenGods.append(row);
-        });
-      } else if (info.tenGods.length) {
-        info.tenGods.forEach((name) => sajuTenGods.append(makeEl('span', 'chip', name)));
-      } else {
-        sajuTenGods.append(makeEl('span', 'chips-empty', '뽑아낼 십신이 없어요.'));
-      }
-    }
-
-    if (sajuLuck) {
-      sajuLuck.replaceChildren();
-      const terms = parseLuckTerms(info.luckText);
-      if (!terms.length) {
-        sajuLuck.append(
-          makeEl('p', 'luck-empty', '성별을 넣으면 대운을 계산해 드려요. 대운은 10년마다 바뀌는 큰 흐름이에요.'),
-        );
-      } else {
-        const cur = currentLuckTerm(terms);
-        terms.forEach((term) => {
-          const current = term === cur;
-          const chip = makeEl('span', `luck-chip${current ? ' is-current' : ''}`);
-          chip.append(makeEl('b', '', term.korean), makeEl('small', '', `${term.age}~${term.age + 9}세${current ? ' · 지금' : ''}`));
-          sajuLuck.append(chip);
-        });
-        if (!cur) {
-          const profile = readStoredProfile();
-          const birthYear = Number(String(profile.date || '').split('-')[0]) || 0;
-          const age = birthYear ? new Date().getFullYear() - birthYear + 1 : 0;
-          const firstAge = terms[0].age;
-          const lastEnd = terms[terms.length - 1].age + 9;
-          const noteText = age && age < firstAge ? `첫 대운은 ${firstAge}세부터예요.` : `대운은 ${lastEnd}세까지 계산돼요.`;
-          sajuLuck.append(makeEl('p', 'luck-empty', noteText));
-        }
-      }
-    }
-
-    if (sajuYear) {
-      sajuYear.replaceChildren();
-      const yearLine = makeEl('p');
-      yearLine.append(document.createTextNode('올해 세운 '), makeEl('b', '', info.yearLuck || '모름'));
-      const todayLineEl = makeEl('p');
-      todayLineEl.append(document.createTextNode('오늘 일진 '), makeEl('b', '', info.todayDay || '모름'));
-      sajuYear.append(yearLine, todayLineEl);
-    }
+    sajuTabUi.render(info);
   }
 
   function renderProfileViews() {

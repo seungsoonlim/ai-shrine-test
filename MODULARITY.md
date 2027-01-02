@@ -267,6 +267,13 @@ npm test       # naming/test-*.js 전체
 - app의 `renderHomeSaju` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6362→6297줄, 기준선 6297.
   테스트 `naming/test-home-saju.js` 추가(`npm test`에 포함).
 
+## 스물일곱 번째 추출(완료 — 화면: 사주 탭 그리기)
+
+- `modules/ui/saju-tab.js` — `createSajuTab({ els, doc, elementMeta, elementOrder, parsePillars, parseLuckTerms, currentLuckTerm, hasBirthDate, isSajuLibReady, getProfile, getNowYear }).render(info)`.
+  빈 안내 3가지(생년월일 없음/로딩/실패), 음력→양력 안내, 4주+십신+12운성, 일주, 일간 오행, 오행 막대·요약, 십신, 대운 칸(지금 강조·안내), 세운·오늘 일진을 그린다.
+- app의 `renderSajuTab` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6297→6165줄, 기준선 6165.
+  테스트 `naming/test-saju-tab.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
