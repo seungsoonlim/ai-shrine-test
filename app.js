@@ -586,7 +586,13 @@
   let sttErrorType = null;
   let sttTranscript = '';
   let sttInterim = '';
-  let sttSilenceTimer = null;
+  /* 음성 인식 결과 모으기·무음 타이머는 modules/speech/stt-input.js에서 온다(MODULARITY.md) */
+  const { collectRecognitionResults, createSilenceTimer } = globalThis.AIShrineSttInput;
+  const sttSilence = createSilenceTimer({
+    setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
+    clearTimeoutFn: (id) => window.clearTimeout(id),
+    onSilence: () => { if (activeRecognition) stopListening(); },
+  });
   let micPressAt = 0;
   let latencyMark = null; // 말끝 → 답 도착 → 첫 소리 지연 측정용
   let echoGuard = null; // modules/speech/echo-guard.js — 자기 목소리 인식 방지(모듈 불러온 뒤 만든다)
@@ -2854,26 +2860,11 @@
   /* STT 오인식 보정(fixSttText)은 modules/speech/speech-text.js에서 온다 */
 
   /* 말이 멈추면 스스로 듣기를 끝내고 결과를 보낸다 */
-  function clearSttSilenceTimer() {
-    if (sttSilenceTimer !== null) {
-      window.clearTimeout(sttSilenceTimer);
-      sttSilenceTimer = null;
-    }
-  }
-
-  function armSttSilenceTimer(delay) {
-    clearSttSilenceTimer();
-    sttSilenceTimer = window.setTimeout(() => {
-      sttSilenceTimer = null;
-      if (activeRecognition) stopListening();
-    }, delay);
-  }
-
   function abortActiveRecognition() {
     const recognition = activeRecognition;
     activeRecognition = null;
     sttReleaseRequested = false;
-    clearSttSilenceTimer();
+    sttSilence.clear();
     if (!recognition) return;
     recognition.onstart = null;
     recognition.onresult = null;
@@ -2984,23 +2975,12 @@
       /* 앱이 말하는 중이거나 echo guard 시간이면 앱 목소리를 손님 말로 받아쓰지 않는다 */
       if (echoGuard.blocks({ ttsActive: Boolean(ttsRun) })) return;
 
-      let finalText = '';
-      let interimText = '';
-      for (let i = 0; i < event.results.length; i += 1) {
-        const alternative = event.results[i][0];
-        const piece = alternative && alternative.transcript ? alternative.transcript : '';
-        if (event.results[i].isFinal) {
-          finalText += (finalText ? ' ' : '') + piece.trim();
-        } else {
-          interimText += piece;
-        }
-      }
-      sttTranscript = finalText.trim();
-      sttInterim = interimText.trim();
-      const liveText = `${sttTranscript} ${sttInterim}`.replace(/\s+/g, ' ').trim();
-      setHeard(liveText || COPY.sttPlaceholder, 'live');
+      const collected = collectRecognitionResults(event.results);
+      sttTranscript = collected.transcript;
+      sttInterim = collected.interim;
+      setHeard(collected.liveText || COPY.sttPlaceholder, 'live');
       /* 말이 이어지는 동안은 타이머를 미룬다 */
-      armSttSilenceTimer(CONFIG.STT_SILENCE_MS);
+      sttSilence.arm(CONFIG.STT_SILENCE_MS);
     };
 
     recognition.onerror = (event) => {
@@ -3020,7 +3000,7 @@
       if (recognition !== activeRecognition) return;
       activeRecognition = null;
       sttReleaseRequested = false;
-      clearSttSilenceTimer();
+      sttSilence.clear();
 
       const spoken = fixSttText(`${sttTranscript} ${sttInterim}`.replace(/\s+/g, ' ').trim());
 
@@ -3055,10 +3035,10 @@
     try {
       recognition.start();
       /* 아직 아무 말도 안 들렸을 때는 넉넉히 기다린다 */
-      armSttSilenceTimer(CONFIG.STT_START_TIMEOUT_MS);
+      sttSilence.arm(CONFIG.STT_START_TIMEOUT_MS);
     } catch (error) {
       activeRecognition = null;
-      clearSttSilenceTimer();
+      sttSilence.clear();
       setState('idle');
       restoreCaptionAfterInterim();
       showTransientHint(COPY.sttGeneric, 3600);

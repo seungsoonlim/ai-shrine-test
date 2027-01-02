@@ -126,6 +126,14 @@ npm test       # naming/test-*.js 전체
 - app의 `refreshVoices`(브라우저 API)만 남기고 `pickKoreanVoice()`는 목록을 넘기는 래퍼로 바꿨다.
   `app.js` 7174→7144줄, 기준선 7144. 테스트 `naming/test-voice-picker.js` 추가(`npm test`에 포함).
 
+## 여덟 번째 추출(완료 — STT 결과 모으기·무음 타이머)
+
+- `modules/speech/stt-input.js` — `collectRecognitionResults(results)`(SpeechRecognition 결과에서 최종·중간 문장과 합친 `liveText`),
+  `createSilenceTimer({ setTimeoutFn, clearTimeoutFn, onSilence })`(`arm`·`clear`·`hasPending`).
+- app의 `sttSilenceTimer` 변수와 `clearSttSilenceTimer`·`armSttSilenceTimer` 함수를 지우고 `sttSilence` 하나로 대체,
+  `recognition.onresult`의 결과 집계 반복문은 `collectRecognitionResults` 호출로 바꿨다.
+  `app.js` 7144→7124줄, 기준선 7124. 테스트 `naming/test-stt-input.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
