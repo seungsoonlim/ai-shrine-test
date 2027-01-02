@@ -253,6 +253,13 @@ npm test       # naming/test-*.js 전체
 - app의 `renderRecordList` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6390→6373줄, 기준선 6373.
   테스트 `naming/test-record-list.js` 추가(`npm test`에 포함).
 
+## 스물다섯 번째 추출(완료 — 화면: 프로필 칩)
+
+- `modules/ui/profile-chip.js` — `profileChipLabel(profile)`(이름 → 생년월일/음력/윤달 → "생년월일 넣기" 순서로 문구 결정)과
+  `createProfileChip({ els, getProfile }).render()`(`has-profile` 클래스·글자 갱신).
+- app의 `renderProfileChip` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6373→6362줄, 기준선 6362.
+  테스트 `naming/test-profile-chip.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

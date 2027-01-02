@@ -5558,26 +5558,15 @@
     profileSheetUi.close();
   }
 
+  /* 프로필 칩 문구는 modules/ui/profile-chip.js에서 온다(MODULARITY.md) */
+  const { createProfileChip } = globalThis.AIShrineProfileChip;
+  const profileChipUi = createProfileChip({
+    els: { chip: profileChip, text: profileChipText },
+    getProfile: () => readStoredProfile(),
+  });
+
   function renderProfileChip() {
-    if (!profileChip || !profileChipText) return;
-    const profile = readStoredProfile();
-    /* 불려 드릴 이름을 넣었으면 생년월일 대신 그 이름을 보여 준다 */
-    const name = typeof profile.name === 'string' ? profile.name.trim() : '';
-    if (name) {
-      profileChip.classList.add('has-profile');
-      profileChipText.textContent = name;
-      return;
-    }
-    const parts = String(profile.date || '').split('-').map(Number);
-    if (!(parts[0] && parts[1] && parts[2])) {
-      profileChip.classList.remove('has-profile');
-      profileChipText.textContent = '생년월일 넣기';
-      return;
-    }
-    const isLunar = profile.calendar === '음력';
-    const leapText = isLunar && profile.leap === true ? ' 윤달' : '';
-    profileChip.classList.add('has-profile');
-    profileChipText.textContent = `${isLunar ? '음 ' : ''}${parts[0]}.${parts[1]}.${parts[2]}${leapText}`;
+    profileChipUi.render();
   }
 
   /* 홈 첫 카드: 오늘 일진과 (손님 정보가 있으면) 오늘 입기 좋은 색 */
