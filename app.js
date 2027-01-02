@@ -6044,34 +6044,17 @@
     renderSajuTab(info);
   }
 
-  /* 기록 탭: 이 브라우저에 남은 대화(최근 것이 위) */
+  /* 기록 탭 목록은 modules/ui/record-list.js에서 온다(MODULARITY.md) */
+  const { createRecordList } = globalThis.AIShrineRecordList;
+  const recordListUi = createRecordList({
+    els: { list: recordList },
+    doc: document,
+    getList: () => readConversationLog(),
+    formatTime: (at) => formatLogTime(at),
+  });
+
   function renderRecordList() {
-    if (!recordList) return;
-    const list = readConversationLog();
-    if (!list.length) {
-      recordList.replaceChildren(makeEl('p', 'record-empty', '통화를 마치면 여기에 지난 이야기가 쌓여요.'));
-      return;
-    }
-    recordList.replaceChildren();
-    list
-      .slice()
-      .reverse()
-      .forEach((entry) => {
-        const item = makeEl('article', 'record-item');
-        const meta = makeEl('div', 'record-meta');
-        meta.append(makeEl('span', 'record-time', formatLogTime(entry.at)));
-        if (entry.source === '인사') meta.append(makeEl('span', '', '첫 인사'));
-        item.append(meta);
-        if (entry.user && entry.user !== '(통화 시작)') {
-          item.append(makeEl('p', 'record-text', `나: ${entry.user}`));
-        }
-        if (entry.answer) {
-          item.append(makeEl('p', 'record-text', `${entry.character || '선녀보살'}: ${entry.answer}`));
-        } else if (entry.error) {
-          item.append(makeEl('p', 'record-text is-error', '이 말에는 답을 받지 못했어요.'));
-        }
-        recordList.append(item);
-      });
+    recordListUi.render();
   }
 
   /* ───────────── 13. 이벤트 연결 ───────────── */

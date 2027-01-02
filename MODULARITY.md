@@ -246,6 +246,13 @@ npm test       # naming/test-*.js 전체
 - app의 `jkSheetMode` 변수와 `openJkSheet`·`closeJkSheet`·`startJakmyeongFromSheet` 구현을 지우고 모듈 래퍼로 바꿨다.
   `app.js` 6388→6390줄(설정 코드로 2줄 증가), 기준선 6390. 테스트 `naming/test-jakmyeong-sheet.js` 추가(`npm test`에 포함).
 
+## 스물네 번째 추출(완료 — 화면: 기록 탭 목록)
+
+- `modules/ui/record-list.js` — `createRecordList({ els, doc, getList, formatTime }).render()`.
+  대화록이 없으면 안내 한 줄, 있으면 최근 것부터 시간·인사 표시·'나'의 말·캐릭터 답·오류 안내를 목록으로 그린다.
+- app의 `renderRecordList` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6390→6373줄, 기준선 6373.
+  테스트 `naming/test-record-list.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
