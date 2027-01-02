@@ -134,6 +134,13 @@ npm test       # naming/test-*.js 전체
   `recognition.onresult`의 결과 집계 반복문은 `collectRecognitionResults` 호출로 바꿨다.
   `app.js` 7144→7124줄, 기준선 7124. 테스트 `naming/test-stt-input.js` 추가(`npm test`에 포함).
 
+## 아홉 번째 추출(완료 — TTS 문장 계획)
+
+- `modules/speech/tts-utterance.js` — `buildUtterancePlan(part, index, { rate, pitch })`(문장 차례에 따른 높낮이·속도 흔들기,
+  몸짓, 안전장치 시간), `gestureForPart(part)`(물음표 → tilt, 느낌표 → nod), `neuralGuardMs(text)`.
+- `speakNextPart`·`speakNeural`의 높낮이/속도 계산·몸짓 판단·안전장치 시간을 이 모듈 호출로 바꿨다.
+  `app.js` 7124→7126줄(계산이 함수 호출로 바뀌며 2줄 늘었고 기준선 7126), 테스트 `naming/test-tts-utterance.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

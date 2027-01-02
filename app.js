@@ -1660,6 +1660,9 @@
     return pickKoreanVoiceFromList(voices);
   }
 
+  /* TTS 문장 계획(높낮이·속도·몸짓·안전장치)은 modules/speech/tts-utterance.js에서 온다(MODULARITY.md) */
+  const { buildUtterancePlan, gestureForPart, neuralGuardMs } = globalThis.AIShrineTtsUtterance;
+
   /* 말할 글 다듬기·문장 나누기·쉼·STT 받아쓰기 보정은 modules/speech/speech-text.js에서 온다(MODULARITY.md) */
   const {
     fixSttText,
@@ -1836,9 +1839,9 @@
     utterance.lang = CONFIG.TTS_LANG;
 
     /* 문장마다 높낮이와 속도를 아주 살짝씩 흔들어 같은 억양이 반복되지 않게 한다 */
-    const nudge = ((run.index % 3) - 1) * 0.012;
-    utterance.rate = Math.max(0.6, Math.min(1.4, CONFIG.TTS_RATE + nudge * 0.5));
-    utterance.pitch = Math.max(0.6, Math.min(1.4, CONFIG.TTS_PITCH + nudge));
+    const plan = buildUtterancePlan(part, run.index, { rate: CONFIG.TTS_RATE, pitch: CONFIG.TTS_PITCH });
+    utterance.rate = plan.rate;
+    utterance.pitch = plan.pitch;
 
     const voice = pickKoreanVoice();
     if (voice) {
@@ -1869,8 +1872,7 @@
       markLatency('첫 소리');
       reportLatency();
       /* 묻는 문장이면 고개를 기울이고, 힘주는 문장이면 끄덕인다 */
-      if (/\?/.test(part)) playGesture('tilt');
-      else if (/!/.test(part)) playGesture('nod');
+      if (plan.gesture) playGesture(plan.gesture);
     };
     const handleEnd = () => advanceSpeech(run, utterance);
     utterance.onend = handleEnd;
@@ -1895,7 +1897,7 @@
         }
         advanceSpeech(run, utterance);
       },
-      Math.max(6000, part.length * 520 + 3000),
+      plan.guardMs,
     );
   }
 
@@ -2013,7 +2015,7 @@
             reportLatency();
           }
           /* 묻는 말이면 고개를 살짝 기울여 말끝을 더한다 */
-          if (/\?/.test(part)) playGesture('tilt');
+          if (gestureForPart(part) === 'tilt') playGesture('tilt');
         },
         { once: true },
       );
@@ -2025,7 +2027,7 @@
     };
 
     /* 종료 이벤트를 놓쳤을 때를 대비한 안전장치 */
-    run.guard = window.setTimeout(() => finishSpeech(run), Math.max(9000, text.length * 520 + 4000));
+    run.guard = window.setTimeout(() => finishSpeech(run), neuralGuardMs(text));
     playPart(0);
   }
 
