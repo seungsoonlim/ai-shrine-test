@@ -38,28 +38,27 @@ function extractConst(name) {
 
 /* app.js에서 반려동물 대화에 필요한 함수·상수·상태만 뽑아 vm 안에서 앱과 같은 순서로 돌린다 */
 const fnNames = [
-  'hasBatchim',
-  'petMatchTags', 'petStyleOfVibe', 'petStoryHint', 'petTagPhrase',
-  'parsePetPersonality', 'parsePetVibe', 'petVibeRetryReply', 'parsePetAppearance', 'petConditionLookTags', 'petAppearanceLabel', 'petLookTags',
+  'hasBatchim', 'petAppearanceLabel', 'petLookTags',
   'buildPetNameCandidates', 'petReasonOptions', 'petReasonFor', 'buildPetDirectReply',
-  'buildPetQuestionReply', 'petQuestionChips', 'petPreviewChips', 'petNextQuestion', 'detectPetKind',
-  'petTextMentionsName', 'petIsSuitabilityQuestion', 'petFindItem', 'petMoodMatchesText', 'petStoryMatchesItem',
-  'petFindConditionMatches', 'petSuitabilityAnswer',
-  'petPersonalityPhrase', 'petPersonalityAck', 'petSoftMood', 'petParseLengthCap',
-  'petIsRecommendRequest', 'petIsQuestionText', 'petIsFoodNameQuestion', 'petFoodSuperstitionAnswer',
+  'buildPetQuestionReply', 'petQuestionChips', 'petPreviewChips', 'petNextQuestion',
+  'petSuitabilityAnswer', 'petPersonalityAck', 'petFoodSuperstitionAnswer',
   'beginPetConversation', 'isPetCall', 'wantsPetSubject', 'petTurnResult', 'petReferenceNote', 'namingReferenceNote',
 ];
-const constNames = [
-  'PET_REASON_FOCUS', 'PET_SKIP_RE', 'PET_UNHEARD_REPLY', 'PET_OBJECTION_RE', 'PET_COMPLAINT_RE',
-  'PET_SUITABILITY_RE', 'PET_NEGATIVE_RE', 'PET_RECOMMEND_RE',
-  'NEXT_NAME_RE', 'PET_SUBJECT_RE', 'HUMAN_BABY_RE', 'NAMING_QUESTION_RE',
-];
+const constNames = ['PET_SUBJECT_RE', 'HUMAN_BABY_RE', 'NAMING_QUESTION_RE'];
 
 const code = `
 const {
   PET_LOOK_TAGS, PET_PALE_TAGS, PET_PHOTO_COLOR_CHOICES,
   rgbToHsl, classifyPetRgb, analyzePetPixels, petPhotoLabelFromTags, petTagsFromText,
 } = __petColor;
+const {
+  PET_UNHEARD_REPLY, PET_SKIP_RE, PET_OBJECTION_RE, PET_COMPLAINT_RE, PET_SUITABILITY_RE, PET_NEGATIVE_RE,
+  PET_RECOMMEND_RE, NEXT_NAME_RE, PET_REASON_FOCUS,
+  detectPetKind, parsePetPersonality, petPersonalityPhrase, petSoftMood, parsePetVibe, petVibeRetryReply,
+  petStyleOfVibe, petMatchTags, petStoryHint, petTagPhrase, parsePetAppearance, petConditionLookTags,
+  petTextMentionsName, petIsSuitabilityQuestion, petFindItem, petMoodMatchesText, petStoryMatchesItem,
+  petFindConditionMatches, petParseLengthCap, petIsRecommendRequest, petIsQuestionText, petIsFoodNameQuestion,
+} = __petNaming;
 let activeCharacterId = 'jakmyeong';
 let history = [];
 let namingCallMode = '';
@@ -116,8 +115,10 @@ globalThis.__api = {
 `;
 
 const petColor = require(path.join(root, 'modules/rules/pet-color.js'));
+const petNaming = require(path.join(root, 'modules/rules/pet-naming.js'));
 const sandbox = {
   __petColor: petColor,
+  __petNaming: petNaming,
   loadedData: { pet: petData, hanja: {} },
   ui: { chips: [], cards: [], replies: [] },
 };

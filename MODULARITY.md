@@ -67,10 +67,23 @@ npm test       # naming/test-*.js 전체
 - `app.js`는 `globalThis.AIShrinePetColor`를 구조분해로 쓰고, 캔버스만 다루는 `analyzePetImage`는 화면 쪽이라 남겨 뒀다.
 - `naming/test-pet-conversation.js`는 이 모듈을 `require`해서 같은 색 판별 테스트를 그대로 돌린다.
 
+## 두 번째 추출(완료)
+
+- `modules/rules/pet-naming.js` — 성격·느낌·사연 해석, 이름 길이·질문 판별, 이름 매칭, 정규식 상수
+  (`parsePetPersonality`·`petPersonalityPhrase`·`petSoftMood`·`parsePetVibe`·`petMatchTags`·`petStoryHint`·
+  `petTagPhrase`·`petConditionLookTags`·`petTextMentionsName`·`petIsSuitabilityQuestion`·`petFindItem`·
+  `petMoodMatchesText`·`petStoryMatchesItem`·`petFindConditionMatches`·`petParseLengthCap`·
+  `petIsRecommendRequest`·`petIsQuestionText`·`petIsFoodNameQuestion`·`detectPetKind` 등 300줄).
+- 상태가 필요한 함수는 **상태를 인자로** 받게 바꿨다: `petFindConditionMatches(..., { kind, maxNameLength })`,
+  `petIsRecommendRequest(text, recommendedFor)`. `petMaxNameLength`·`namingRecommendedFor`를 모듈이 직접 읽지 않는다.
+- `pet-color.js`(Node `require`/브라우저 `globalThis.AIShrinePetColor`)를 이 모듈이 가져다 쓴다.
+- `app.js` 8007→7800줄, `.modularity-baseline.json`을 7800으로 내렸다.
+- `naming/test-pet-conversation.js`는 `pet-color.js`와 `pet-naming.js`를 모두 `require`하고, app.js에서 남은 함수만 뽑는다.
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
-2. 한 번에 **한 모듈**만 옮긴다(다음 후보: 반려동물 작명 규칙 `petReasonOptions`·`petReasonFor`·성격·턴 규칙 → `modules/rules/pet-naming.js`).
+2. 한 번에 **한 모듈**만 옮긴다(다음 후보: 통화 상태를 한 객체로 모으고 `petReasonOptions`·`petReasonFor`·`buildPetNameCandidates`·`petSuitabilityAnswer`·`petTurnResult`를 인자 기반 순수 규칙 모듈로 추출).
 3. `app.js`에는 호출부만 남기고, 옮긴 함수를 삭제한 뒤 `.modularity-baseline.json`을 새 줄 수로 내린다.
 4. 테스트를 모듈 직접 `require`로 바꾸고 `node --check`·`npm run lint`·`npm test`를 통과시킨다.
 5. `index.html` 버전(`app.js?v=`)·모듈 버전을 올려 배포하고 라이브에서 확인한다.
