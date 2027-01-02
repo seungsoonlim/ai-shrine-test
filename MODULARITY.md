@@ -334,6 +334,13 @@ npm test       # naming/test-*.js 전체
   (`seonnyeo`에는 `CONFIG.OPENERS`를 붙임). `statusTextFor`·`dockHintFor`·`micAriaFor`의 `jakmyeong` 분기를 캐릭터 모듈의 덮어쓰기 표 조회로 바꿨다.
   `app.js` 5456→5249줄, 기준선 5249. 테스트 `naming/test-characters.js` 추가(`npm test`에 포함).
 
+## 서른여섯 번째 추출(완료 — 규칙: 사주 계산)
+
+- `modules/rules/saju.js` — `twelveStage(dayStem, branch)`와 `computeSaju({ profile, sajuLib, lunarCalendar, today })`.
+  12운성 표·십이지 동물·오행 색, 음력→양력 변환(윤달), 시각 모름 처리(정오 계산·시주 제외), 오행 개수, 십신(일간 제외·중복 제거), 대운 12개, 세운·오늘 일진, 4주 상세.
+- app의 `STAGE_ORDER`·`STAGE_START`·`YANG_STEMS`·`BRANCH_ORDER`·`BRANCH_ANIMAL`·`ELEMENT_ANIMAL_COLOR`·`twelveStage`·`computeSajuInfo` 구현을 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 5249→5102줄, 기준선 5102. 테스트 `naming/test-saju.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
