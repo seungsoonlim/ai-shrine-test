@@ -281,6 +281,13 @@ npm test       # naming/test-*.js 전체
 - app의 `renderToday` 구현을 지우고 이 모듈 래퍼로 바꿨다(날짜·음력 계산, 사주·색 해석, 행동 버튼은 host로 주입).
   `app.js` 6165→6025줄, 기준선 6025. 테스트 `naming/test-today-card.js` 추가(`npm test`에 포함).
 
+## 스물아홉 번째 추출(완료 — 화면: 관상 시트)
+
+- `modules/ui/gwan-sheet.js` — `createGwanSheet({ els, doc, host }).open()/close()/takeShot()/setStatus()/isOpen()`.
+  카메라 준비 중·권한 거절 안내, 얼굴 감지 모델 미리 불러오기, 촬영(캔버스 그리기 → 비트맵 → 비율 측정 → 요약), 촬영 후 시트 닫고 카메라 정지, 얼굴 못 찾음 재시도 안내.
+- app의 `setGwanStatus`·`stopGwanCamera`·`closeGwanSheet`·`openGwanSheet`·`takeGwanShot` 구현과 `gwanStream` 변수를 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 6025→5969줄, 기준선 5969. 테스트 `naming/test-gwan-sheet.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

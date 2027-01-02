@@ -3043,7 +3043,6 @@
   });
 
   let gwanSummary = '';
-  let gwanStream = null;
   let gwanLandmarkerPromise = null;
 
   function gwanBandFor(metric, value) {
@@ -3143,92 +3142,37 @@
     return gwanLandmarkerPromise;
   }
 
-  function setGwanStatus(text) {
-    if (gwanStatus) gwanStatus.textContent = text;
-  }
-
-  function stopGwanCamera() {
-    if (gwanStream) {
-      gwanStream.getTracks().forEach((track) => {
-        try {
-          track.stop();
-        } catch (error) {
-          /* 이미 멈춘 트랙은 그대로 둔다 */
-        }
-      });
-      gwanStream = null;
-    }
-    if (gwanVideo) {
-      try {
-        gwanVideo.pause();
-      } catch (error) {
-        /* 멈출 영상이 없으면 그대로 둔다 */
-      }
-      gwanVideo.srcObject = null;
-    }
-  }
+  /* 관상 시트(카메라·촬영)는 modules/ui/gwan-sheet.js에서 온다(MODULARITY.md) */
+  const { createGwanSheet } = globalThis.AIShrineGwanSheet;
+  const gwanSheetUi = createGwanSheet({
+    els: { sheet: gwanSheet, video: gwanVideo, shotBtn: gwanShotBtn, status: gwanStatus },
+    doc: document,
+    host: {
+      hasCamera: () => Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function'),
+      getUserMedia: () => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }),
+      prepareLandmarker: () => getGwanLandmarker(),
+      getLandmarker: () => getGwanLandmarker(),
+      createBitmap: (canvas) => createImageBitmap(canvas),
+      measure: (landmarks, w, h) => gwanMeasure(landmarks, w, h),
+      summarize: (ratios) => gwanSummaryFromRatios(ratios),
+      onPortrait: (summary) => {
+        gwanSummary = summary;
+        setActiveCharacter('seonnyeo');
+        startCall();
+      },
+    },
+  });
 
   function closeGwanSheet() {
-    stopGwanCamera();
-    if (gwanSheet) gwanSheet.hidden = true;
-    if (gwanShotBtn) gwanShotBtn.disabled = false;
+    gwanSheetUi.close();
   }
 
-  async function openGwanSheet() {
-    if (!gwanSheet) return;
-    gwanSheet.hidden = false;
-    if (gwanShotBtn) gwanShotBtn.disabled = true;
-    setGwanStatus('카메라를 준비하고 있어요…');
-    /* 얼굴 감지 모델은 처음에 몇 초 걸리므로 시트를 여는 동안 미리 불러 둔다 */
-    getGwanLandmarker().catch(() => {});
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-      setGwanStatus('이 브라우저에서는 카메라를 쓸 수 없어요. 사진 없이 전화해 주세요.');
-      return;
-    }
-    try {
-      gwanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-      if (!gwanVideo) return;
-      gwanVideo.srcObject = gwanStream;
-      await gwanVideo.play();
-      setGwanStatus('얼굴을 화면 가운데에 맞추고 촬영을 눌러 주세요');
-      if (gwanShotBtn) gwanShotBtn.disabled = false;
-    } catch (error) {
-      setGwanStatus('카메라를 쓸 수 없어요. 사진 없이 전화해 주세요.');
-    }
+  function openGwanSheet() {
+    return gwanSheetUi.open();
   }
 
-  async function takeGwanShot() {
-    if (!gwanVideo || !gwanVideo.videoWidth || !gwanShotBtn || gwanShotBtn.disabled) return;
-    gwanShotBtn.disabled = true;
-    setGwanStatus('얼굴을 보고 있어요…');
-    try {
-      const w = gwanVideo.videoWidth;
-      const h = gwanVideo.videoHeight;
-      const image = document.createElement('canvas');
-      image.width = w;
-      image.height = h;
-      image.getContext('2d').drawImage(gwanVideo, 0, 0, w, h);
-      const bitmap = await createImageBitmap(image);
-      const landmarker = await getGwanLandmarker();
-      const result = landmarker.detect(bitmap);
-      const landmarks = result.faceLandmarks && result.faceLandmarks[0];
-      /* 사진은 여기서 바로 버린다(저장·전송하지 않는다). 남기는 건 비율 요약 한 문장뿐 */
-      if (typeof bitmap.close === 'function') bitmap.close();
-      image.width = 0;
-      image.height = 0;
-      if (!landmarks) {
-        setGwanStatus('얼굴을 찾지 못했어요. 얼굴을 맞춘 뒤 다시 찍어 주세요.');
-        gwanShotBtn.disabled = false;
-        return;
-      }
-      gwanSummary = gwanSummaryFromRatios(gwanMeasure(landmarks, w, h));
-      closeGwanSheet();
-      setActiveCharacter('seonnyeo');
-      startCall();
-    } catch (error) {
-      setGwanStatus('얼굴을 보지 못했어요. 다시 찍거나 사진 없이 전화해 주세요.');
-      gwanShotBtn.disabled = false;
-    }
+  function takeGwanShot() {
+    return gwanSheetUi.takeShot();
   }
 
   /* 12운성: 일간(천간) 기준으로 각 지지의 기운 단계. 양간은 순행, 음간은 역행 */
