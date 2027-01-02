@@ -1,0 +1,9 @@
+{
+  "name": "ai-shrine",
+  "private": true,
+  "description": "AI 신당 정적 웹 앱 — 모듈화 규칙은 MODULARITY.md",
+  "scripts": {
+    "lint": "node scripts/check-modularity.js",
+    "test": "node naming/test-pet-conversation.js && node naming/test-forget-name.js && node naming/test-echo-guard.js"
+  }
+}

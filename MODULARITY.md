@@ -1,0 +1,76 @@
+# ai-shrine 모듈화 규칙
+
+`app.js`가 8천 줄을 넘어가면서 음성·화면·작명 규칙이 섞여 수정 영향 범위를 알기 어려워졌습니다.
+아래 규칙으로 **새 코드는 모듈로**, **`app.js`는 점진적으로 줄이는 방향**으로만 바꿉니다.
+
+## 폴더 구조
+
+| 위치 | 책임 | 예 |
+|---|---|---|
+| `modules/rules/` | **순수 규칙** — DOM·음성·저장·네트워크 없음. 입력 → 출력만 | `pet-color.js` (털색 판별·태그·문구) |
+| `modules/speech/` | 음성 인식(STT)·음성 합성(TTS)·마이크·에코 가드 | (다음 추출 후보) |
+| `modules/ui/` | 화면(DOM)·자막·시트·이름 카드 | (다음 추출 후보) |
+| `app.js` | 조립(글루)과 아직 못 옮긴 옛 코드. **줄 수를 늘리지 않는다** | |
+| `naming/` | 데이터(`*.json`)와 테스트(`test-*.js`) | |
+| `scripts/` | 개발 도구(모듈화 검사) | `check-modularity.js` |
+
+## 규칙
+
+1. **한 파일 = 한 책임, 400줄 이하.** 넘으면 책임을 쪼갠다.
+2. **의존 방향은 한쪽.** `rules` ← `speech`/`ui` ← `app.js`. `modules/rules/*.js`에서는
+   `window`·`document`·`localStorage`·`fetch`·`Audio`·`speechSynthesis`·`SpeechRecognition`을 쓰지 않는다.
+3. **상태는 인자로 받고 반환한다.** 모듈 안에 전역 상태를 두지 않는다. 화면·통화 상태는 `app.js`(앞으로 `state` 객체)가 들고 넘긴다.
+4. **공개 API는 한 곳.** 파일 끝에서 `return { ... }`으로 공개할 것만 내보내고, 내부 함수·정규식·매직넘버는 이름 붙인 상수로 숨긴다.
+5. **부수효과는 가장자리만.** `fetch`·`Audio`·`speechSynthesis`·DOM·저장은 `speech`/`ui`/`app.js`에서만. 테스트는 순수 규칙 모듈을 직접 `require`하고, 화면·음성은 가짜(fake)로 바꾼다.
+6. **테스트는 공개 API 기준.** 새 모듈은 `app.js` 소스에서 정규식으로 뽑지(`extractFn`) 말고 `require('../modules/...')`로 불러 테스트한다. 기존 테스트의 `extractFn`은 옛 코드에만 남긴다.
+7. **`app.js` 기준선.** `.modularity-baseline.json`의 `app.js` 줄 수보다 늘어나면 `npm run lint`가 실패한다. 기능 추가는 새 모듈에 넣고, 옮긴 뒤에는 기준선을 내린다.
+
+## 모듈 형식(빌드 없음)
+
+브라우저(GitHub Pages)와 Node 테스트에서 모두 쓰도록 UMD 한 줄 래퍼를 쓴다.
+
+```js
+(function attachX(root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module && module.exports) module.exports = api;
+  root.AIShrineX = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function buildX() {
+  'use strict';
+  // 순수 함수·상수만
+  return { /* 공개 API */ };
+});
+```
+
+`index.html`에서는 `app.js` **앞에** `<script src="modules/...js?v=1" defer></script>`로 넣고,
+`app.js`는 아래처럼 가져다 쓴다.
+
+```js
+const { classifyPetRgb, analyzePetPixels, PET_LOOK_TAGS } = globalThis.AIShrinePetColor;
+```
+
+## 검사
+
+ai-shrine 폴더에서:
+
+```powershell
+npm run lint   # scripts/check-modularity.js — 아래 규칙을 자동 검사
+npm test       # naming/test-*.js 전체
+```
+
+검사 항목: 모듈 400줄 상한 · `module.exports` + `AIShrine…` 노출 · `rules`의 DOM/음성/저장 금지 ·
+`index.html` 로드 여부 · `app.js` 기준선 초과 여부. (커밋 훅의 `check`가 이 두 명령을 자동 실행합니다)
+
+## 첫 추출(완료)
+
+- `modules/rules/pet-color.js` — `rgbToHsl`, `classifyPetRgb`, `analyzePetPixels`, `petPhotoLabelFromTags`,
+  `petTagsFromText`, `PET_PALE_TAGS`, `PET_PHOTO_COLOR_CHOICES`, `PET_LOOK_TAGS` (159줄)
+- `app.js`는 `globalThis.AIShrinePetColor`를 구조분해로 쓰고, 캔버스만 다루는 `analyzePetImage`는 화면 쪽이라 남겨 뒀다.
+- `naming/test-pet-conversation.js`는 이 모듈을 `require`해서 같은 색 판별 테스트를 그대로 돌린다.
+
+## 리팩터링 절차
+
+1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
+2. 한 번에 **한 모듈**만 옮긴다(다음 후보: 반려동물 작명 규칙 `petReasonOptions`·`petReasonFor`·성격·턴 규칙 → `modules/rules/pet-naming.js`).
+3. `app.js`에는 호출부만 남기고, 옮긴 함수를 삭제한 뒤 `.modularity-baseline.json`을 새 줄 수로 내린다.
+4. 테스트를 모듈 직접 `require`로 바꾸고 `node --check`·`npm run lint`·`npm test`를 통과시킨다.
+5. `index.html` 버전(`app.js?v=`)·모듈 버전을 올려 배포하고 라이브에서 확인한다.

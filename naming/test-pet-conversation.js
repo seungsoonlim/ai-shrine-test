@@ -38,8 +38,8 @@ function extractConst(name) {
 
 /* app.js에서 반려동물 대화에 필요한 함수·상수·상태만 뽑아 vm 안에서 앱과 같은 순서로 돌린다 */
 const fnNames = [
-  'hasBatchim', 'rgbToHsl', 'classifyPetRgb', 'analyzePetPixels', 'petPhotoLabelFromTags',
-  'petTagsFromText', 'petMatchTags', 'petStyleOfVibe', 'petStoryHint', 'petTagPhrase',
+  'hasBatchim',
+  'petMatchTags', 'petStyleOfVibe', 'petStoryHint', 'petTagPhrase',
   'parsePetPersonality', 'parsePetVibe', 'petVibeRetryReply', 'parsePetAppearance', 'petConditionLookTags', 'petAppearanceLabel', 'petLookTags',
   'buildPetNameCandidates', 'petReasonOptions', 'petReasonFor', 'buildPetDirectReply',
   'buildPetQuestionReply', 'petQuestionChips', 'petPreviewChips', 'petNextQuestion', 'detectPetKind',
@@ -50,12 +50,16 @@ const fnNames = [
   'beginPetConversation', 'isPetCall', 'wantsPetSubject', 'petTurnResult', 'petReferenceNote', 'namingReferenceNote',
 ];
 const constNames = [
-  'PET_LOOK_TAGS', 'PET_REASON_FOCUS', 'PET_SKIP_RE', 'PET_UNHEARD_REPLY', 'PET_OBJECTION_RE', 'PET_COMPLAINT_RE',
-  'PET_SUITABILITY_RE', 'PET_NEGATIVE_RE', 'PET_RECOMMEND_RE', 'PET_PALE_TAGS', 'PET_PHOTO_COLOR_CHOICES',
+  'PET_REASON_FOCUS', 'PET_SKIP_RE', 'PET_UNHEARD_REPLY', 'PET_OBJECTION_RE', 'PET_COMPLAINT_RE',
+  'PET_SUITABILITY_RE', 'PET_NEGATIVE_RE', 'PET_RECOMMEND_RE',
   'NEXT_NAME_RE', 'PET_SUBJECT_RE', 'HUMAN_BABY_RE', 'NAMING_QUESTION_RE',
 ];
 
 const code = `
+const {
+  PET_LOOK_TAGS, PET_PALE_TAGS, PET_PHOTO_COLOR_CHOICES,
+  rgbToHsl, classifyPetRgb, analyzePetPixels, petPhotoLabelFromTags, petTagsFromText,
+} = __petColor;
 let activeCharacterId = 'jakmyeong';
 let history = [];
 let namingCallMode = '';
@@ -111,7 +115,9 @@ globalThis.__api = {
 };
 `;
 
+const petColor = require(path.join(root, 'modules/rules/pet-color.js'));
 const sandbox = {
+  __petColor: petColor,
   loadedData: { pet: petData, hanja: {} },
   ui: { chips: [], cards: [], replies: [] },
 };
