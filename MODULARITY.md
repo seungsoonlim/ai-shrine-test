@@ -93,10 +93,20 @@ npm test       # naming/test-*.js 전체
 - `index.html`은 `pet-color → pet-naming → pet-candidates → pet-session → app.js` 순서로 불러온다.
 - 테스트 가짜 앱은 모듈 4개를 `require`하고 `createPetState()` 상태를 넘겨 그대로 105검사를 돌린다.
 
+## 네 번째 추출(완료 — 음성 첫 조각)
+
+- `modules/speech/echo-guard.js` — 자기 목소리 인식 방지 상태 기계 `createEchoGuard({ guardMs, now, setTimer, clearTimer, canSchedule, canListen, onAutoListen })`.
+  `blocks({ ttsActive, fromUser })`·`armAfterSpeech()`·`resetGuard()`·`scheduleAfterSpeech()`·`clear()`만 공개하고,
+  시계·타이머·조건은 app이 함수로 주입한다(모듈은 window·DOM을 직접 쓰지 않음).
+- app의 `echoGuardUntil`·`autoListenTimer` 변수와 `clearAutoListen`·`echoBlocksListening`·`scheduleAutoListenAfterSpeech` 함수를 삭제하고
+  `echoGuard = createEchoGuard({...})` 하나로 대체. `app.js` 7296→7279줄, 기준선 7279.
+- `naming/test-echo-guard.js`는 app 소스에서 함수를 뽑지 않고 이 모듈을 직접 `require`해 가짜 시계·타이머로 검사한다.
+- `index.html`은 `... → pet-session → echo-guard → app.js` 순서로 불러온다.
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
-2. 한 번에 **한 모듈**만 옮긴다(다음 후보: 음성 흐름 `speak`·`beginListening`·에코 가드 → `modules/speech/`, 그다음 화면(DOM) → `modules/ui/`).
+2. 한 번에 **한 모듈**만 옮긴다(다음 후보: 음성 엔진 `speak`·`speakNeural`·`beginListening`을 주입식 어댑터로 `modules/speech/speech-engine.js`에 옮기고, 그다음 화면(DOM)을 `modules/ui/`로).
 3. `app.js`에는 호출부만 남기고, 옮긴 함수를 삭제한 뒤 `.modularity-baseline.json`을 새 줄 수로 내린다.
 4. 테스트를 모듈 직접 `require`로 바꾸고 `node --check`·`npm run lint`·`npm test`를 통과시킨다.
 5. `index.html` 버전(`app.js?v=`)·모듈 버전을 올려 배포하고 라이브에서 확인한다.
