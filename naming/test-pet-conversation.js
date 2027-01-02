@@ -353,7 +353,7 @@ async function simulateCall(utterances, { photo = null } = {}) {
   check('판별 문구: 황금색 털 + 얼룩 무늬', api.petPhotoLabelFromTags(['황금', '얼룩']) === '황금색 털 + 얼룩 무늬', api.petPhotoLabelFromTags(['황금', '얼룩']));
   check('보정 버튼 선택지에 황금·크림 포함', api.PET_PHOTO_COLOR_CHOICES.includes('황금') && api.PET_PHOTO_COLOR_CHOICES.includes('크림') && api.PET_LOOK_TAGS.includes('황금') && api.PET_LOOK_TAGS.includes('크림'));
   check('사진 털색 보정 버튼 UI(app.js + index.html)', src.includes('function renderJakmyeongPetColors') && indexHtml.includes('id="jk-pet-colors"'));
-  check('보정 안내 문구 있음', src.includes('맞나요? 다르면 눌러서 고쳐요'));
+  check('보정 안내 문구 있음', src.includes('맞나요? 다르면 눌러서 고쳐요') || fs.readFileSync(path.join(root, 'modules/ui/pet-color-picker.js'), 'utf8').includes('맞나요? 다르면 눌러서 고쳐요'));
 
   /* ── 10) 이유는 실제로 맞는 것만(이름 뜻·맞는 털색·성격·분위기) ── */
   const goldenDog = { label: '황금색 털', tags: ['황금', '크림'], kind: 'dog' };

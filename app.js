@@ -4167,47 +4167,22 @@
     return analyzePetPixels(pixels, size, size);
   }
 
+  /* 반려동물 사진 털색 보정 UI는 modules/ui/pet-color-picker.js에서 온다(MODULARITY.md) */
+  const { createPetColorPicker } = globalThis.AIShrinePetColorPicker;
+  const petColorUi = createPetColorPicker({
+    doc: document,
+    els: { colors: jkPetColors, traits: jkPetTraits },
+    choices: PET_PHOTO_COLOR_CHOICES,
+    getPhoto: () => prepPetPhoto,
+    labelForTags: (tags) => petPhotoLabelFromTags(tags),
+  });
+
   function updateJakmyeongPetTraits() {
-    if (!prepPetPhoto) return;
-    prepPetPhoto.label = petPhotoLabelFromTags(prepPetPhoto.tags);
-    if (jkPetTraits) jkPetTraits.textContent = `${prepPetPhoto.label} (맞나요? 다르면 눌러서 고쳐요)`;
+    petColorUi.updateTraits();
   }
 
-  /* 사진에서 읽은 털색을 손님이 버튼으로 고칠 수 있게 한다. 고치면 바로 추천·이유에 쓰인다 */
   function renderJakmyeongPetColors() {
-    if (!jkPetColors) return;
-    jkPetColors.replaceChildren();
-    if (!prepPetPhoto) {
-      jkPetColors.hidden = true;
-      return;
-    }
-    const tags = Array.isArray(prepPetPhoto.tags) ? prepPetPhoto.tags : [];
-    PET_PHOTO_COLOR_CHOICES.forEach((color) => {
-      const btn = makeEl('button', 'jk-hanja-chip', color === '황금' || color === '크림' ? `${color}색` : color);
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(tags.includes(color)));
-      btn.addEventListener('click', () => {
-        if (!prepPetPhoto) return;
-        const hadPatch = (prepPetPhoto.tags || []).includes('얼룩');
-        prepPetPhoto.tags = hadPatch ? [color, '얼룩'] : [color];
-        updateJakmyeongPetTraits();
-        renderJakmyeongPetColors();
-      });
-      jkPetColors.append(btn);
-    });
-    const patchBtn = makeEl('button', 'jk-hanja-chip', '얼룩 무늬');
-    patchBtn.type = 'button';
-    patchBtn.setAttribute('aria-pressed', String(tags.includes('얼룩')));
-    patchBtn.addEventListener('click', () => {
-      if (!prepPetPhoto) return;
-      const base = (prepPetPhoto.tags || []).filter((tag) => tag !== '얼룩');
-      if (tags.includes('얼룩')) prepPetPhoto.tags = base;
-      else prepPetPhoto.tags = base.concat(['얼룩']);
-      updateJakmyeongPetTraits();
-      renderJakmyeongPetColors();
-    });
-    jkPetColors.append(patchBtn);
-    jkPetColors.hidden = false;
+    petColorUi.renderColors();
   }
 
   async function onJakmyeongPetPhotoChange() {

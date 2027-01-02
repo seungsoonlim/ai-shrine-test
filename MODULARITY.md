@@ -197,6 +197,13 @@ npm test       # naming/test-*.js 전체
   `showError`·`hideErrorBox`·`setHeard`·`syncCaptionsOverflow`·`scrollCaptionsTop`)을 이 모듈 호출 래퍼로 바꿨다.
   `app.js` 6625→6546줄, 기준선 6546. 테스트 `naming/test-captions.js` 추가(`npm test`에 포함).
 
+## 열일곱 번째 추출(완료 — 화면: 털색 보정 버튼)
+
+- `modules/ui/pet-color-picker.js` — `createPetColorPicker({ doc, els, choices, getPhoto, labelForTags })`의 `renderColors()`·`updateTraits()`.
+  색 버튼 8개(+얼룩 무늬) 그리기·선택 표시, 색/얼룩 클릭 시 사진의 `tags`·`label` 갱신과 판별 문구("(맞나요? 다르면 눌러서 고쳐요)") 갱신.
+- app의 `renderJakmyeongPetColors`·`updateJakmyeongPetTraits` 구현을 지우고 이 컨트롤러 래퍼로 바꿨다.
+  `app.js` 6546→6521줄, 기준선 6521. 테스트 `naming/test-pet-color-picker.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
