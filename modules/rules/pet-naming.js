@@ -18,6 +18,16 @@
 
   const PET_SKIP_RE = /^(잘\s*모르겠|모르겠|아무거나|알아서|건너뛰|없어요|없어|패스|스킵|상관없)/;
 
+  /* 반려동물을 가리키는 말(사람 낱말과 구분해 pet 모드에서 자동으로 넘어가지 않게) */
+  const PET_SUBJECT_RE = /(고양이|고양|냥이|냥냥|반려동물|반려견|반려묘|애완|강아지|강쥐|댕댕|멍멍|토끼|햄스터|앵무|물고기|거북이|고슴도치)/;
+
+  function hasBatchim(word) {
+    const text = String(word || '').trim();
+    const ch = text.slice(-1);
+    const code = ch.charCodeAt(0) - 0xac00;
+    return code >= 0 && code <= 11171 && (code % 28) !== 0;
+  }
+
   /* 추천 뒤 "다른 이름/별로/흔해/반복" 같은 반응이면 같은 후보를 다시 읽지 않고 다음 묶음으로 넘긴다 */
   const NEXT_NAME_RE = /(다른|다르|또|더|새로운|새\s|추가|다시|여러|많이|별로|흔하|식상|싫|말고|빼고|새로|반복|같은\s*(?:이름|말|거)|그\s*이름|이\s*이름|아니|말도\s*안)/;
 
@@ -267,6 +277,8 @@
   return {
     PET_UNHEARD_REPLY,
     PET_SKIP_RE,
+    PET_SUBJECT_RE,
+    hasBatchim,
     PET_OBJECTION_RE,
     PET_COMPLAINT_RE,
     PET_SUITABILITY_RE,

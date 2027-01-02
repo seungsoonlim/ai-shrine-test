@@ -551,17 +551,21 @@
   let prepPetPhoto = null; // 기기 안에서만 읽은 반려동물 사진 특징(저장 안 함)
   let prepPetKind = ''; // 미리 고른 반려동물 종류(cat/dog/other)
   let jkPrepNameTimer = null;
-  /* 반려동물 작명 대화: 성격 → 느낌 → 사연 순서로 묻고(털색·무늬는 답에 나오면 함께 저장) 모아서 추천한다.
-     petChatStage는 '지금 물어본 질문' 단계다. 답이 들어오면 그 단계에서 저장하고 다음 질문으로만 간다 */
-  let petChatStage = 0; // 1 성격 질문 / 2 느낌 질문 / 3 사연 질문 / 4 추천 완료
-  let petPersonality = '';
-  let petVibe = '';
-  let petAppearanceTags = []; // 손님이 말한 털색·무늬(하얀·검은·회색·갈색·황금·크림·주황·노란·얼룩)
-  let petStory = '';
-  let petShownNames = []; // 이미 보여준 반려동물 이름(다음 추천에서 다시 보여 주지 않는다)
-  let petLastRecommended = []; // 직전에 추천한 이름 3개 — 거절·어울림 질문은 이 안에서만 찾는다
-  let petMaxNameLength = 0; // 손님이 말한 이름 길이 조건(예: "세 글자 말고" → 2). 0이면 제한 없음. 대화 내내 기억한다
-  let petSkipped = { personality: false, vibe: false, story: false }; // 건너뛴 질문
+  /* 반려동물 작명 대화 상태 한 객체. modules/rules/pet-*.js는 이 객체를 인자로 받아 읽고 고친다.
+     stage: 1 성격 질문 / 2 느낌 질문 / 3 사연 질문 / 4 추천 완료 */
+  const petState = {
+    stage: 0,
+    personality: '',
+    vibe: '',
+    appearanceTags: [], // 손님이 말한 털색·무늬(하얀·검은·회색·갈색·황금·크림·주황·노란·얼룩)
+    story: '',
+    shownNames: [], // 이미 보여준 반려동물 이름(다음 추천에서 다시 보여 주지 않는다)
+    lastRecommended: [], // 직전에 추천한 이름 3개 — 거절·어울림 질문은 이 안에서만 찾는다
+    maxNameLength: 0, // 손님이 말한 이름 길이 조건(예: "세 글자 말고" → 2). 0이면 제한 없음. 대화 내내 기억한다
+    skipped: { personality: false, vibe: false, story: false }, // 건너뛴 질문
+    recommendedFor: '', // 이번 통화에서 반려동물 이름을 추천했는지('pet')
+    offset: 0, // 다음 후보 묶음으로 넘기기(반려동물)
+  };
   let lastPetCard = null; // 마지막 반려동물 이름 추천(이름 카드에 쓰는 이름·이유·사진)
   let currentCardIndex = 0;
   const JK_PREP_KEY = 'ai-shrine:jakmyeong-prep';
@@ -3271,15 +3275,7 @@
     namingCurrentHanja = '';
     namingSubject = '';
     namingCallMode = '';
-    petChatStage = 0;
-    petPersonality = '';
-    petVibe = '';
-    petAppearanceTags = [];
-    petStory = '';
-    petShownNames = [];
-    petLastRecommended = [];
-    petMaxNameLength = 0;
-    petSkipped = { personality: false, vibe: false, story: false };
+    resetPetState(petState);
     lastPetCard = null;
     closeNameCardSheet();
     hideQuickReplies();
@@ -3387,7 +3383,7 @@
       const prefix = timeGreetingPrefix();
       if (prefix) greeting = prefix + greeting.replace(/^(?:어서\s*오세요|반갑습니다)\.\s*/, '');
       if (namingCallMode === 'pet') {
-        greeting = `${prefix}어서 오세요. 반려동물 이름을 지어 드리는 작명 선생입니다. ${buildPetQuestionReply(1, petKind, prepPetPhoto)}`;
+        greeting = `${prefix}어서 오세요. 반려동물 이름을 지어 드리는 작명 선생입니다. ${buildPetQuestionReply(1, petKind, prepPetPhoto, petState)}`;
       }
     }
     history = [{ role: 'assistant', content: greeting }];
@@ -3471,15 +3467,7 @@
     namingCurrentHanja = '';
     namingSubject = '';
     namingCallMode = '';
-    petChatStage = 0;
-    petPersonality = '';
-    petVibe = '';
-    petAppearanceTags = [];
-    petStory = '';
-    petShownNames = [];
-    petLastRecommended = [];
-    petMaxNameLength = 0;
-    petSkipped = { personality: false, vibe: false, story: false };
+    resetPetState(petState);
     lastPetCard = null;
     closeNameCardSheet();
     hideQuickReplies();
@@ -4538,9 +4526,7 @@
   ]);
 
   const PURE_NAME_RE = /(순우리말|순한글|한글\s*이름|한글로\s*(?:만|지|해))/;
-  const PET_SUBJECT_RE = /(고양이|고양|냥이|냥냥|반려동물|반려견|반려묘|애완|강아지|강쥐|댕댕|멍멍|토끼|햄스터|앵무|물고기|거북이|고슴도치)/;
-  /* NEXT_NAME_RE·PET_OBJECTION_RE·PET_COMPLAINT_RE·PET_SUITABILITY_RE·PET_NEGATIVE_RE 등은
-     modules/rules/pet-naming.js에서 온다(MODULARITY.md) */
+  /* NEXT_NAME_RE·PET_SUBJECT_RE·PET_OBJECTION_RE 등은 modules/rules/pet-naming.js에서 온다(MODULARITY.md) */
   /* 순수 털색·무늬 규칙은 modules/rules/pet-color.js에서 온다(MODULARITY.md) */
   const {
     PET_PHOTO_COLOR_CHOICES,
@@ -4553,6 +4539,8 @@
   const {
     PET_UNHEARD_REPLY,
     PET_SKIP_RE,
+    PET_SUBJECT_RE,
+    hasBatchim,
     PET_OBJECTION_RE,
     PET_COMPLAINT_RE,
     PET_SUITABILITY_RE,
@@ -4583,6 +4571,23 @@
     petIsQuestionText,
     petIsFoodNameQuestion,
   } = globalThis.AIShrinePetNaming;
+  /* 반려동물 이름 후보·이유 규칙(modules/rules/pet-candidates.js) */
+  const {
+    petAppearanceLabel,
+    petLookTags,
+    petPreviewChips,
+    buildPetNameCandidates,
+    petReasonOptions,
+    petReasonFor,
+    buildPetDirectReply,
+  } = globalThis.AIShrinePetCandidates;
+  /* 반려동물 작명 통화 진행 규칙(modules/rules/pet-session.js) */
+  const {
+    resetPetState,
+    petQuestionChips,
+    buildPetQuestionReply,
+    petTurnResult,
+  } = globalThis.AIShrinePetSession;
   const HUMAN_BABY_RE = /(아기|신생아|딸|아들|여아|남아|출생|사람|본명|개명|학생|아이)/;
   const PLAIN_NAME_RE = /(한자\s*없이|한자\s*없는|한자\s*없|한자\s*안\s*쓰|외래|외국|영어\s*이름|기독교|세례명|국제\s*결혼|(?:^|[^가-힣])이든)/;
   const RECOMMEND_TEXT_RE = /(작명|지어|추천|골라|뽑아|좋은\s*(?:이름|걸|거|것)|예쁜\s*(?:이름|걸)|멋진\s*(?:이름|걸)|아무거나|알아서|해\s*주|해\s*줘|해\s*봐|보여\s*주|후보|개명\s*(?:할|하고|좀|을)|이름\s*(?:좀|을|이|도)?\s*(?:봐|보|주|정해|지어|추천))/;
@@ -4699,13 +4704,6 @@
       candidates.push(...ranked.slice(0, 3 - candidates.length));
     }
     return { primary, alternates, candidates };
-  }
-
-  function hasBatchim(word) {
-    const text = String(word || '').trim();
-    const ch = text.slice(-1);
-    const code = ch.charCodeAt(0) - 0xac00;
-    return code >= 0 && code <= 11171 && (code % 28) !== 0;
   }
 
   /* 추천 요청이 들어오면 모델에게 맡기지 않고 코드가 후보·한자·뜻·사격을 그대로 안내한다.
@@ -5044,15 +5042,8 @@
   function beginPetConversation() {
     namingCallMode = 'pet';
     namingSubject = 'pet';
-    petChatStage = 1; // 첫 인사에 성격 질문을 넣는다
-    petPersonality = '';
-    petVibe = '';
-    petAppearanceTags = [];
-    petStory = '';
-    petShownNames = [];
-    petLastRecommended = [];
-    petMaxNameLength = 0;
-    petSkipped = { personality: false, vibe: false, story: false };
+    resetPetState(petState);
+    petState.stage = 1; // 첫 인사에 성격 질문을 넣는다
     lastPetCard = null;
     namingDirectReply = '';
     namingRecommendedFor = '';
@@ -5071,30 +5062,6 @@
     const petInText = PET_SUBJECT_RE.test(String(text || ''));
     const humanInText = HUMAN_BABY_RE.test(String(text || ''));
     return petInText || (namingSubject === 'pet' && !humanInText) || (PET_SUBJECT_RE.test(String(recentUserText || '')) && !humanInText);
-  }
-
-  /* 다음에 물어볼 질문 단계. 이미 답했거나 건너뛴 단계는 건너뛴다. 0이면 추천할 차례 */
-  function petNextQuestion() {
-    if (!petPersonality && !petSkipped.personality) return 1;
-    if (!petVibe && !petSkipped.vibe) return 2;
-    if (!petStory && !petSkipped.story) return 3;
-    return 0;
-  }
-
-  /* 손님이 말한 겉모습을 짧은 말로(예: '주황 털', '황금색 털', '얼룩 무늬') */
-  function petAppearanceLabel(tags = petAppearanceTags) {
-    if (!tags || !tags.length) return '';
-    return tags.map((tag) => {
-      if (tag === '얼룩') return '얼룩 무늬';
-      if (tag === '황금' || tag === '크림') return `${tag}색 털`;
-      return `${tag} 털`;
-    }).join(', ');
-  }
-
-  /* 추천·이유에 쓸 겉모습 태그: 손님이 말한 털색이 사진보다 우선 */
-  function petLookTags(photo) {
-    if (petAppearanceTags.length) return petAppearanceTags.slice();
-    return (photo && photo.tags ? photo.tags : []).filter((tag) => PET_LOOK_TAGS.includes(tag));
   }
 
   function hideQuickReplies() {
@@ -5143,478 +5110,6 @@
     });
   }
 
-  function petPreviewChips(candidates) {
-    const chips = candidates.slice(0, 3).map((c) => ({ label: `▶ ${c.name} 불러보기`, action: 'preview', name: c.name }));
-    chips.push({ label: '이름 카드', action: 'card' });
-    chips.push({ label: '다른 이름', action: 'send', text: '다른 이름 추천해 주세요' });
-    return chips;
-  }
-
-  function petPersonalityAck() {
-    if (!petPersonality) return '';
-    const phrase = petPersonalityPhrase(petPersonality);
-    return phrase ? `${phrase} 아이군요. ` : '그런 성격이시군요. ';
-  }
-
-  function buildPetQuestionReply(step, kind, photo) {
-    const kindLabel = kind === 'cat' ? '고양이' : kind === 'dog' ? '강아지' : '반려동물';
-    if (step === 1) {
-      const photoPart = photo && photo.label ? `사진 속 아이는 ${photo.label}이네요. ` : '';
-      return `${photoPart}${kindLabel} 이름을 지어 드릴게요. 먼저, 이 아이는 평소에 어떤 성격인가요? 말로 하셔도 되고 아래에서 골라도 돼요.`;
-    }
-    if (step === 2) {
-      const ack = petPersonalityAck();
-      return `${ack}어떤 느낌의 이름이 좋으세요? 귀엽고 깜찍한 느낌, 고급스러운 느낌, 웃긴 느낌, 자연스러운 느낌, 외국 이름 느낌 중에서 골라 주셔도 돼요.`;
-    }
-    const ackParts = [];
-    if (petPersonality) ackParts.push(petPersonalityAck().trim());
-    if (petVibe) ackParts.push(`${petVibe} 느낌이 좋겠어요.`);
-    const lookLabel = petAppearanceLabel();
-    if (lookLabel) ackParts.push(`${lookLabel}${hasBatchim(lookLabel) ? '이군요.' : '군요.'}`);
-    const ack = ackParts.length ? `${ackParts.join(' ')} ` : '';
-    return `${ack}마지막으로, 이름에 담고 싶은 사연이 있나요? "바람처럼 자유롭게"처럼 한 마디면 충분해요. 없으면 없어요를 눌러 주세요.`;
-  }
-
-  function petQuestionChips(step) {
-    if (step === 1) return ['활발한 편이에요', '조용한 편이에요', '장난기 많아요', '도도해요', '순둥해요', '잘 모르겠어요'];
-    if (step === 2) return ['귀엽고 깜찍한 느낌', '고급스러운 느낌', '웃긴 느낌', '자연스러운 느낌', '외국 이름 느낌', '잘 모르겠어요'];
-    return ['없어요', '바람처럼 자유롭게', '보물처럼 소중하게', '가족이 다 같이 부르기 좋게', '밝고 귀엽게'];
-  }
-
-  function buildPetNameCandidates(data, kind, hintTextValue, photo, offset = 0, boostTags = []) {
-    let list = data.pet || [];
-    /* 이미 보여준 이름은 빼고 고른다. 남는 이름이 거의 없을 때만 처음부터 다시 돈다 */
-    if (petShownNames.length) {
-      const fresh = list.filter((item) => !petShownNames.includes(item.name));
-      if (fresh.length >= 4) list = fresh;
-    }
-    const photoTags = photo && photo.tags ? photo.tags : [];
-    const lookTags = petLookTags(photo);
-    const photoOnlyTags = lookTags.filter((tag) => !petAppearanceTags.includes(tag));
-    const textTags = petTagsFromText(hintTextValue).filter((tag) => !photoTags.includes(tag) && !petAppearanceTags.includes(tag) && !boostTags.includes(tag));
-    const answerTags = petMatchTags(petPersonality, petVibe);
-    const storyHint = petStoryHint(petStory);
-    const scored = list.map((item, order) => {
-      let score = 0;
-      /* 반려동물 이름은 부르기 쉬운 2~3음절 위주. 1음절(콩·밤)은 가끔 */
-      const nameLen = Array.from(item.name || '').length;
-      if (nameLen < 1 || nameLen > 4) return { item, order, score: -99 };
-      /* "세 글자 말고" 같은 이름 길이 조건은 대화 내내 지킨다 */
-      if (petMaxNameLength && nameLen > petMaxNameLength) return { item, order, score: -99 };
-      if (nameLen === 2) score += 3;
-      else if (nameLen === 3) score += 1.5;
-      else if (nameLen === 1) score -= 3;
-      else if (nameLen === 4) score -= 4;
-      if (kind === 'cat' || kind === 'dog') {
-        if (item.kind === kind) score += 2;
-        else if (item.kind === 'both') score += 1;
-        else score -= 10;
-      }
-      const tags = item.tags || [];
-      const styles = item.styles || [];
-      /* 손님이 말한 털색·무늬는 성격과 같은 세기(+6), 사진에서만 읽은 털색은 중간(+4) */
-      if (petAppearanceTags.length) {
-        petAppearanceTags.forEach((tag) => { if (tags.includes(tag)) score += 6; });
-      } else {
-        photoOnlyTags.forEach((tag) => { if (tags.includes(tag)) score += 4; });
-      }
-      textTags.forEach((tag) => { if (tags.includes(tag)) score += 4; });
-      /* 항의하면서 새로 말한 조건(예: 주황색)은 가장 세게 반영한다 */
-      boostTags.forEach((tag) => { if (tags.includes(tag)) score += 14; });
-      answerTags.forEach((tag) => {
-        if (tags.includes(tag)) score += 5;
-        if (styles.includes(tag)) score += 3;
-      });
-      if (petPersonality) {
-        const p = petPersonality;
-        if (/활발/.test(p) && /활발|신나|씩씩|빠른|날렵|번개|탄탄/.test(item.mood)) score += 3;
-        if (/장난/.test(p) && /장난|신나|활발|귀엽|엉뚱/.test(item.mood)) score += 3;
-        if (/조용|순한/.test(p) && /조용|차분|순한|순둥/.test(item.mood)) score += 3;
-        if (/도도/.test(p) && /우아|고급|새침|고양이/.test(item.mood)) score += 3;
-        /* 겁이 많은 아이에게는 편안하고 부드러운 이름을 우선 고른다 */
-        if (/겁|소심/.test(p) && petSoftMood(item)) score += 4;
-      }
-      if (storyHint.styles.some((s) => styles.includes(s))) score += 4;
-      if (storyHint.tags.some((t) => tags.includes(t))) score += 3;
-      return { item, order, score };
-    }).filter((x) => x.score >= 0)
-      .sort((a, b) => b.score - a.score || a.order - b.order);
-    if (!scored.length) return [];
-    const start = ((offset % scored.length) + scored.length) % scored.length;
-    const rankedList = scored.slice(start).concat(scored.slice(0, start)).map((x) => x.item);
-    const pool = rankedList.slice(0, 12);
-    const picked = pool.slice(0, 4);
-    /* 털색·무늬 조건이 있으면 추천 3개 중 최소 2개는 그 조건에 맞는 이름으로 채운다.
-       12개 안에 조건에 맞는 이름이 부족하면 뒤 순위에서도 찾아 채운다 */
-    if (lookTags.length && picked.length >= 2) {
-      const matches = (item) => lookTags.some((tag) => (item.tags || []).includes(tag));
-      const target = Math.min(2, picked.length);
-      const top3 = picked.slice(0, 3);
-      let count = top3.filter(matches).length;
-      if (count < target) {
-        const extras = rankedList.slice(3).filter((item) => matches(item) && !top3.includes(item));
-        for (let i = top3.length - 1; i >= 0 && count < target && extras.length; i -= 1) {
-          if (matches(top3[i])) continue;
-          top3[i] = extras.shift();
-          count += 1;
-        }
-        return top3.concat(picked.filter((item) => !top3.includes(item))).slice(0, 4);
-      }
-    }
-    return picked;
-  }
-
-  /* 이름 하나에 붙일 수 있는 이유 문장을 종류별로 모은다.
-     실제로 맞는 것만 넣는다: 이름 뜻(mood)은 항상, 털색·성격·분위기는 조건이 맞을 때만 */
-  function petReasonOptions(item, photo) {
-    const tags = item.tags || [];
-    const styles = item.styles || [];
-    const opts = { look: '', personality: '', vibe: '', mood: item.mood ? '이름 뜻이 잘 어울려요' : '부르기 좋은 이름이에요' };
-    const matchedLook = petLookTags(photo).find((tag) => tags.includes(tag));
-    if (matchedLook) {
-      opts.look = matchedLook === '얼룩' ? '얼룩 무늬에 어울려요' : `${matchedLook === '황금' || matchedLook === '크림' ? `${matchedLook}색` : matchedLook} 털에 어울려요`;
-    }
-    const personalityTags = petMatchTags(petPersonality, '').filter((tag) => !PET_LOOK_TAGS.includes(tag));
-    if (petPersonality && /겁|소심/.test(petPersonality)) {
-      if (petSoftMood(item)) opts.personality = '겁이 많은 아이에게 편안하고 부드러운 이름이에요';
-    } else if (petPersonality && personalityTags.some((tag) => tags.includes(tag) || styles.includes(tag))) {
-      opts.personality = `${petPersonality} 성격에 어울려요`;
-    }
-    if (petVibe) {
-      const style = petStyleOfVibe(petVibe);
-      if (style && styles.includes(style)) opts.vibe = `${petVibe} 분위기에 어울려요`;
-    }
-    return opts;
-  }
-
-  function petReasonFor(item, photo, index = 0, used = null) {
-    const opts = petReasonOptions(item, photo);
-    const start = PET_REASON_FOCUS[index % PET_REASON_FOCUS.length];
-    const order = [start].concat(PET_REASON_FOCUS.filter((key) => key !== start));
-    for (const key of order) {
-      if (opts[key] && (!used || !used.has(opts[key]))) {
-        if (used) used.add(opts[key]);
-        return opts[key];
-      }
-    }
-    /* 같은 문구를 이름마다 반복하지 않는다: 마지막에는 다른 문장으로 */
-    const lastResort = [
-      '이름 뜻이 잘 어울려요',
-      '짧고 발음이 부드러워 부르기 편해요',
-      '부르기 좋은 이름이에요',
-    ];
-    for (const line of lastResort) {
-      if (!used || !used.has(line)) {
-        if (used) used.add(line);
-        return line;
-      }
-    }
-    return opts.mood;
-  }
-
-  /* 반려동물 추천 답변: 이름 3개 + 이유 한 줄씩. 사연 문장은 인용하지 않는다 */
-  function buildPetDirectReply({ kind, photo, candidates, offset = 0, objection = null }) {
-    if (!candidates.length) return '';
-    const shown = candidates.slice(0, 3);
-    const kindLabel = kind === 'cat' ? '고양이' : kind === 'dog' ? '강아지' : '반려동물';
-    const first = petShownNames.length === 0;
-    const photoPart = first && !objection && photo && photo.label ? `사진 속 아이는 ${photo.label}이네요. ` : '';
-    let lead;
-    let closing = '이 중 마음에 드는 이름이 있으세요?';
-    if (objection) {
-      const rejected = objection.names || [];
-      const condition = objection.condition || '';
-      if (objection.kind === 'length') {
-        lead = `${{ 2: '두 글자', 1: '한 글자' }[objection.maxLen] || `${objection.maxLen || 2}글자`} 이하로 다시 골라 봤어요.`;
-        closing = '이 중 마음에 드는 이름이 있으세요?';
-      } else if (objection.kind === 'repeat') {
-        lead = `방금 하신 말씀을 제대로 못 들은 것 같아 죄송해요.${condition ? ` ${condition} 이런 이름은 어때요?` : ''}`;
-      } else if (rejected.length) {
-        const last = rejected[rejected.length - 1];
-        lead = `죄송해요, ${rejected.join(', ')}${hasBatchim(last) ? '은' : '는'} 안 맞겠네요.${condition ? ` ${condition} 이런 이름은 어때요?` : ''}`;
-      } else {
-        lead = `죄송해요, 제가 잘못 골랐네요.${condition ? ` ${condition} 이런 이름은 어때요?` : ''}`;
-      }
-      closing = '이번엔 마음에 드는 이름이 있으세요?';
-    } else if (first) {
-      lead = `${kindLabel} 이름을 골라 봤어요.`;
-    } else {
-      lead = `${kindLabel} 이름을 다른 느낌으로 더 골라 봤어요.`;
-    }
-    const used = new Set();
-    const list = shown.map((c, i) => {
-      const particle = hasBatchim(c.name) ? '은' : '는';
-      return `${c.name}(${c.mood})${particle} ${petReasonFor(c, photo, i, used)}`;
-    }).join('. ');
-    return `${photoPart}${lead} ${list}. ${closing}`;
-  }
-
-  /* "어울리나요?" 질문에 코드가 먼저 답한다. 추천은 직전 3개 안에서만 보고,
-     딱 맞는 이름이 없으면 솔직히 말한 뒤 뜻·털색·사연이 맞는 이름을 다시 고른다 */
-  function petSuitabilityAnswer(text, data, { kind = '', photo = null } = {}) {
-    const raw = String(text || '');
-    const lastNames = petLastRecommended.length
-      ? petLastRecommended.slice()
-      : ((lastPetCard && Array.isArray(lastPetCard.cards)) ? lastPetCard.cards.map((c) => c.name) : []);
-    if (!lastNames.length) return null;
-    const lastItems = lastNames.map((n) => petFindItem(data, n)).filter(Boolean);
-    const mentionItem = lastNames.map((n) => ({ name: n, item: petFindItem(data, n) })).find((x) => petTextMentionsName(raw, x.name));
-    const mentioned = mentionItem ? mentionItem.name : '';
-    const wantLook = petConditionLookTags(raw);
-    const storyHint = petStoryHint(raw);
-    const hasMeaningWord = /(뜻|의미)/.test(raw);
-    let condition = '';
-    if (wantLook.length) condition = 'look';
-    else if (hasMeaningWord || (lastItems.length && lastItems.some((item) => petMoodMatchesText(item, raw)))) condition = 'meaning';
-    else if (storyHint.tags.length || storyHint.styles.length) condition = 'story';
-    const conditionLabel = condition === 'look' ? petAppearanceLabel(wantLook)
-      : condition === 'meaning' ? '그 뜻'
-      : condition === 'story' ? '말씀하신 사연'
-      : '지금 아이';
-    const conditionParticle = condition === 'meaning' ? '과' : condition === '' ? '와' : '에';
-    const particleOf = (name, withBatchim, without) => (hasBatchim(name) ? withBatchim : without);
-    const explainFor = (item) => {
-      if (condition === 'look') {
-        const hit = wantLook.find((tag) => (item.tags || []).includes(tag));
-        return hit ? `${petAppearanceLabel([hit])}${conditionParticle} 어울려요` : '';
-      }
-      if (condition === 'meaning') {
-        return petMoodMatchesText(item, raw) ? `${item.mood}라는 뜻이에요` : '';
-      }
-      if (condition === 'story') return petStoryMatchesItem(item, raw) ? '말씀하신 사연의 분위기에 어울려요' : '';
-      const opts = petReasonOptions(item, photo);
-      return opts.look || opts.personality || opts.vibe || '';
-    };
-    const fitsItem = (item) => {
-      if (!item) return false;
-      if (condition === 'look') return wantLook.some((tag) => (item.tags || []).includes(tag));
-      if (condition === 'meaning') return petMoodMatchesText(item, raw);
-      if (condition === 'story') return petStoryMatchesItem(item, raw);
-      const opts = petReasonOptions(item, photo);
-      return Boolean(opts.look || opts.personality || opts.vibe || petStoryMatchesItem(item, petStory));
-    };
-    const recommendMatches = (lead) => {
-      const matches = petFindConditionMatches(condition, raw, data, { kind, maxNameLength: petMaxNameLength }, lastNames);
-      if (matches.length) {
-        const names = matches.map((m) => m.name);
-        const last = names[names.length - 1];
-        const moodText = matches.slice(0, 2).map((m) => `${m.name}(${m.mood})`).join(', ');
-        const reply = `${lead} ${moodText}${particleOf(last, '은', '는')} ${conditionLabel}${conditionParticle} 잘 어울려요. 이런 이름은 어때요?`;
-        namingRecommendedFor = 'pet';
-        names.forEach((n) => { if (!petShownNames.includes(n)) petShownNames.push(n); });
-        petLastRecommended = names.slice();
-        return { askStep: 0, reply, chips: petPreviewChips(matches), candidates: matches, rememberCard: true };
-      }
-      const reply = `${lead} 지금 이름 자료에는 ${conditionLabel}${conditionParticle} 딱 맞는 이름이 없어요. 다른 느낌으로 다시 골라 볼까요?`;
-      return { askStep: 0, reply, chips: [], candidates: [], rememberCard: false };
-    };
-
-    /* 1) 직전에 추천한 이름을 콕 집어 물은 경우 */
-    if (mentioned) {
-      const item = mentionItem.item || { name: mentioned, mood: '', tags: [], styles: [] };
-      const fit = fitsItem(item);
-      const nameWithParticle = `${mentioned}${particleOf(mentioned, '은', '는')}`;
-      if (fit) {
-        const why = explainFor(item);
-        let reply = `네, ${nameWithParticle} ${conditionLabel}${conditionParticle} 잘 어울려요.`;
-        if (why) reply += ` ${mentioned}${particleOf(mentioned, '은', '는')} ${why}.`;
-        reply += ' 다른 이름도 더 볼까요?';
-        return { askStep: 0, reply, chips: petPreviewChips(lastItems.length ? lastItems : [item]), candidates: lastItems.length ? lastItems : [item], rememberCard: false };
-      }
-      return recommendMatches(`솔직히 말씀드리면 ${nameWithParticle} ${conditionLabel}${conditionParticle} 잘 안 맞아요.`);
-    }
-
-    /* 2) 이름을 콕 집지 않고 물은 경우: 직전 3개 중 맞는 이름을 먼저 찾는다 */
-    const fits = lastItems.filter(fitsItem);
-    if (fits.length) {
-      const names = fits.map((item) => item.name);
-      const last = names[names.length - 1];
-      const first = fits[0];
-      const why = explainFor(first);
-      let reply = `네, ${names.join(', ')}${particleOf(last, '은', '는')} ${conditionLabel}${conditionParticle} 잘 어울려요.`;
-      if (why) reply += ` ${first.name}(${first.mood || '이름'})${particleOf(first.name, '은', '는')} ${why}.`;
-      reply += ' 다른 이름도 더 볼까요?';
-      return { askStep: 0, reply, chips: petPreviewChips(lastItems), candidates: lastItems, rememberCard: false };
-    }
-    if (condition) {
-      return recommendMatches(`솔직히 말씀드리면 지금 추천한 ${lastNames.join(', ')} 중에는 ${conditionLabel}${conditionParticle} 딱 맞는 이름은 없어요.`);
-    }
-    /* 조건이 없는 막연한 질문은 추천한 이름의 뜻으로 답한다 */
-    const first = lastItems[0] || { name: lastNames[0], mood: '' };
-    const reply = `네, ${first.name}(${first.mood || '이름'})${particleOf(first.name, '은', '는')} 지금 아이와 잘 어울려요. 다른 이름도 더 볼까요?`;
-    return { askStep: 0, reply, chips: petPreviewChips(lastItems), candidates: lastItems, rememberCard: false };
-  }
-
-  /* 음식 이름 속설: 속설이라고 솔직히 말하고 콩이·호두·보리를 추천한다(질문에 답이 먼저) */
-  function petFoodSuperstitionAnswer(data, photo) {
-    const foods = ['콩이', '호두', '보리'].map((name) => petFindItem(data, name)).filter(Boolean);
-    if (!foods.length) return null;
-    const used = new Set();
-    const list = foods.map((c, i) => {
-      const particle = hasBatchim(c.name) ? '은' : '는';
-      return `${c.name}(${c.mood})${particle} ${petReasonFor(c, photo, i, used)}`;
-    }).join('. ');
-    const oldLine = /(오래|장수|건강)/.test(String(petStory || '')) ? ' 예부터 음식 이름을 지어 주면 오래 산다는 말도 있어요.' : '';
-    const reply = `그런 속설은 있지만 과학적 근거는 없어요.${oldLine} 그래도 그런 이름을 찾으신다면 ${list}. 이런 이름은 어때요?`;
-    return { foods, reply };
-  }
-
-  /* 반려동물 작명 한 턴 처리(화면·모델과 분리된 대화 규칙).
-     pet 모드 통화에서는 이 함수만 타므로 사람 작명·성씨·한자·사주 코드로 넘어가지 않는다.
-     단계는 성격(1) → 느낌(2) → 사연(3) → 추천(4) 순서로만 움직인다.
-     답은 어느 단계에서든 저장하고, 같은 질문을 두 번 묻지 않는다 */
-  function petTurnResult(text, data, { kind = '', photo = null, hintText = '' } = {}) {
-    const rawText = String(text || '');
-    const trimmed = rawText.trim();
-    const petSkip = PET_SKIP_RE.test(trimmed);
-    const previousStage = petChatStage;
-    let petVibeUnheard = false;
-
-    /* 0) "세 글자 말고" 같은 이름 길이 조건은 기억해 두고 대화 내내 지킨다 */
-    const parsedLengthCap = petParseLengthCap(rawText);
-    const lengthChanged = Boolean(parsedLengthCap && parsedLengthCap !== petMaxNameLength);
-    if (lengthChanged) {
-      petMaxNameLength = parsedLengthCap;
-      namingOffset = 0;
-    }
-
-    /* 0.1) 어느 답에든 털색·무늬가 나오면 함께 저장한다(따로 묻는 질문은 없다) */
-    const lookTags = petConditionLookTags(rawText);
-    if (!petAppearanceTags.length && lookTags.length) petAppearanceTags = lookTags;
-
-    /* 0.2) 음식 이름으로 지으면 오래 산다는 속설 질문: 속설이라고 답을 먼저 하고 콩이·호두·보리를 추천한다 */
-    if (petIsFoodNameQuestion(rawText)) {
-      const foodAnswer = petFoodSuperstitionAnswer(data, photo);
-      if (foodAnswer) {
-        petChatStage = 4;
-        namingRecommendedFor = 'pet';
-        foodAnswer.foods.forEach((c) => { if (!petShownNames.includes(c.name)) petShownNames.push(c.name); });
-        petLastRecommended = foodAnswer.foods.map((c) => c.name);
-        return { askStep: 0, reply: foodAnswer.reply, chips: petPreviewChips(foodAnswer.foods), candidates: foodAnswer.foods, rememberCard: true };
-      }
-    }
-
-    const petWantsRecommendation = petIsRecommendRequest(rawText, namingRecommendedFor);
-
-    /* 0.3) 아직 질문 단계인데 손님이 질문하면 답부터 하도록 AI에 맡긴다(조건은 참고 자료에 함께 준다). 단계는 그대로 */
-    if (previousStage <= 2 && !petSkip && petIsQuestionText(rawText)) {
-      return { askStep: 0, reply: '', chips: [], candidates: [], rememberCard: false };
-    }
-
-    /* 1) 지금 물어본 단계의 답을 반드시 저장한다. 저장했거나 건너뛰면 그 단계는 두 번 묻지 않는다 */
-    if (previousStage <= 1) {
-      if (!petPersonality) {
-        const p = parsePetPersonality(rawText);
-        if (petSkip) petSkipped.personality = true;
-        else if (p) petPersonality = p;
-        else if (trimmed && !PET_SUBJECT_RE.test(trimmed) && !petWantsRecommendation) petPersonality = trimmed.slice(0, 20);
-        else petSkipped.personality = true;
-      }
-      if (!petVibe) {
-        const v = parsePetVibe(rawText);
-        if (v) petVibe = v;
-      }
-    } else if (previousStage === 2) {
-      /* 느낌 단계: 버튼 항목이나 비슷한 말만 저장한다. 알아듣지 못한 말은 저장하지 않고 다시 묻는다 */
-      if (!petVibe) {
-        const v = parsePetVibe(rawText);
-        if (petSkip) petSkipped.vibe = true;
-        else if (v) petVibe = v;
-        else if (petWantsRecommendation) petSkipped.vibe = true;
-        else petVibeUnheard = true;
-      }
-    } else if (previousStage === 3) {
-      /* 사연 단계: 어떤 말이 들어와도 저장하고 추천으로 넘어간다 */
-      if (petSkip) petSkipped.story = true;
-      else if (trimmed) petStory = trimmed.slice(0, 60);
-      else petSkipped.story = true;
-    }
-    if (petWantsRecommendation && previousStage < 4) {
-      /* 먼저 추천을 바라면 남은 질문은 건너뛰고 바로 추천한다 */
-      if (!petPersonality) petSkipped.personality = true;
-      if (!petVibe) petSkipped.vibe = true;
-      if (!petStory) petSkipped.story = true;
-    }
-
-    /* 1.5) 느낌 단계에서 알아듣지 못했으면 단계를 그대로 두고 다시 묻는다(엉뚱한 말을 저장·반복하지 않음) */
-    if (previousStage === 2 && petVibeUnheard) {
-      petChatStage = 2;
-      return {
-        askStep: 2,
-        reply: petVibeRetryReply(),
-        chips: petQuestionChips(2),
-        candidates: [],
-        rememberCard: false,
-      };
-    }
-
-    /* 2) 아직 질문할 단계가 남았으면 다음 질문 하나만 묻는다 */
-    if (previousStage < 4) {
-      const next = petNextQuestion();
-      petChatStage = next > 0 ? next : 4;
-      if (next > 0) {
-        return {
-          askStep: next,
-          reply: buildPetQuestionReply(next, kind, photo),
-          chips: petQuestionChips(next),
-          candidates: [],
-          rememberCard: false,
-        };
-      }
-    }
-
-    const recommend = (objection) => {
-      const boostTags = objection ? objection.boostTags : [];
-      const candidates = buildPetNameCandidates(data, kind, hintText, photo, namingOffset, boostTags);
-      if (!candidates.length) return null;
-      const reply = buildPetDirectReply({ kind, photo, candidates, offset: namingOffset, objection });
-      namingRecommendedFor = 'pet';
-      candidates.slice(0, 3).forEach((c) => { if (!petShownNames.includes(c.name)) petShownNames.push(c.name); });
-      petLastRecommended = candidates.slice(0, 3).map((c) => c.name);
-      return { askStep: 0, reply, chips: petPreviewChips(candidates), candidates, rememberCard: true };
-    };
-
-    /* 3) 추천 뒤 항의(이름이 안 맞다 / 방금 말했는데 또 반복한다)에는 한 문장으로 사과하고 다시 추천한다 */
-    const petComplaint = namingRecommendedFor === 'pet' && PET_COMPLAINT_RE.test(rawText);
-    const petObjection = previousStage === 4 && namingRecommendedFor === 'pet' && (petComplaint || PET_OBJECTION_RE.test(rawText));
-    if (petObjection) {
-      const petObjectionLook = petConditionLookTags(rawText);
-      const petObjectionTags = petTagsFromText(rawText).filter((tag) => !PET_LOOK_TAGS.includes(tag) || petObjectionLook.includes(tag));
-      if (petObjectionLook.length) petAppearanceTags = petObjectionLook;
-      /* 거절한 이름은 직전에 추천한 3개 안에서만 찾는다(단어 속 글자를 이름으로 보지 않는다) */
-      const petRejected = petLastRecommended.filter((n) => petTextMentionsName(rawText, n));
-      petRejected.forEach((n) => { if (!petShownNames.includes(n)) petShownNames.push(n); });
-      const objection = {
-        names: petRejected,
-        condition: petTagPhrase(petObjectionTags[0] || ''),
-        kind: petComplaint && !petRejected.length && !petObjectionLook.length ? 'repeat' : (petRejected.length ? 'name' : 'generic'),
-        boostTags: petObjectionTags,
-      };
-      const result = recommend(objection);
-      if (result) return result;
-    }
-
-    /* 3.5) "어울리나요?" 질문은 항의가 아니므로 먼저 답한다(단어 속 글자를 이름으로 보지 않는다).
-       "어떤 이름이 좋을까요?"처럼 추천을 바라는 말은 추천으로 넘긴다 */
-    if (previousStage === 4 && namingRecommendedFor === 'pet' && !petWantsRecommendation && petIsSuitabilityQuestion(rawText)) {
-      const answer = petSuitabilityAnswer(rawText, data, { kind, photo });
-      if (answer) return answer;
-    }
-
-    /* 4) 첫 추천(모든 질문을 마쳤을 때), "다른 이름" 요청, 이름 길이 조건이 바뀌었을 때 새로 고른다.
-       질문이면 여기서 추천하지 않고 AI가 질문에 먼저 답하게 둔다 */
-    if (previousStage < 4 || petWantsRecommendation || lengthChanged) {
-      const lengthObjection = lengthChanged
-        ? { names: [], condition: '', kind: 'length', maxLen: petMaxNameLength, boostTags: [] }
-        : null;
-      const result = recommend(lengthObjection);
-      if (result) return result;
-    }
-
-    /* 5) "미야로 정할까요?" 같은 말은 모델이 마지막 후보를 보며 대답한다 */
-    return { askStep: 0, reply: '', chips: [], candidates: [], rememberCard: false };
-  }
-
   /* ── 반려동물 이름 카드: 고른 이름·이유·사진을 한 장 이미지로 ── */
   function rememberPetCard(kind, photo, candidates) {
     const kindLabel = kind === 'cat' ? '고양이' : kind === 'dog' ? '강아지' : '반려동물';
@@ -5629,7 +5124,7 @@
       cards: candidates.slice(0, 3).map((c, i) => ({
         name: c.name,
         mood: c.mood,
-        reason: petReasonFor(c, photo, i, usedReasons),
+        reason: petReasonFor(c, photo, i, usedReasons, petState),
       })),
     };
   }
@@ -5868,7 +5363,7 @@
   function petReferenceNote(text, data, { kind = '', photo = null, hintText = '' } = {}) {
     const petKind = kind;
     const petPhoto = photo;
-    const result = petTurnResult(text, data, { kind: petKind, photo: petPhoto, hintText });
+    const result = petTurnResult(text, data, { kind: petKind, photo: petPhoto, hintText, state: petState, lastPetCard });
     let petCandidates = result.candidates || [];
     if (result.askStep) {
       namingDirectReply = result.reply;
@@ -5888,15 +5383,15 @@
     const kindLabel = petKind === 'cat' ? '고양이' : petKind === 'dog' ? '강아지' : '반려동물';
     const petInfo = [`- 반려동물(${kindLabel}) 이름 상담이다. 사람 이름과 달리 성씨·한자·사주·81수리를 묻거나 풀이하지 않는다.`];
     if (petPhoto && petPhoto.label) petInfo.push(`- 사진에서 읽은 겉모습: ${petPhoto.label} (기기 안에서만 봄, 저장 안 함).`);
-    if (petAppearanceTags.length) petInfo.push(`- 손님이 말한 겉모습: ${petAppearanceLabel()}`);
-    if (petPersonality) petInfo.push(`- 손님이 말한 성격: ${petPersonality}`);
-    if (petVibe) petInfo.push(`- 손님이 원하는 분위기: ${petVibe}`);
-    if (petStory) petInfo.push(`- 손님이 말한 사연: ${petStory}`);
-    if (petMaxNameLength) petInfo.push(`- 이름 길이 조건: ${petMaxNameLength}음절 이하(손님이 "세 글자 말고"처럼 말함 — 대화 내내 지킨다).`);
+    if (petState.appearanceTags.length) petInfo.push(`- 손님이 말한 겉모습: ${petAppearanceLabel(undefined, petState)}`);
+    if (petState.personality) petInfo.push(`- 손님이 말한 성격: ${petState.personality}`);
+    if (petState.vibe) petInfo.push(`- 손님이 원하는 분위기: ${petState.vibe}`);
+    if (petState.story) petInfo.push(`- 손님이 말한 사연: ${petState.story}`);
+    if (petState.maxNameLength) petInfo.push(`- 이름 길이 조건: ${petState.maxNameLength}음절 이하(손님이 "세 글자 말고"처럼 말함 — 대화 내내 지킨다).`);
     const petQuestionTurn = petIsQuestionText(text) && !result.reply;
     if (petQuestionTurn) petInfo.push('- 이번 말은 질문이다: 새 이름을 먼저 추천하지 말고 질문에 먼저 답한다.');
     if (petCandidates.length) petInfo.push(`- 반려동물 후보: ${petCandidates.map((c) => `${c.name}(${c.mood})`).join(', ')}`);
-    petInfo.push(`- 추천 요청 여부: ${petQuestionTurn ? '아니오(질문에 먼저 답한다)' : (namingRecommendedFor === 'pet' ? '예' : '아니오')}`);
+    petInfo.push(`- 추천 요청 여부: ${petQuestionTurn ? '아니오(질문에 먼저 답한다)' : (petState.recommendedFor === 'pet' ? '예' : '아니오')}`);
     const bottom = [
       '반려동물 이름 상담이다. 성씨·한자·사주·81수리를 묻거나 풀이하지 말고 위 반려동물 후보 중에서만 고른다.',
       '반려동물 이름은 부르기 좋고 느낌이 잘 맞는 쪽으로 2~3개 고르고, 후보에 없는 이름을 지어내지 마라.',
@@ -5932,10 +5427,11 @@
       /* pet 모드 통화는 사람 작명·사주·한자·성씨 코드를 타지 않고 여기서 바로 반려동물 규칙으로 끝낸다 */
       const petKind = detectPetKind(text) || detectPetKind(recentUserText) || (prepPetPhoto && prepPetPhoto.kind) || prepPetKind || '';
       const petPhoto = prepPetPhoto;
-      const filterKey = ['pet', petKind, petPhoto ? petPhoto.tags.join(',') : '', petAppearanceTags.join(','), petChatStage, petPersonality, petVibe, petStory, petMaxNameLength].join('|');
+      const filterKey = ['pet', petKind, petPhoto ? petPhoto.tags.join(',') : '', petState.appearanceTags.join(','), petState.stage, petState.personality, petState.vibe, petState.story, petState.maxNameLength].join('|');
       if (filterKey !== namingFilterKey) {
         namingFilterKey = filterKey;
         namingOffset = 0;
+        petState.offset = 0;
       }
       return petReferenceNote(text, data, { kind: petKind, photo: petPhoto, hintText });
     }

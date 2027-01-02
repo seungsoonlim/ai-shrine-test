@@ -38,13 +38,9 @@ function extractConst(name) {
 
 /* app.js에서 반려동물 대화에 필요한 함수·상수·상태만 뽑아 vm 안에서 앱과 같은 순서로 돌린다 */
 const fnNames = [
-  'hasBatchim', 'petAppearanceLabel', 'petLookTags',
-  'buildPetNameCandidates', 'petReasonOptions', 'petReasonFor', 'buildPetDirectReply',
-  'buildPetQuestionReply', 'petQuestionChips', 'petPreviewChips', 'petNextQuestion',
-  'petSuitabilityAnswer', 'petPersonalityAck', 'petFoodSuperstitionAnswer',
-  'beginPetConversation', 'isPetCall', 'wantsPetSubject', 'petTurnResult', 'petReferenceNote', 'namingReferenceNote',
+  'beginPetConversation', 'isPetCall', 'wantsPetSubject', 'petReferenceNote', 'namingReferenceNote',
 ];
-const constNames = ['PET_SUBJECT_RE', 'HUMAN_BABY_RE', 'NAMING_QUESTION_RE'];
+const constNames = ['HUMAN_BABY_RE', 'NAMING_QUESTION_RE'];
 
 const code = `
 const {
@@ -53,12 +49,23 @@ const {
 } = __petColor;
 const {
   PET_UNHEARD_REPLY, PET_SKIP_RE, PET_OBJECTION_RE, PET_COMPLAINT_RE, PET_SUITABILITY_RE, PET_NEGATIVE_RE,
-  PET_RECOMMEND_RE, NEXT_NAME_RE, PET_REASON_FOCUS,
+  PET_RECOMMEND_RE, NEXT_NAME_RE, PET_REASON_FOCUS, PET_SUBJECT_RE, hasBatchim,
   detectPetKind, parsePetPersonality, petPersonalityPhrase, petSoftMood, parsePetVibe, petVibeRetryReply,
   petStyleOfVibe, petMatchTags, petStoryHint, petTagPhrase, parsePetAppearance, petConditionLookTags,
   petTextMentionsName, petIsSuitabilityQuestion, petFindItem, petMoodMatchesText, petStoryMatchesItem,
   petFindConditionMatches, petParseLengthCap, petIsRecommendRequest, petIsQuestionText, petIsFoodNameQuestion,
 } = __petNaming;
+const {
+  petAppearanceLabel, petLookTags, petPreviewChips, buildPetNameCandidates, petReasonOptions: petReasonOptionsRaw,
+  petReasonFor: petReasonForRaw, buildPetDirectReply,
+} = __petCandidates;
+const {
+  createPetState, resetPetState, petNextQuestion, petPersonalityAck, petQuestionChips, buildPetQuestionReply,
+  petSuitabilityAnswer, petFoodSuperstitionAnswer, petTurnResult,
+} = __petSession;
+const petState = createPetState();
+const petReasonOptions = (item, photo) => petReasonOptionsRaw(item, photo, petState);
+const petReasonFor = (item, photo, index, used) => petReasonForRaw(item, photo, index, used, petState);
 let activeCharacterId = 'jakmyeong';
 let history = [];
 let namingCallMode = '';
@@ -73,15 +80,6 @@ let namingDirectReply = '';
 let namingRecommendedFor = '';
 let namingOffset = 0;
 let namingFilterKey = '';
-let petChatStage = 0;
-let petPersonality = '';
-let petVibe = '';
-let petAppearanceTags = [];
-let petStory = '';
-let petShownNames = [];
-let petLastRecommended = [];
-let petMaxNameLength = 0;
-let petSkipped = { personality: false, vibe: false, story: false };
 let lastPetCard = null;
 let prepPetPhoto = null;
 let prepPetKind = 'cat';
@@ -91,7 +89,10 @@ globalThis.__api = {
   get state() {
     return {
       activeCharacterId, namingCallMode, namingSubject, namingSurname, namingDirectReply, namingRecommendedFor,
-      petChatStage, petPersonality, petVibe, petAppearanceTags, petStory, petShownNames, petLastRecommended, petMaxNameLength, petSkipped, lastPetCard, history,
+      petChatStage: petState.stage, petPersonality: petState.personality, petVibe: petState.vibe,
+      petAppearanceTags: petState.appearanceTags, petStory: petState.story, petShownNames: petState.shownNames,
+      petLastRecommended: petState.lastRecommended, petMaxNameLength: petState.maxNameLength, petSkipped: petState.skipped,
+      petState, lastPetCard, history,
     };
   },
   set state(v) {
@@ -102,23 +103,30 @@ globalThis.__api = {
     if ('prepPetPhoto' in v) prepPetPhoto = v.prepPetPhoto;
     if ('prepPetKind' in v) prepPetKind = v.prepPetKind;
     if ('history' in v) history = v.history;
-    if ('petMaxNameLength' in v) petMaxNameLength = v.petMaxNameLength;
+    if ('petMaxNameLength' in v) petState.maxNameLength = v.petMaxNameLength;
   },
   get prepPhoto() { return prepPetPhoto; },
   set prepPhoto(v) { prepPetPhoto = v; },
-  beginPetConversation, namingReferenceNote, wantsPetSubject, buildPetQuestionReply, petQuestionChips,
-  buildPetNameCandidates, buildPetDirectReply, petConditionLookTags, petReasonOptions, petReasonFor, petTextMentionsName,
+  beginPetConversation, namingReferenceNote, wantsPetSubject,
+  buildPetQuestionReply: (step, kind, photo) => buildPetQuestionReply(step, kind, photo, petState),
+  petQuestionChips, buildPetDirectReply: (opts) => buildPetDirectReply({ ...opts, state: petState }),
+  petConditionLookTags, petReasonOptions, petReasonFor, petTextMentionsName,
   petIsSuitabilityQuestion, petMoodMatchesText, petPhotoLabelFromTags, classifyPetRgb, analyzePetPixels, parsePetVibe,
-  parsePetPersonality, petIsQuestionText, petParseLengthCap, petIsFoodNameQuestion, petSoftMood, petFoodSuperstitionAnswer,
+  parsePetPersonality, petIsQuestionText, petParseLengthCap, petIsFoodNameQuestion, petSoftMood,
+  petFoodSuperstitionAnswer: (data, photo) => petFoodSuperstitionAnswer(data, photo, petState),
   PET_PHOTO_COLOR_CHOICES, PET_LOOK_TAGS, PET_REASON_FOCUS,
 };
 `;
 
 const petColor = require(path.join(root, 'modules/rules/pet-color.js'));
 const petNaming = require(path.join(root, 'modules/rules/pet-naming.js'));
+const petCandidates = require(path.join(root, 'modules/rules/pet-candidates.js'));
+const petSession = require(path.join(root, 'modules/rules/pet-session.js'));
 const sandbox = {
   __petColor: petColor,
   __petNaming: petNaming,
+  __petCandidates: petCandidates,
+  __petSession: petSession,
   loadedData: { pet: petData, hanja: {} },
   ui: { chips: [], cards: [], replies: [] },
 };
@@ -375,7 +383,7 @@ async function simulateCall(utterances, { photo = null } = {}) {
 
   /* ── 11.5) 음성 인식 언어 고정·느낌 단계는 아는 말만 받고 모르면 다시 묻기 ── */
   check('음성 인식 언어 ko-KR 고정', /STT_LANG:\s*'ko-KR'/.test(src) && /recognition\.lang\s*=\s*CONFIG\.STT_LANG/.test(src) && !/recognition\.lang\s*=\s*['"](?!ko-KR)/.test(src));
-  check('느낌 단계에서 사용자 말을 그대로 저장하지 않음', !src.includes('petVibe = trimmed.slice'));
+  check('느낌 단계에서 사용자 말을 그대로 저장하지 않음', !src.includes('petVibe = trimmed.slice') && !fs.readFileSync(path.join(root, 'modules/rules/pet-session.js'), 'utf8').includes('state.vibe = trimmed.slice'));
 
   const unheardCall = await simulateCall(['순동해요', 'Time all this', '귀엽고 깜찍한 느낌', '없어요']);
   const uh = unheardCall.turns[1];
