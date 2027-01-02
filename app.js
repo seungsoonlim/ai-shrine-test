@@ -5780,84 +5780,19 @@
     }));
   }
 
-  /* 홈: 내 사주 요약 (4주·일간·많은/없는 오행·대운·세운) */
+  /* 홈: 내 사주 요약 UI는 modules/ui/home-saju.js에서 온다(MODULARITY.md) */
+  const { createHomeSaju } = globalThis.AIShrineHomeSaju;
+  const homeSajuUi = createHomeSaju({
+    els: { line: homeSajuLine, empty: homeSajuEmpty },
+    doc: document,
+    elementMeta: ELEMENT_META,
+    parsePillars: (info) => parsePillars(info),
+    parseLuckTerms: (text) => parseLuckTerms(text),
+    currentLuckTerm: (terms) => currentLuckTerm(terms),
+  });
+
   function renderHomeSaju(info) {
-    if (!homeSajuLine || !homeSajuEmpty) return;
-    if (!info) {
-      homeSajuLine.hidden = true;
-      homeSajuLine.replaceChildren();
-      homeSajuEmpty.hidden = false;
-      return;
-    }
-    homeSajuEmpty.hidden = true;
-    homeSajuLine.hidden = false;
-    homeSajuLine.replaceChildren();
-
-    const pillarsRow = makeEl('div', 'brief-pillars');
-    parsePillars(info).forEach((pillar) => {
-      let cls = 'brief-pillar';
-      if (pillar.key === 'day') cls += ' is-day';
-      if (pillar.missing) cls += ' is-missing';
-      const chip = makeEl('span', cls);
-      if (pillar.missing) {
-        chip.textContent = pillar.key === 'time' ? '시주 모름' : `${pillar.label} 모름`;
-      } else {
-        chip.append(makeEl('small', '', pillar.label), document.createTextNode(pillar.text));
-      }
-      pillarsRow.append(chip);
-    });
-    homeSajuLine.append(pillarsRow);
-
-    const lines = makeEl('div', 'brief-lines');
-    const dayMeta = ELEMENT_META[info.dayElement];
-    const dayLine = makeEl('p', 'brief-line');
-    dayLine.append(
-      document.createTextNode('일간 오행은 '),
-      makeEl('b', '', `${info.dayElement}${dayMeta ? `(${dayMeta.label})` : ''}`),
-      document.createTextNode(dayMeta ? ` · ${dayMeta.desc}` : ''),
-    );
-    if (info.dayAnimal) {
-      dayLine.append(document.createTextNode(` · 일주 ${info.dayAnimal}`));
-    }
-    lines.append(dayLine);
-
-    const counts = Object.entries(info.counts).sort((a, b) => b[1] - a[1]);
-    const many = counts.filter(([, count]) => count > 0);
-    const missing = counts.filter(([, count]) => count === 0).map(([name]) => name);
-    const countLine = makeEl('p', 'brief-line');
-    countLine.append(
-      document.createTextNode('많은 오행 '),
-      makeEl('b', '', many.map(([name, count]) => `${name} ${count}`).join(' · ')),
-    );
-    if (missing.length) {
-      countLine.append(document.createTextNode(' · 없는 오행 '), makeEl('b', '', missing.join(' · ')));
-    }
-    lines.append(countLine);
-
-    if (info.luckText) {
-      const terms = parseLuckTerms(info.luckText);
-      const cur = currentLuckTerm(terms);
-      const curIndex = cur ? terms.indexOf(cur) : -1;
-      let shown;
-      if (cur && curIndex >= 3) {
-        shown = `${terms[0].text} → ${terms[1].text} → … → ${cur.text} · 지금`;
-      } else {
-        shown = terms.slice(0, 3).map((term) => term.text).join(' → ') + (terms.length > 3 ? ' …' : '');
-      }
-      const luckLine = makeEl('p', 'brief-line');
-      luckLine.append(document.createTextNode('대운 '), makeEl('b', '', shown));
-      lines.append(luckLine);
-    }
-    if (info.yearLuck) {
-      const yearLine = makeEl('p', 'brief-line');
-      yearLine.append(
-        document.createTextNode('올해 세운 '),
-        makeEl('b', '', info.yearLuck),
-        document.createTextNode(info.todayDay ? ` · 오늘 일진 ${info.todayDay}` : ''),
-      );
-      lines.append(yearLine);
-    }
-    homeSajuLine.append(lines);
+    homeSajuUi.render(info);
   }
 
   /* 내 사주 탭: 명식·일간·오행 막대·십신·대운·세운 */

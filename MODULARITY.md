@@ -260,6 +260,13 @@ npm test       # naming/test-*.js 전체
 - app의 `renderProfileChip` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6373→6362줄, 기준선 6362.
   테스트 `naming/test-profile-chip.js` 추가(`npm test`에 포함).
 
+## 스물여섯 번째 추출(완료 — 화면: 홈 사주 요약)
+
+- `modules/ui/home-saju.js` — `createHomeSaju({ els, doc, elementMeta, parsePillars, parseLuckTerms, currentLuckTerm }).render(info)`.
+  4주 칩(일주 강조·빠진 주 표시), 일간 오행 설명, 많은/없는 오행, 대운(지금이 4번째 이상이면 앞 대운과 지금), 올해 세운·오늘 일진을 그린다.
+- app의 `renderHomeSaju` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6362→6297줄, 기준선 6297.
+  테스트 `naming/test-home-saju.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
