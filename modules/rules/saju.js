@@ -168,5 +168,61 @@
     }
   }
 
-  return { twelveStage, computeSaju };
+  /* 사주명식 문자열("계묘연주, 을묘월주, 계미일주, 시주는 모름")을 네 칸으로 나눈다 */
+  function parsePillars(info) {
+    const slots = [
+      { key: 'year', label: '연주' },
+      { key: 'month', label: '월주' },
+      { key: 'day', label: '일주' },
+      { key: 'time', label: '시주' },
+    ];
+    const found = {};
+    String((info && info.pillars) || '')
+      .split(',')
+      .map((part) => part.trim())
+      .forEach((part) => {
+        const match = part.match(/^(\S{2})(연주|월주|일주|시주)/);
+        if (!match) return;
+        if (match[2] === '연주') found.year = match[1];
+        else if (match[2] === '월주') found.month = match[1];
+        else if (match[2] === '일주') found.day = match[1];
+        else if (match[2] === '시주') found.time = match[1];
+      });
+    return slots.map((slot) => ({
+      key: slot.key,
+      label: slot.label,
+      text: found[slot.key] || '모름',
+      missing: !found[slot.key],
+    }));
+  }
+
+  function parseLuckTerms(luckText) {
+    return [...String(luckText || '').matchAll(/([^\s()]+)\((\d+)세\)/g)].map((match) => ({
+      korean: match[1],
+      age: Number(match[2]),
+      text: `${match[1]}(${match[2]}세)`,
+    }));
+  }
+
+  /* 지금 나이(세는나이)와 그 나이가 들어 있는 대운 한 칸.
+     만세력 라이브러리는 대운을 10개(약 100세 안팎)까지만 주므로:
+     - 첫 대운 전(어린 나이)이면 null → "지금" 표시 없음
+     - 마지막 대운 범위를 넘는 나이(약 102세~)도 null → 엉뚱한 칸을 "지금"으로 표시하지 않음 */
+  function currentLuckTerm(terms, profile, nowYear) {
+    const birthYear = Number(String((profile && profile.date) || '').split('-')[0]) || 0;
+    const year = typeof nowYear === 'number' ? nowYear : new Date().getFullYear();
+    const age = birthYear ? year - birthYear + 1 : 0;
+    if (!age || !terms.length) return null;
+    const last = terms[terms.length - 1];
+    if (age > last.age + 9) return null;
+    const started = terms.filter((term) => term.age <= age);
+    return started.length ? started[started.length - 1] : null;
+  }
+
+  function hasBirthDate(profile) {
+    const parts = String((profile && profile.date) || '').split('-').map(Number);
+    return Boolean(parts[0] && parts[1] && parts[2]);
+  }
+
+  return { twelveStage, computeSaju, parsePillars, parseLuckTerms, currentLuckTerm, hasBirthDate };
 });

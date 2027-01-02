@@ -134,5 +134,20 @@ check('모르는 천간·지지는 빈 값', twelveStage('?', '자') === '' && t
   check('모르는 지지는 일주 동물 빈 값', info3.dayAnimal === '');
 }
 
+/* ── 7) 명식 나누기·대운 칸·생년월일 확인 도우미 ── */
+{
+  const saju = require(path.join(root, 'modules/rules/saju.js'));
+  const slots = saju.parsePillars({ pillars: '정미연주, 병오월주, 임자일주, 시주는 모름' });
+  check('명식 문자열을 네 칸으로 나눈다', slots.length === 4 && slots[0].text === '정미' && slots[2].text === '임자' && slots[3].text === '모름' && slots[3].missing === true && slots[0].missing === false, JSON.stringify(slots));
+  check('명식이 없으면 모두 모름', saju.parsePillars({}).every((s) => s.text === '모름' && s.missing));
+  const terms = saju.parseLuckTerms('대운: 갑자(8세) → 을축(18세) → 병인(28세)');
+  check('대운 문구에서 대운 칸을 뽑는다', terms.length === 3 && terms[0].korean === '갑자' && terms[0].age === 8 && terms[1].text === '을축(18세)', JSON.stringify(terms));
+  check('대운이 없으면 빈 목록', saju.parseLuckTerms('').length === 0 && saju.parseLuckTerms(null).length === 0);
+  check('지금 나이에 든 대운 칸', saju.currentLuckTerm(terms, { date: '1990-01-01' }, 2020).korean === '병인' && saju.currentLuckTerm(terms, { date: '1990-01-01' }, 2010).korean === '을축');
+  check('마지막 대운을 넘는 나이는 null', saju.currentLuckTerm(terms, { date: '1990-01-01' }, 2027) === null);
+  check('첫 대운 전·마지막 대운 뒤는 null', saju.currentLuckTerm(terms, { date: '2024-01-01' }, 2027) === null && saju.currentLuckTerm(terms, { date: '1930-01-01' }, 2027) === null && saju.currentLuckTerm([], { date: '1990-01-01' }, 2027) === null);
+  check('생년월일 있음/없음', saju.hasBirthDate({ date: '1990-05-06' }) === true && saju.hasBirthDate({ date: 'x-y-z' }) === false && saju.hasBirthDate(null) === false);
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nALL PASS');
 process.exit(failed ? 1 : 0);

@@ -472,3 +472,9 @@ npm test       # naming/test-*.js 전체
 3. `app.js`에는 호출부만 남기고, 옮긴 함수를 삭제한 뒤 `.modularity-baseline.json`을 새 줄 수로 내린다.
 4. 테스트를 모듈 직접 `require`로 바꾸고 `node --check`·`npm run lint`·`npm test`를 통과시킨다.
 5. `index.html` 버전(`app.js?v=`)·모듈 버전을 올려 배포하고 라이브에서 확인한다.
+
+## 쉰네 번째 추출(완료 — 규칙: 사주 명식 나누기·대운 칸·생년월일 확인)
+
+- `modules/rules/saju.js`에 `parsePillars(info)`·`parseLuckTerms(luckText)`·`currentLuckTerm(terms, profile, nowYear)`·`hasBirthDate(profile)`을 합쳤다(228줄).
+- app의 `parsePillars`·`parseLuckTerms`·`currentLuckTerm`·`hasBirthDate` 구현을 지우고 모듈에서 꺼내 쓰도록 바꿨다(`saju.js?v=2`).
+  `app.js` 3482→3435줄, 기준선 3435. 테스트 `naming/test-saju.js`에 도우미 검사 추가.
