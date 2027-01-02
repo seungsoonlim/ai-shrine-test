@@ -430,6 +430,13 @@ npm test       # naming/test-*.js 전체
 - app의 `namingDataPromise` 변수와 `loadNamingData` 구현을 지우고 이 모듈 래퍼로 바꿨다(`namingDataCache`는 `onLoaded`로 동기화).
   `app.js` 3783→3771줄, 기준선 3771. 테스트 `naming/test-naming-data.js` 추가(`npm test`에 포함).
 
+## 마흔아홉 번째 추출(완료 — 규칙: 오늘의 색 결정)
+
+- `modules/rules/today-color.js` — `createTodayColor({ host }).todayColorInfo(info)/colorNote()`.
+  가장 적은 오행(필요한 오행)과 오늘 일진 오행의 관계(같음·북돋움·역방향·누름·눌림)로 입기 좋은 색·피할 색을 정하고, 자리·시간·숫자·한마디와 함께 프롬프트용 `[오늘의 색]` 문장을 만든다.
+- app의 `todayColorInfo`·`colorNote` 구현을 지우고 이 모듈 래퍼로 바꿨다(만세력 라이브러리·오늘 입력·사주는 host 주입).
+  `app.js` 3771→3706줄, 기준선 3706. 테스트 `naming/test-today-color.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
