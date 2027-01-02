@@ -5208,6 +5208,14 @@ select.profile-input:disabled {
   background: #fff;
   color: #30302e;
 }
+.jk-pet-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.jk-pet-colors[hidden] {
+  display: none;
+}
 
 
 /* ── 통화 중 빠른 답변 칩: 작명 선생 질문에 말 대신 눌러서 답하기 ── */
