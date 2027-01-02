@@ -58,7 +58,48 @@ sandbox.readJakmyeongPrep = namingPrep.createPrepStore({
 const keyConsts = ['PROFILE_STORAGE_KEY', 'JK_PREP_KEY', 'CONVERSATION_LOG_KEY', 'LAST_CALL_KEY']
   .map(extractConst)
   .join('\n');
-const fnNames = ['readStoredProfile', 'forgetStoredRealName'];
+function constValue(name) {
+  const line = extractConst(name);
+  const m = line.match(/= '([^']*)';$/);
+  return m ? m[1] : '';
+}
+const keys = {
+  profileKey: constValue('PROFILE_STORAGE_KEY'),
+  prepKey: constValue('JK_PREP_KEY'),
+  logKey: constValue('CONVERSATION_LOG_KEY'),
+  lastCallKey: constValue('LAST_CALL_KEY'),
+};
+const privacyCleanup = require(path.join(root, 'modules/ui/privacy-cleanup.js'));
+const cleanup = privacyCleanup.createPrivacyCleanup({
+  host: {
+    keys,
+    getProfileName: () => {
+      const raw = sandbox.window.localStorage.getItem(keys.profileKey);
+      return raw ? JSON.parse(raw).name || '' : '';
+    },
+    getPrep: () => {
+      const raw = sandbox.window.localStorage.getItem(keys.prepKey);
+      const obj = raw ? JSON.parse(raw) : {};
+      return { name: obj.name || '', hanja: obj.hanja || '' };
+    },
+    getCurrentFullName: () => sandbox.namingCurrentFullName,
+    getCurrentName: () => sandbox.namingCurrentName,
+    getItem: (k) => sandbox.window.localStorage.getItem(k),
+    setItem: (k, v) => sandbox.window.localStorage.setItem(k, v),
+    getHistory: () => sandbox.history,
+    clearMemory: () => { sandbox.historySummary = ''; sandbox.lastCallNote = ''; },
+    clearInputs: () => {
+      if (sandbox.profileNameInput) sandbox.profileNameInput.value = '';
+      if (sandbox.jkNameInput) {
+        sandbox.jkNameInput.value = '';
+        if (typeof sandbox.renderJakmyeongPrepHanja === 'function') sandbox.renderJakmyeongPrepHanja().catch(() => {});
+      }
+    },
+    onDone: () => { if (typeof sandbox.renderProfileChip === 'function') sandbox.renderProfileChip(); },
+  },
+});
+sandbox.forgetStoredRealName = cleanup.forgetStoredRealName;
+const fnNames = ['readStoredProfile'];
 const runCode = `
 ${keyConsts}
 ${fnNames.map(extractFn).join('\n')}

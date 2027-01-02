@@ -459,6 +459,12 @@ npm test       # naming/test-*.js 전체
 - app의 `GWAN_P`·`GWAN_BROW`·`GWAN_EYE`·`GWAN_FEATURES`·`GWAN_TYPES`·`gwanBandFor`·`gwanFaceType`·`gwanMeasure`·`gwanSummaryFromRatios` 구현을 지우고 이 모듈 래퍼로 바꿨다(기준표 `GWANSANG_NORMS`는 host 주입, `gwanNote`는 app 유지).
   `app.js` 3622→3542줄, 기준선 3542. 테스트 `naming/test-gwan.js` 추가(`npm test`에 포함).
 
+## 쉰세 번째 추출(완료 — 화면·개인정보: 통화 뒤 이름·한자 지우기)
+
+- `modules/ui/privacy-cleanup.js` — `createPrivacyCleanup({ host }).forgetStoredRealName()`.
+  프로필·작명 준비 저장소에서 이름·한자 비우기(생년월일·종류 유지), 대화록·지난 통화 기억·메모리 대화 기록의 이름을 ○○로 가리기, 화면 입력칸 정리·요약 비우기·뒤처리 콜백.
+- app의 `forgetStoredRealName` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 3542→3482줄, 기준선 3482. 테스트 `naming/test-privacy-cleanup.js` 추가(`npm test`에 포함), `test-forget-name.js`는 모듈 함수를 샌드박스에 주입하도록 수정.
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
