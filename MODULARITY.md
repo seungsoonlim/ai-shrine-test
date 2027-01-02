@@ -341,6 +341,13 @@ npm test       # naming/test-*.js 전체
 - app의 `STAGE_ORDER`·`STAGE_START`·`YANG_STEMS`·`BRANCH_ORDER`·`BRANCH_ANIMAL`·`ELEMENT_ANIMAL_COLOR`·`twelveStage`·`computeSajuInfo` 구현을 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 5249→5102줄, 기준선 5102. 테스트 `naming/test-saju.js` 추가(`npm test`에 포함).
 
+## 서른일곱 번째 추출(완료 — 규칙: 작명 글자)
+
+- `modules/rules/naming-text.js` — 성씨·본관 한자 표(`SURNAME_HANJA`·`SURNAME_CLAN`), `detectClanInText`·`detectSurnameInText`(본관·성씨 찾기),
+  `normalizeJakmyeongSpeech`(받아쓰기 보정), `surnameOptions`(성씨 한자 후보 + 획수·뜻·오행), `initialConsonantOf`·`soundElementOf`(초성·소리오행), `MEANING_HINTS`, `PURE_NAME_RE`.
+- app의 `SURNAME_HANJA`·`SURNAME_PATTERN`·`SURNAME_CLAN`·`HANGUL_INITIALS`·`detectClanInText`·`normalizeJakmyeongSpeech`·`detectSurnameInText`·`surnameOptions`·`initialConsonantOf`·`soundElementOf`·`MEANING_HINTS`·`PURE_NAME_RE` 정의를 지우고 이 모듈에서 꺼내 쓰도록 바꿨다.
+  `app.js` 5102→4966줄, 기준선 4966. 테스트 `naming/test-naming-text.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
