@@ -219,6 +219,10 @@
     '- 추천 이유는 이름 뜻, 털색·무늬, 성격 중 실제로 맞는 것만 말한다. 맞지 않는 이유를 지어내지 않는다.',
     '- 손님이 "어울리나요?"처럼 물으면 먼저 네/아니요로 답한다. 추천한 이름 중 딱 맞는 것이 없으면 솔직히 말한 뒤 어울리는 이름을 1~3개 고른다.',
     '- 손님이 추천에 항의하면 한 문장으로 사과하고, 다른 이름으로 다시 골라 짧게 말한다.',
+    '- 손님이 질문하면 새 이름을 먼저 추천하지 말고 질문에 먼저 답한다. 이름 추천은 손님이 요청하거나 대화 조건으로 필요할 때만 덧붙인다.',
+    '- 음식 이름으로 지으면 오래 산다는 속설을 물으면 "그런 속설은 있지만 과학적 근거는 없어요"라고 답한다.',
+    '- "세 글자 말고" 같은 이름 길이 조건은 대화 내내 지킨다.',
+    '- 손님이 말한 성격이 "겁이 많다"면 편안하고 부드러운 이름을 고르고 그 이유를 말한다.',
     '- 손님이 사연을 말하면 받아 주고 그 분위기를 이름 고르기에 반영한다.',
     '- 반려동물 이름과 상관없는 질문은 짧게 답하되, 반려동물 이름 상담 범위를 벗어나지 않는다.',
     '',
@@ -556,6 +560,7 @@
   let petStory = '';
   let petShownNames = []; // 이미 보여준 반려동물 이름(다음 추천에서 다시 보여 주지 않는다)
   let petLastRecommended = []; // 직전에 추천한 이름 3개 — 거절·어울림 질문은 이 안에서만 찾는다
+  let petMaxNameLength = 0; // 손님이 말한 이름 길이 조건(예: "세 글자 말고" → 2). 0이면 제한 없음. 대화 내내 기억한다
   let petSkipped = { personality: false, vibe: false, story: false }; // 건너뛴 질문
   let lastPetCard = null; // 마지막 반려동물 이름 추천(이름 카드에 쓰는 이름·이유·사진)
   let currentCardIndex = 0;
@@ -3273,6 +3278,7 @@
     petStory = '';
     petShownNames = [];
     petLastRecommended = [];
+    petMaxNameLength = 0;
     petSkipped = { personality: false, vibe: false, story: false };
     lastPetCard = null;
     closeNameCardSheet();
@@ -3472,6 +3478,7 @@
     petStory = '';
     petShownNames = [];
     petLastRecommended = [];
+    petMaxNameLength = 0;
     petSkipped = { personality: false, vibe: false, story: false };
     lastPetCard = null;
     closeNameCardSheet();
@@ -5150,6 +5157,7 @@
     petStory = '';
     petShownNames = [];
     petLastRecommended = [];
+    petMaxNameLength = 0;
     petSkipped = { personality: false, vibe: false, story: false };
     lastPetCard = null;
     namingDirectReply = '';
@@ -5268,10 +5276,33 @@
     const t = String(text || '');
     if (/(장난|개구|엉뚱)/.test(t)) return '장난기 많은';
     if (/(도도|새침|독고|도도한)/.test(t)) return '도도한';
+    if (/(겁|소심|무서|낯\s*가림|낯을\s*가림|조심성|불안)/.test(t)) return '겁이 많은';
     if (/(조용|차분|얌전|순한|순둥|순동|온순)/.test(t)) return '조용하고 순한';
     if (/(활발|신나|에너지|씩씩|뛰어|활동)/.test(t)) return '활발한';
     if (/(애교|귀엽|사랑)/.test(t)) return '애교 많은';
     return '';
+  }
+
+  /* 알아본 성격만 "OOO 아이군요"에 넣는다. 손님이 한 말을 그대로 끼워 넣지 않는다 */
+  function petPersonalityPhrase(p) {
+    const text = String(p || '').trim();
+    const known = ['장난기 많은', '도도한', '조용하고 순한', '활발한', '애교 많은', '겁이 많은'];
+    return known.includes(text) ? text : '';
+  }
+
+  function petPersonalityAck() {
+    if (!petPersonality) return '';
+    const phrase = petPersonalityPhrase(petPersonality);
+    return phrase ? `${phrase} 아이군요. ` : '그런 성격이시군요. ';
+  }
+
+  /* "겁이 많은" 아이에게 어울리는 부드럽고 편안한 기색인지(이름 뜻·태그) */
+  function petSoftMood(item) {
+    if (!item) return false;
+    if (/(조용|차분|순한|순둥|포근|부드|편안|동글|복슬|따뜻|온순|소곤)/.test(item.mood || '')) return true;
+    const tags = item.tags || [];
+    const styles = item.styles || [];
+    return ['조용한', '복슬', '동글'].some((tag) => tags.includes(tag) || styles.includes(tag));
   }
 
   /* 느낌 단계는 버튼 항목이나 비슷한 말일 때만 받아들인다. 모르는 말(잘못 받아쓴 말)은 '' */
@@ -5309,14 +5340,14 @@
       return `${photoPart}${kindLabel} 이름을 지어 드릴게요. 먼저, 이 아이는 평소에 어떤 성격인가요? 말로 하셔도 되고 아래에서 골라도 돼요.`;
     }
     if (step === 2) {
-      const ack = petPersonality ? `${petPersonality} 아이군요. ` : '';
+      const ack = petPersonalityAck();
       return `${ack}어떤 느낌의 이름이 좋으세요? 귀엽고 깜찍한 느낌, 고급스러운 느낌, 웃긴 느낌, 자연스러운 느낌, 외국 이름 느낌 중에서 골라 주셔도 돼요.`;
     }
     const ackParts = [];
-    if (petPersonality) ackParts.push(`${petPersonality} 아이군요.`);
+    if (petPersonality) ackParts.push(petPersonalityAck().trim());
     if (petVibe) ackParts.push(`${petVibe} 느낌이 좋겠어요.`);
     const lookLabel = petAppearanceLabel();
-    if (lookLabel) ackParts.push(`${lookLabel} 아이군요.`);
+    if (lookLabel) ackParts.push(`${lookLabel}${hasBatchim(lookLabel) ? '이군요.' : '군요.'}`);
     const ack = ackParts.length ? `${ackParts.join(' ')} ` : '';
     return `${ack}마지막으로, 이름에 담고 싶은 사연이 있나요? "바람처럼 자유롭게"처럼 한 마디면 충분해요. 없으면 없어요를 눌러 주세요.`;
   }
@@ -5335,6 +5366,8 @@
       if (/조용|순한/.test(personality)) tags.push('조용한', '복슬', '하얀');
       if (/도도/.test(personality)) tags.push('고급', '조용한');
       if (/애교/.test(personality)) tags.push('귀여운', '밝은');
+      /* 겁이 많은 아이에게는 편안하고 부드러운 기색(조용한·복슬·동글)을 고른다 */
+      if (/겁|소심/.test(personality)) tags.push('조용한', '복슬', '동글');
     }
     if (vibe) {
       const style = petStyleOfVibe(vibe);
@@ -5385,6 +5418,8 @@
       /* 반려동물 이름은 부르기 쉬운 2~3음절 위주. 1음절(콩·밤)은 가끔 */
       const nameLen = Array.from(item.name || '').length;
       if (nameLen < 1 || nameLen > 4) return { item, order, score: -99 };
+      /* "세 글자 말고" 같은 이름 길이 조건은 대화 내내 지킨다 */
+      if (petMaxNameLength && nameLen > petMaxNameLength) return { item, order, score: -99 };
       if (nameLen === 2) score += 3;
       else if (nameLen === 3) score += 1.5;
       else if (nameLen === 1) score -= 3;
@@ -5415,6 +5450,8 @@
         if (/장난/.test(p) && /장난|신나|활발|귀엽|엉뚱/.test(item.mood)) score += 3;
         if (/조용|순한/.test(p) && /조용|차분|순한|순둥/.test(item.mood)) score += 3;
         if (/도도/.test(p) && /우아|고급|새침|고양이/.test(item.mood)) score += 3;
+        /* 겁이 많은 아이에게는 편안하고 부드러운 이름을 우선 고른다 */
+        if (/겁|소심/.test(p) && petSoftMood(item)) score += 4;
       }
       if (storyHint.styles.some((s) => styles.includes(s))) score += 4;
       if (storyHint.tags.some((t) => tags.includes(t))) score += 3;
@@ -5457,7 +5494,9 @@
       opts.look = matchedLook === '얼룩' ? '얼룩 무늬에 어울려요' : `${matchedLook === '황금' || matchedLook === '크림' ? `${matchedLook}색` : matchedLook} 털에 어울려요`;
     }
     const personalityTags = petMatchTags(petPersonality, '').filter((tag) => !PET_LOOK_TAGS.includes(tag));
-    if (petPersonality && personalityTags.some((tag) => tags.includes(tag) || styles.includes(tag))) {
+    if (petPersonality && /겁|소심/.test(petPersonality)) {
+      if (petSoftMood(item)) opts.personality = '겁이 많은 아이에게 편안하고 부드러운 이름이에요';
+    } else if (petPersonality && personalityTags.some((tag) => tags.includes(tag) || styles.includes(tag))) {
       opts.personality = `${petPersonality} 성격에 어울려요`;
     }
     if (petVibe) {
@@ -5480,6 +5519,18 @@
         return opts[key];
       }
     }
+    /* 같은 문구를 이름마다 반복하지 않는다: 마지막에는 다른 문장으로 */
+    const lastResort = [
+      '이름 뜻이 잘 어울려요',
+      '짧고 발음이 부드러워 부르기 편해요',
+      '부르기 좋은 이름이에요',
+    ];
+    for (const line of lastResort) {
+      if (!used || !used.has(line)) {
+        if (used) used.add(line);
+        return line;
+      }
+    }
     return opts.mood;
   }
 
@@ -5495,7 +5546,10 @@
     if (objection) {
       const rejected = objection.names || [];
       const condition = objection.condition || '';
-      if (objection.kind === 'repeat') {
+      if (objection.kind === 'length') {
+        lead = `${{ 2: '두 글자', 1: '한 글자' }[objection.maxLen] || `${objection.maxLen || 2}글자`} 이하로 다시 골라 봤어요.`;
+        closing = '이 중 마음에 드는 이름이 있으세요?';
+      } else if (objection.kind === 'repeat') {
         lead = `방금 하신 말씀을 제대로 못 들은 것 같아 죄송해요.${condition ? ` ${condition} 이런 이름은 어때요?` : ''}`;
       } else if (rejected.length) {
         const last = rejected[rejected.length - 1];
@@ -5577,6 +5631,7 @@
       }
       const tags = item.tags || [];
       let score = 0;
+      if (petMaxNameLength && Array.from(item.name || '').length > petMaxNameLength) return;
       if (condition === 'look') wantLook.forEach((tag) => { if (tags.includes(tag)) score += 10; });
       else if (condition === 'meaning') { if (petMoodMatchesText(item, raw)) score += 10; }
       else if (condition === 'story') { if (petStoryMatchesItem(item, raw)) score += 8; }
@@ -5687,6 +5742,55 @@
     return { askStep: 0, reply, chips: petPreviewChips(lastItems), candidates: lastItems, rememberCard: false };
   }
 
+  /* "세 글자 말고" 같은 이름 길이 조건을 읽는다. 2면 두 글자 이하만 고른다. 대화 내내 기억한다 */
+  function petParseLengthCap(text) {
+    const t = String(text || '');
+    if (/(?:세|3)\s*글자\s*(?:말고|빼고|제외|사절|는\s*(?:안|싫|말|필요|빼)|이?\s*안)|세\s*글자는\s*(?:안|싫|말고)|두\s*글자(?:로|만|이)|2\s*글자(?:로|만|이)|짧(?:은|게)\s*이름/.test(t)) return 2;
+    return 0;
+  }
+
+  /* 추천을 바라는 말인지(질문 형식이어도 "이름 지어 줄래요?"는 추천 요청으로 본다) */
+  const PET_RECOMMEND_RE = /(?:이름\s*(?:추천|지어|지워|골라|뽑아|보여|주|줘|해|좀|알려)|(?:다른|새|더|다음)\s*이름|(?:어떤|무슨|뭐가|좋은|예쁜|귀여운)\s*이름|추천해|지어\s*줄|지어\s*줘|지어\s*주|골라\s*줄|골라\s*줘|뽑아\s*줘|보여\s*줘|후보\s*(?:보여|주|줘)?|아무거나|알아서\s*지어)/;
+  function petIsRecommendRequest(text) {
+    const t = String(text || '');
+    if (PET_RECOMMEND_RE.test(t)) return true;
+    if (PET_SKIP_RE.test(t)) return false;
+    /* 질문으로 끝나면 추천 요청으로 보지 않는다(추천을 바라는 말은 위 PET_RECOMMEND_RE에서 이미 걸렀다) */
+    if (/[?？]\s*$/.test(t)) return false;
+    return namingRecommendedFor === 'pet' && NEXT_NAME_RE.test(t);
+  }
+
+  /* 손님 말이 질문인지(질문이면 새 추천보다 답을 먼저 한다). 건너뛰기·추천 요청은 질문으로 보지 않는다 */
+  function petIsQuestionText(text) {
+    const t = String(text || '').trim();
+    if (!t) return false;
+    if (PET_SKIP_RE.test(t)) return false;
+    if (PET_RECOMMEND_RE.test(t)) return false;
+    if (/[?？]\s*$/.test(t)) return true;
+    return /(?:맞아요|맞나요|맞지요|맞죠|있어요|있나요|있을까요|없어요|없나요|될까요|되나요|어때요|어떤가요|인가요|건가요|는지요|나요|까요|죠)\s*[.!~]*\s*$/.test(t);
+  }
+
+  /* 음식 이름으로 지으면 오래 산다는 속설을 묻는 말인지 */
+  function petIsFoodNameQuestion(text) {
+    const t = String(text || '');
+    if (!/음식\s*이름|음식으로\s*(?:이름|지)|음식\s*이름으로/.test(t)) return false;
+    return petIsQuestionText(t) || /(?:오래|장수|속설|근거|맞아|맞나|진짜|한다던데)/.test(t);
+  }
+
+  /* 음식 이름 속설: 속설이라고 솔직히 말하고 콩이·호두·보리를 추천한다(질문에 답이 먼저) */
+  function petFoodSuperstitionAnswer(data, photo) {
+    const foods = ['콩이', '호두', '보리'].map((name) => petFindItem(data, name)).filter(Boolean);
+    if (!foods.length) return null;
+    const used = new Set();
+    const list = foods.map((c, i) => {
+      const particle = hasBatchim(c.name) ? '은' : '는';
+      return `${c.name}(${c.mood})${particle} ${petReasonFor(c, photo, i, used)}`;
+    }).join('. ');
+    const oldLine = /(오래|장수|건강)/.test(String(petStory || '')) ? ' 예부터 음식 이름을 지어 주면 오래 산다는 말도 있어요.' : '';
+    const reply = `그런 속설은 있지만 과학적 근거는 없어요.${oldLine} 그래도 그런 이름을 찾으신다면 ${list}. 이런 이름은 어때요?`;
+    return { foods, reply };
+  }
+
   /* 반려동물 작명 한 턴 처리(화면·모델과 분리된 대화 규칙).
      pet 모드 통화에서는 이 함수만 타므로 사람 작명·성씨·한자·사주 코드로 넘어가지 않는다.
      단계는 성격(1) → 느낌(2) → 사연(3) → 추천(4) 순서로만 움직인다.
@@ -5695,14 +5799,39 @@
     const rawText = String(text || '');
     const trimmed = rawText.trim();
     const petSkip = PET_SKIP_RE.test(trimmed);
-    const petWantsRecommendation = /(이름|추천|지어|지워|골라|뽑아|주려|주세요|해\s*주|해\s*줘|보여\s*주|후보|아무거나|알아서)/.test(rawText)
-      || (namingRecommendedFor === 'pet' && NEXT_NAME_RE.test(rawText));
     const previousStage = petChatStage;
     let petVibeUnheard = false;
 
-    /* 0) 어느 답에든 털색·무늬가 나오면 함께 저장한다(따로 묻는 질문은 없다) */
+    /* 0) "세 글자 말고" 같은 이름 길이 조건은 기억해 두고 대화 내내 지킨다 */
+    const parsedLengthCap = petParseLengthCap(rawText);
+    const lengthChanged = Boolean(parsedLengthCap && parsedLengthCap !== petMaxNameLength);
+    if (lengthChanged) {
+      petMaxNameLength = parsedLengthCap;
+      namingOffset = 0;
+    }
+
+    /* 0.1) 어느 답에든 털색·무늬가 나오면 함께 저장한다(따로 묻는 질문은 없다) */
     const lookTags = petConditionLookTags(rawText);
     if (!petAppearanceTags.length && lookTags.length) petAppearanceTags = lookTags;
+
+    /* 0.2) 음식 이름으로 지으면 오래 산다는 속설 질문: 속설이라고 답을 먼저 하고 콩이·호두·보리를 추천한다 */
+    if (petIsFoodNameQuestion(rawText)) {
+      const foodAnswer = petFoodSuperstitionAnswer(data, photo);
+      if (foodAnswer) {
+        petChatStage = 4;
+        namingRecommendedFor = 'pet';
+        foodAnswer.foods.forEach((c) => { if (!petShownNames.includes(c.name)) petShownNames.push(c.name); });
+        petLastRecommended = foodAnswer.foods.map((c) => c.name);
+        return { askStep: 0, reply: foodAnswer.reply, chips: petPreviewChips(foodAnswer.foods), candidates: foodAnswer.foods, rememberCard: true };
+      }
+    }
+
+    const petWantsRecommendation = petIsRecommendRequest(rawText);
+
+    /* 0.3) 아직 질문 단계인데 손님이 질문하면 답부터 하도록 AI에 맡긴다(조건은 참고 자료에 함께 준다). 단계는 그대로 */
+    if (previousStage <= 2 && !petSkip && petIsQuestionText(rawText)) {
+      return { askStep: 0, reply: '', chips: [], candidates: [], rememberCard: false };
+    }
 
     /* 1) 지금 물어본 단계의 답을 반드시 저장한다. 저장했거나 건너뛰면 그 단계는 두 번 묻지 않는다 */
     if (previousStage <= 1) {
@@ -5797,15 +5926,20 @@
       if (result) return result;
     }
 
-    /* 3.5) "어울리나요?" 질문은 항의가 아니므로 먼저 답한다(단어 속 글자를 이름으로 보지 않는다) */
-    if (previousStage === 4 && namingRecommendedFor === 'pet' && petIsSuitabilityQuestion(rawText)) {
+    /* 3.5) "어울리나요?" 질문은 항의가 아니므로 먼저 답한다(단어 속 글자를 이름으로 보지 않는다).
+       "어떤 이름이 좋을까요?"처럼 추천을 바라는 말은 추천으로 넘긴다 */
+    if (previousStage === 4 && namingRecommendedFor === 'pet' && !petWantsRecommendation && petIsSuitabilityQuestion(rawText)) {
       const answer = petSuitabilityAnswer(rawText, data, { kind, photo });
       if (answer) return answer;
     }
 
-    /* 4) 첫 추천(모든 질문을 마쳤을 때) 또는 "다른 이름" 요청이면 새로 고른다 */
-    if (previousStage < 4 || petWantsRecommendation) {
-      const result = recommend(null);
+    /* 4) 첫 추천(모든 질문을 마쳤을 때), "다른 이름" 요청, 이름 길이 조건이 바뀌었을 때 새로 고른다.
+       질문이면 여기서 추천하지 않고 AI가 질문에 먼저 답하게 둔다 */
+    if (previousStage < 4 || petWantsRecommendation || lengthChanged) {
+      const lengthObjection = lengthChanged
+        ? { names: [], condition: '', kind: 'length', maxLen: petMaxNameLength, boostTags: [] }
+        : null;
+      const result = recommend(lengthObjection);
       if (result) return result;
     }
 
@@ -6090,15 +6224,22 @@
     if (petPersonality) petInfo.push(`- 손님이 말한 성격: ${petPersonality}`);
     if (petVibe) petInfo.push(`- 손님이 원하는 분위기: ${petVibe}`);
     if (petStory) petInfo.push(`- 손님이 말한 사연: ${petStory}`);
+    if (petMaxNameLength) petInfo.push(`- 이름 길이 조건: ${petMaxNameLength}음절 이하(손님이 "세 글자 말고"처럼 말함 — 대화 내내 지킨다).`);
+    const petQuestionTurn = petIsQuestionText(text) && !result.reply;
+    if (petQuestionTurn) petInfo.push('- 이번 말은 질문이다: 새 이름을 먼저 추천하지 말고 질문에 먼저 답한다.');
     if (petCandidates.length) petInfo.push(`- 반려동물 후보: ${petCandidates.map((c) => `${c.name}(${c.mood})`).join(', ')}`);
-    petInfo.push(`- 추천 요청 여부: ${namingRecommendedFor === 'pet' ? '예' : '아니오'}`);
+    petInfo.push(`- 추천 요청 여부: ${petQuestionTurn ? '아니오(질문에 먼저 답한다)' : (namingRecommendedFor === 'pet' ? '예' : '아니오')}`);
     const bottom = [
       '반려동물 이름 상담이다. 성씨·한자·사주·81수리를 묻거나 풀이하지 말고 위 반려동물 후보 중에서만 고른다.',
       '반려동물 이름은 부르기 좋고 느낌이 잘 맞는 쪽으로 2~3개 고르고, 후보에 없는 이름을 지어내지 마라.',
+      '손님이 질문하면 새 이름을 먼저 추천하지 말고 질문에 먼저 답한다. 이름 추천은 손님이 요청하거나 대화 조건으로 필요할 때만 덧붙인다.',
       '추천할 때는 이름 3개와 이유를 한 줄씩만 짧게 말하고, 손님 사연 문장을 그대로 인용하지 마라.',
       '추천 이유는 이름 뜻, 털색·무늬, 성격 중 실제로 맞는 것만 말한다. 맞지 않는 이유를 지어내지 마라.',
       '손님이 "어울리나요?"처럼 물으면 먼저 네/아니요로 답하고, 추천한 이름 중 딱 맞는 것이 없으면 솔직히 말한 뒤 후보 중에서 어울리는 이름을 고른다.',
       '손님이 추천에 항의하면 한 문장으로 사과하고, 다른 이름으로 다시 골라 짧게 말한다.',
+      '음식 이름으로 지으면 오래 산다는 속설을 물으면 "그런 속설은 있지만 과학적 근거는 없어요"라고 답한다.',
+      '"세 글자 말고" 같은 이름 길이 조건이 있으면 반드시 지킨다.',
+      '손님이 말한 성격이 "겁이 많다"면 편안하고 부드러운 이름을 고르고 그 이유를 말한다.',
       '반려동물 이름 상담 밖의 질문은 짧게 답하되, 반려동물 이름 상담 범위를 벗어나지 마라.',
       '받아쓴 말이 이상해도 그대로 되읊지 말고, 손님이 한 말 중 확실한 것만 짧게 확인하라.',
     ];
@@ -6123,7 +6264,7 @@
       /* pet 모드 통화는 사람 작명·사주·한자·성씨 코드를 타지 않고 여기서 바로 반려동물 규칙으로 끝낸다 */
       const petKind = detectPetKind(text) || detectPetKind(recentUserText) || (prepPetPhoto && prepPetPhoto.kind) || prepPetKind || '';
       const petPhoto = prepPetPhoto;
-      const filterKey = ['pet', petKind, petPhoto ? petPhoto.tags.join(',') : '', petAppearanceTags.join(','), petChatStage, petPersonality, petVibe, petStory].join('|');
+      const filterKey = ['pet', petKind, petPhoto ? petPhoto.tags.join(',') : '', petAppearanceTags.join(','), petChatStage, petPersonality, petVibe, petStory, petMaxNameLength].join('|');
       if (filterKey !== namingFilterKey) {
         namingFilterKey = filterKey;
         namingOffset = 0;

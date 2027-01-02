@@ -45,11 +45,13 @@ const fnNames = [
   'buildPetQuestionReply', 'petQuestionChips', 'petPreviewChips', 'petNextQuestion', 'detectPetKind',
   'petTextMentionsName', 'petIsSuitabilityQuestion', 'petFindItem', 'petMoodMatchesText', 'petStoryMatchesItem',
   'petFindConditionMatches', 'petSuitabilityAnswer',
+  'petPersonalityPhrase', 'petPersonalityAck', 'petSoftMood', 'petParseLengthCap',
+  'petIsRecommendRequest', 'petIsQuestionText', 'petIsFoodNameQuestion', 'petFoodSuperstitionAnswer',
   'beginPetConversation', 'isPetCall', 'wantsPetSubject', 'petTurnResult', 'petReferenceNote', 'namingReferenceNote',
 ];
 const constNames = [
   'PET_LOOK_TAGS', 'PET_REASON_FOCUS', 'PET_SKIP_RE', 'PET_UNHEARD_REPLY', 'PET_OBJECTION_RE', 'PET_COMPLAINT_RE',
-  'PET_SUITABILITY_RE', 'PET_NEGATIVE_RE', 'PET_PALE_TAGS', 'PET_PHOTO_COLOR_CHOICES',
+  'PET_SUITABILITY_RE', 'PET_NEGATIVE_RE', 'PET_RECOMMEND_RE', 'PET_PALE_TAGS', 'PET_PHOTO_COLOR_CHOICES',
   'NEXT_NAME_RE', 'PET_SUBJECT_RE', 'HUMAN_BABY_RE', 'NAMING_QUESTION_RE',
 ];
 
@@ -75,6 +77,7 @@ let petAppearanceTags = [];
 let petStory = '';
 let petShownNames = [];
 let petLastRecommended = [];
+let petMaxNameLength = 0;
 let petSkipped = { personality: false, vibe: false, story: false };
 let lastPetCard = null;
 let prepPetPhoto = null;
@@ -85,7 +88,7 @@ globalThis.__api = {
   get state() {
     return {
       activeCharacterId, namingCallMode, namingSubject, namingSurname, namingDirectReply, namingRecommendedFor,
-      petChatStage, petPersonality, petVibe, petAppearanceTags, petStory, petShownNames, petLastRecommended, petSkipped, lastPetCard, history,
+      petChatStage, petPersonality, petVibe, petAppearanceTags, petStory, petShownNames, petLastRecommended, petMaxNameLength, petSkipped, lastPetCard, history,
     };
   },
   set state(v) {
@@ -96,12 +99,14 @@ globalThis.__api = {
     if ('prepPetPhoto' in v) prepPetPhoto = v.prepPetPhoto;
     if ('prepPetKind' in v) prepPetKind = v.prepPetKind;
     if ('history' in v) history = v.history;
+    if ('petMaxNameLength' in v) petMaxNameLength = v.petMaxNameLength;
   },
   get prepPhoto() { return prepPetPhoto; },
   set prepPhoto(v) { prepPetPhoto = v; },
   beginPetConversation, namingReferenceNote, wantsPetSubject, buildPetQuestionReply, petQuestionChips,
   buildPetNameCandidates, buildPetDirectReply, petConditionLookTags, petReasonOptions, petReasonFor, petTextMentionsName,
   petIsSuitabilityQuestion, petMoodMatchesText, petPhotoLabelFromTags, classifyPetRgb, analyzePetPixels, parsePetVibe,
+  parsePetPersonality, petIsQuestionText, petParseLengthCap, petIsFoodNameQuestion, petSoftMood, petFoodSuperstitionAnswer,
   PET_PHOTO_COLOR_CHOICES, PET_LOOK_TAGS, PET_REASON_FOCUS,
 };
 `;
@@ -383,6 +388,70 @@ async function simulateCall(utterances, { photo = null } = {}) {
   check('4음절 이름 없음·2~3음절 비율 85% 이상', petData.every((x) => Array.from(x.name).length <= 3) && petData.filter((x) => [2, 3].includes(Array.from(x.name).length)).length / petData.length >= 0.85, `${petData.filter((x) => [2, 3].includes(Array.from(x.name).length)).length}/${petData.length}`);
   check('뜻을 풀이할 수 있는 오래·장수 이름 있음', nameSet.has('오래') && nameSet.has('장수') && /오래/.test(petData.find((x) => x.name === '오래').mood), nameSet.has('오래') ? '' : 'missing 오래');
   check('황금·크림 태그 이름 각각 4개 이상', petData.filter((x) => x.tags.includes('황금')).length >= 4 && petData.filter((x) => x.tags.includes('크림')).length >= 4, `${petData.filter((x) => x.tags.includes('황금')).length}/${petData.filter((x) => x.tags.includes('크림')).length}`);
+
+  /* ── 13) 질문에 답 먼저·음식 이름 속설·길이 조건 기억·자연스러운 문장·겁 많은 성격 ── */
+  const foodCall = await simulateCall(['음식 이름으로 지으면 오래 산다던데 맞아요?']);
+  const foodT = foodCall.turns[0];
+  check('음식 속설 질문: "그런 속설은 있지만 과학적 근거는 없어요"로 답을 먼저 함',
+    foodT.reply.startsWith('그런 속설은 있지만 과학적 근거는 없어요') && foodT.reply.indexOf('그런 속설') < foodT.reply.indexOf('콩이('), foodT.reply);
+  check('음식 속설 질문: 콩이·호두·보리 추천', ['콩이', '호두', '보리'].every((n) => foodT.candidates.includes(n)), foodT.candidates.join(','));
+  check('음식 속설 질문: 이름을 두 번 겹쳐 말하지 않음', !/호두는 호두|콩이는 콩이|보리는 보리/.test(foodT.reply), foodT.reply);
+  check('음식 속설 질문: 추천 이름 모두 pet-names.json 출신', foodT.candidates.every((n) => PET_NAME_SET.has(n)) && foodT.mode === 'pet', foodT.candidates.join(','));
+
+  const foodStory = await simulateCall(['순동해요', '귀엽고 깜찍한 느낌', '오래오래 건강하게 살았으면 좋겠어요', '음식 이름으로 지으면 오래 산다던데 맞아요?']);
+  const foodS = foodStory.turns[3];
+  check('오래 살았으면 사연 뒤 음식 속설 질문: 답이 먼저이고 옛 말을 짚음',
+    foodS.reply.startsWith('그런 속설은 있지만 과학적 근거는 없어요') && foodS.reply.includes('예부터 음식 이름을 지어 주면 오래 산다는 말') && foodS.candidates.includes('콩이'), foodS.reply);
+
+  const condCall = await simulateCall(['활발해요', '귀엽고 깜찍한 느낌', '오래오래 건강하게 살았으면 좋겠어요']);
+  api.state.history = api.state.history.concat([{ role: 'user', content: '고양이는 몇 살까지 살아요?' }]);
+  const qNote = await api.namingReferenceNote('고양이는 몇 살까지 살아요?');
+  check('일반 질문이면 코드가 새 이름을 추천하지 않고 AI에 맡김', api.state.namingDirectReply === '', api.state.namingDirectReply);
+  check('질문 참고 자료에 지금까지의 조건(성격·느낌·사연·후보)을 함께 줌',
+    qNote.includes('활발한') && qNote.includes('귀여운') && qNote.includes('오래오래 건강하게') && qNote.includes('이번 말은 질문이다'), qNote);
+  check('질문 참고 자료에 "새 이름 먼저 추천 금지" 지시', qNote.includes('새 이름을 먼저 추천하지 말고 질문에 먼저 답'), qNote);
+  check('질문 참고 자료의 추천 요청 여부는 "아니오(질문에 먼저 답한다)"', qNote.includes('추천 요청 여부: 아니오(질문에 먼저 답한다)'), qNote);
+  api.state.history = api.state.history.concat([{ role: 'user', content: '은하는 안 돼요?' }]);
+  const negNote = await api.namingReferenceNote('은하는 안 돼요?');
+  check('"은하는 안 돼요?" 같은 질문도 코드가 새 추천으로 가로채지 않고 AI에 답을 맡김',
+    api.state.namingDirectReply === '' && negNote.includes('이번 말은 질문이다'), api.state.namingDirectReply);
+  api.state.history = api.state.history.concat([{ role: 'user', content: '고양이가 많이 아플까요?' }]);
+  const manyNote = await api.namingReferenceNote('고양이가 많이 아플까요?');
+  check('질문에 "많이" 같은 말이 있어도 새 추천으로 가로채지 않음', api.state.namingDirectReply === '' && manyNote.includes('이번 말은 질문이다'), api.state.namingDirectReply);
+  const askNameNote = await api.namingReferenceNote('어떤 이름이 좋을까요?');
+  const askNameNames = namesInReply(api.state.namingDirectReply);
+  check('"어떤 이름이 좋을까요?"는 추천 요청으로 처리', askNameNames.length === 3 && askNameNames.every((n) => PET_NAME_SET.has(n)), `${askNameNames.join(',')} | ${askNameNote.slice(0, 80)}`);
+  check('음식 속설 질문 판별', api.petIsFoodNameQuestion('음식 이름으로 지으면 오래 산다던데 맞아요?') === true && api.petIsFoodNameQuestion('귀엽고 깜찍한 느낌') === false);
+  check('일반 질문 판별', api.petIsQuestionText('고양이는 몇 살까지 살아요?') === true && api.petIsQuestionText('다른 이름 추천해 주세요') === false && api.petIsQuestionText('아이 이름 지어줄래요') === false);
+
+  check('길이 조건 읽기: 세 글자 말고 → 2',
+    api.petParseLengthCap('세 글자 말고') === 2 && api.petParseLengthCap('세글자 빼고') === 2 && api.petParseLengthCap('두 글자로') === 2 && api.petParseLengthCap('귀엽게') === 0);
+  const lenCall = await simulateCall(['활발해요', '귀엽고 깜찍한 느낌', '없어요']);
+  api.state.history = api.state.history.concat([{ role: 'user', content: '세 글자 말고' }]);
+  await api.namingReferenceNote('세 글자 말고');
+  const lenReply = api.state.namingDirectReply;
+  const lenNames = namesInReply(lenReply);
+  check('"세 글자 말고" → 두 글자 이하로 다시 추천·조건 기억',
+    api.state.petMaxNameLength === 2 && lenNames.length === 3 && lenNames.every((n) => Array.from(n).length <= 2), `${api.state.petMaxNameLength} | ${lenNames.join(',')} | ${lenReply}`);
+  check('"세 글자 말고" 안내 문장', lenReply.includes('두 글자 이하로 다시 골라'), lenReply);
+  api.state.history = api.state.history.concat([{ role: 'user', content: '다른 이름 추천해 주세요' }]);
+  const lenNote = await api.namingReferenceNote('다른 이름 추천해 주세요');
+  const lenNext = namesInReply(api.state.namingDirectReply);
+  check('다음 "다른 이름" 추천도 두 글자 이하 유지', lenNext.length === 3 && lenNext.every((n) => Array.from(n).length <= 2), `${lenNext.join(',')} | ${api.state.namingDirectReply}`);
+  check('참고 자료에 이름 길이 조건 전달', lenNote.includes('2음절 이하') || lenNote.includes('두 글자 이하'), lenNote);
+
+  check('겁이 많다 성격을 알아봄', api.parsePetPersonality('겁이 좀 많아요') === '겁이 많은' && api.parsePetPersonality('소심해요') === '겁이 많은', api.parsePetPersonality('겁이 좀 많아요'));
+  const scaredCall = await simulateCall(['겁이 좀 많아요']);
+  check('겁이 좀 많아요 → "겁이 많은 아이군요"로 자연스럽게', scaredCall.turns[0].reply.includes('겁이 많은 아이군요') && !scaredCall.turns[0].reply.includes('겁이 좀 많아요 아이군요'), scaredCall.turns[0].reply);
+  const oddCall = await simulateCall(['똑똑해요']);
+  check('알아듣지 못한 성격을 "OOO 아이군요"에 그대로 넣지 않음', !oddCall.turns[0].reply.includes('똑똑해요 아이군요') && oddCall.turns[0].reply.includes('그런 성격이시군요'), oddCall.turns[0].reply);
+
+  const softCall = await simulateCall(['겁이 좀 많아요', '귀엽고 깜찍한 느낌', '없어요']);
+  const softT = softCall.turns[2];
+  const softItems = softT.candidates.map((n) => petData.find((x) => x.name === n));
+  check('겁 많음: 편안하고 부드러운 이름 위주로 추천', softItems.filter((x) => x && api.petSoftMood(x)).length >= 2, softItems.map((x) => `${x && x.name}:${x && x.mood}`).join(' | '));
+  check('겁 많음: 이유에 "편안하고 부드러운"을 말함', softT.reply.includes('겁이 많은 아이에게 편안하고 부드러운 이름이에요'), softT.reply);
+  check('겁 많음: 추천 3개 모두 pet-names.json 출신', softT.candidates.length === 3 && softT.candidates.every((n) => PET_NAME_SET.has(n)), softT.candidates.join(','));
 
   console.log(failed ? `FAILED ${failed}` : 'ALL PASS');
   process.exit(failed ? 1 : 0);
