@@ -141,6 +141,14 @@ npm test       # naming/test-*.js 전체
 - `speakNextPart`·`speakNeural`의 높낮이/속도 계산·몸짓 판단·안전장치 시간을 이 모듈 호출로 바꿨다.
   `app.js` 7124→7126줄(계산이 함수 호출로 바뀌며 2줄 늘었고 기준선 7126), 테스트 `naming/test-tts-utterance.js` 추가(`npm test`에 포함).
 
+## 열 번째 추출(완료 — TTS 발화 묶음 정리)
+
+- `modules/speech/tts-run.js` — `detachUtterance(utterance)`, `clearRunTimers(run, clearTimeoutFn)`,
+  `releaseRunMedia(run, { revokeObjectUrl })`, `notifyRunDone(run)`, `notifySpeechStart(run)`.
+  타이머와 URL 해제는 app이 함수로 주입한다.
+- app에서 이 다섯 함수 구현을 지우고 얇은 래퍼(타이머·`URL.revokeObjectURL` 주입)만 남겼다.
+  `app.js` 7126→7054줄, 기준선 7054. 테스트 `naming/test-tts-run.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

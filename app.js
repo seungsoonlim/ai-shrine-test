@@ -1663,6 +1663,23 @@
   /* TTS 문장 계획(높낮이·속도·몸짓·안전장치)은 modules/speech/tts-utterance.js에서 온다(MODULARITY.md) */
   const { buildUtterancePlan, gestureForPart, neuralGuardMs } = globalThis.AIShrineTtsUtterance;
 
+  /* TTS 발화 묶음 정리·알림은 modules/speech/tts-run.js에서 온다(MODULARITY.md) */
+  const {
+    detachUtterance,
+    clearRunTimers: clearRunTimersImpl,
+    releaseRunMedia: releaseRunMediaImpl,
+    notifyRunDone,
+    notifySpeechStart,
+  } = globalThis.AIShrineTtsRun;
+
+  function clearRunTimers(run) {
+    clearRunTimersImpl(run, (id) => window.clearTimeout(id));
+  }
+
+  function releaseRunMedia(run) {
+    releaseRunMediaImpl(run, { revokeObjectUrl: (url) => URL.revokeObjectURL(url) });
+  }
+
   /* 말할 글 다듬기·문장 나누기·쉼·STT 받아쓰기 보정은 modules/speech/speech-text.js에서 온다(MODULARITY.md) */
   const {
     fixSttText,
@@ -1681,65 +1698,6 @@
 
   function pauseAfter(part) {
     return speechPauseAfter(part, CONFIG.TTS_SENTENCE_PAUSE_MS);
-  }
-
-  function detachUtterance(utterance) {
-    if (!utterance) return;
-    utterance.onstart = null;
-    utterance.onend = null;
-    utterance.onerror = null;
-    utterance.onboundary = null;
-    utterance.onpause = null;
-    utterance.onresume = null;
-  }
-
-  function clearRunTimers(run) {
-    if (!run) return;
-    if (run.timer !== null) {
-      window.clearTimeout(run.timer);
-      run.timer = null;
-    }
-    if (run.guard !== null) {
-      window.clearTimeout(run.guard);
-      run.guard = null;
-    }
-  }
-
-  /* 그 발화 묶음이 쓰던 오디오·요청을 정리한다 */
-  function releaseRunMedia(run) {
-    if (!run) return;
-    if (run.controller) {
-      try {
-        run.controller.abort();
-      } catch (error) {
-        /* 이미 끝난 요청은 무시한다 */
-      }
-      run.controller = null;
-    }
-    /* 문장마다 만든 오디오를 모두 정리한다 */
-    const audios = new Set(run.audios || []);
-    if (run.audio) audios.add(run.audio);
-    audios.forEach((audio) => {
-      audio.onended = null;
-      audio.onerror = null;
-      try {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load(); // 남은 스트림 연결을 끊는다
-      } catch (error) {
-        /* 이미 끝난 소리는 무시한다 */
-      }
-    });
-    run.audio = null;
-    run.audios = [];
-    if (run.audioUrl) {
-      try {
-        URL.revokeObjectURL(run.audioUrl);
-      } catch (error) {
-        /* 이미 해제된 주소는 무시한다 */
-      }
-      run.audioUrl = null;
-    }
   }
 
   /* 읽던 문장이 있으면 바로 멈추고, 대기 중인 다음 문장도 버린다 */
@@ -1786,21 +1744,6 @@
     /* 말이 끝난 뒤 0.5초는 조용히 기다렸다가 다시 듣는다(스피커 소리를 마이크로 다시 듣지 않게) */
     echoGuard.armAfterSpeech();
     echoGuard.scheduleAfterSpeech();
-  }
-
-  /* 한 번의 발화 묶음이 끝났을 때(정상 종료·중단 포함) 기다리던 쪽에 알린다 */
-  function notifyRunDone(run) {
-    if (!run || run.doneNotified) return;
-    run.doneNotified = true;
-    if (typeof run.onDone === 'function') {
-      const callback = run.onDone;
-      run.onDone = null;
-      try {
-        callback();
-      } catch (error) {
-        /* 알림 쪽 오류로 재생 정리를 막지 않는다 */
-      }
-    }
   }
 
   /* 현재 문장이 끝났을 때: 잠깐 쉬었다가 다음 문장을 읽는다 */
@@ -1899,21 +1842,6 @@
       },
       plan.guardMs,
     );
-  }
-
-  /* 말소리가 실제로 나기 시작한 순간(첫 재생)에 한 번만 알린다.
-     자막·표정은 이때 띄운다 — 소리보다 자막이 먼저 뜨면 "말하는 중"인데 조용한 구간이 생긴다 */
-  function notifySpeechStart(run) {
-    if (!run || run.started) return;
-    run.started = true;
-    if (typeof run.onStart !== 'function') return;
-    const callback = run.onStart;
-    run.onStart = null;
-    try {
-      callback();
-    } catch (error) {
-      /* 자막 쪽 오류로 말을 막지 않는다 */
-    }
   }
 
   /* 곧 이어 읽을 문장(인사 이어말 등)의 TTS 오디오를 미리 받아 두는 일은 modules/speech/neural-tts.js에서 한다(MODULARITY.md) */
