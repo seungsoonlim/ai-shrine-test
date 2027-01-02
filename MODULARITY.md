@@ -182,6 +182,13 @@ npm test       # naming/test-*.js 전체
 - app의 `buildMouthQueue`·입 모양 상수 정의를 지우고 모듈 호출로 바꿨다. `app.js` 6687→6641줄, 기준선 6641.
   테스트 `naming/test-mouth-timeline.js` 추가(`npm test`에 포함).
 
+## 열다섯 번째 추출(완료 — 화면: 빠른 답변 칩)
+
+- `modules/ui/quick-replies.js` — `createQuickReplies({ container, doc, isCallActive, isSpeaking, cancelSpeech, onPreview, onCard, onSend })`의
+  `show(options)`·`hide()`. 문자열/객체 옵션 → 버튼 그리기, 불러보기·이름 카드·문자 보내기 클릭 처리, 통화 중이 아니면 무시.
+- app의 `showQuickReplies`·`hideQuickReplies` 구현을 지우고 이 컨트롤러의 래퍼로 바꿨다. `app.js` 6641→6625줄, 기준선 6625.
+  테스트 `naming/test-quick-replies.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

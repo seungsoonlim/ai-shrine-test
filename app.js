@@ -4409,41 +4409,25 @@
     return petInText || (namingSubject === 'pet' && !humanInText) || (PET_SUBJECT_RE.test(String(recentUserText || '')) && !humanInText);
   }
 
+  /* 빠른 답변 칩 UI는 modules/ui/quick-replies.js에서 온다(MODULARITY.md) */
+  const { createQuickReplies } = globalThis.AIShrineQuickReplies;
+  const quickReplies = createQuickReplies({
+    container: quickRepliesEl,
+    doc: document,
+    isCallActive: () => callActive,
+    isSpeaking: () => state === 'speaking' || ttsPlayer.isActive(),
+    cancelSpeech: () => cancelSpeech(),
+    onPreview: (name) => previewPetName(name),
+    onCard: () => openNameCardSheet(),
+    onSend: (text) => startUserTurn(text),
+  });
+
   function hideQuickReplies() {
-    if (!quickRepliesEl) return;
-    quickRepliesEl.hidden = true;
-    quickRepliesEl.replaceChildren();
+    quickReplies.hide();
   }
 
   function showQuickReplies(options) {
-    if (!quickRepliesEl) return;
-    quickRepliesEl.replaceChildren();
-    if (!options || !options.length) {
-      quickRepliesEl.hidden = true;
-      return;
-    }
-    options.forEach((opt) => {
-      const cfg = typeof opt === 'string' ? { label: opt, action: 'send', text: opt } : opt;
-      const btn = makeEl('button', 'quick-reply', cfg.label);
-      btn.type = 'button';
-      btn.addEventListener('click', () => {
-        if (!callActive) return;
-        if (cfg.action === 'preview') {
-          if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();
-          previewPetName(cfg.name);
-          return;
-        }
-        if (cfg.action === 'card') {
-          openNameCardSheet();
-          return;
-        }
-        hideQuickReplies();
-        if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();
-        startUserTurn(cfg.text || cfg.label);
-      });
-      quickRepliesEl.appendChild(btn);
-    });
-    quickRepliesEl.hidden = false;
+    quickReplies.show(options);
   }
 
   /* 고른 반려동물 이름을 작명 선생 목소리로 불러 보게 한다(자막·이력에는 답변으로 쌓지 않음) */
