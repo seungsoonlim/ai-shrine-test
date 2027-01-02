@@ -4,7 +4,8 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const {
   NAMING_ELEMENT_ORDER, neededElementsFromSaju, namingGenderContext, namingAgeBand,
-  buildNameCandidates, buildNamingDirectReply, formatGrid, candidateLines,
+  buildNameCandidates, buildPureNameCandidates, buildPlainNameCandidates, buildPlainNameMentionReply,
+  buildNamingDirectReply, formatGrid, candidateLines,
 } = require(path.join(root, 'modules/rules/naming-candidates.js'));
 
 let failed = 0;
@@ -36,6 +37,16 @@ const DATA = {
     { name: '하은', g: 'u', era: 'any', hanja: [['瑞', '秀']] },
     { name: '준', g: 'm', era: 'modern', hanja: [['俊']] },
     { name: '심화', g: 'm', era: 'modern', hanja: [['秀', '秀']] },
+  ],
+  pure: [
+    { name: '하늘', mood: '맑은', g: 'u', era: 'any' },
+    { name: '가온', mood: '가운데', g: 'u', era: 'modern' },
+    { name: '바다', mood: '넓은', g: 'm', era: 'any' },
+  ],
+  plain: [
+    { name: '이든', mood: '믿음', g: 'u', era: 'modern', kind: '기독교' },
+    { name: '루아', mood: '빛', g: 'f', era: 'modern', kind: '지음' },
+    { name: '시안', mood: '편안', g: 'm', era: 'any', kind: '외래' },
   ],
 };
 
@@ -126,19 +137,43 @@ const baseCtx = () => ({ avoid: [], gender: '', ageBand: '', hints });
     return r.startsWith('김철수(金哲秀)님,');
   })());
   check('후보가 없으면 빈 문자열', buildNamingDirectReply({ surname: '김', candidates: [], info, hints: [], hintText: '', ctx: baseCtx(), wantsPure: false, wantsPlain: false, data: DATA }) === '');
-  check('순우리말 요청: 넘긴 후보 함수를 쓴다', (() => {
-    const r = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: DATA, buildPureNames: () => ['하늘', '바다', '가온'] });
-    return r.includes('순우리말 이름은 한자가 없어') && r.includes('하늘, 바다, 가온') && r.includes('가온을 추천해요');
+  check('순우리말 요청: data.pure 후보로 문장을 만든다', (() => {
+    const r = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: DATA });
+    return r.includes('순우리말 이름은 한자가 없어') && r.includes('하늘(맑은), 가온(가운데), 바다(넓은)를 추천해요'), r;
   })());
-  check('순우리말 후보가 없으면 빈 문자열', buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: DATA }) === '');
-  check('한자 없는 이름 요청: 넘긴 후보 함수를 쓴다', (() => {
-    const r = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: false, wantsPlain: true, data: DATA, buildPlainNames: () => ['이든', '루아', '시안'] });
-    return r.includes('한자 없이 쓰는 이름은') && r.includes('이든, 루아, 시안') && r.includes('시안을 추천해요');
+  check('순우리말 후보가 없으면 빈 문자열', buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: { ...DATA, pure: [] } }) === '');
+  check('한자 없는 이름 요청: data.plain 후보로 문장을 만든다', (() => {
+    const r = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: false, wantsPlain: true, data: DATA });
+    return r.includes('한자 없이 쓰는 이름은') && r.includes('이든(믿음), 루아(빛), 시안(편안)을 추천해요'), r;
   })());
   check('받침에 맞춰 조사를 붙인다', (() => {
-    const r1 = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: DATA, buildPureNames: () => ['가온'] });
-    const r2 = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: DATA, buildPureNames: () => ['하늘'] });
-    return r1.includes('가온을 추천해요') && r2.includes('하늘을 추천해요');
+    const withBatchim = { ...DATA, pure: [{ name: '별', mood: '', g: 'u', era: 'any' }] };
+    const noBatchim = { ...DATA, pure: [{ name: '바다', mood: '', g: 'u', era: 'any' }] };
+    const r1 = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: withBatchim });
+    const r2 = buildNamingDirectReply({ surname: '김', candidates: [], info: null, hints: [], hintText: '', ctx: baseCtx(), wantsPure: true, wantsPlain: false, data: noBatchim });
+    return r1.includes('별(순우리말)을 추천해요') && r2.includes('바다(순우리말)를 추천해요');
+  })());
+  /* ── 4-2) 순우리말·한자 없는 이름 후보 고르기 ── */
+  check('순우리말 후보: 성별에 맞는 이름만·뜻을 괄호에', (() => {
+    const list = buildPureNameCandidates(DATA, { ...baseCtx(), gender: 'f' });
+    return !list.some((x) => x.startsWith('바다')) && list.every((x) => /\(.+\)$/.test(x));
+  })());
+  check('순우리말 후보: offset으로 다음 이름을 돌려 보여 준다', (() => {
+    const a = buildPureNameCandidates(DATA, baseCtx(), 0);
+    const b = buildPureNameCandidates(DATA, baseCtx(), 1);
+    return a[0] !== b[0] && b[0] === a[1];
+  })());
+  check('순우리말 후보: 목록이 없으면 빈 목록', buildPureNameCandidates({ ...DATA, pure: [] }, baseCtx()).length === 0);
+  check('한자 없는 이름 후보: 뜻·종류가 있어도 이름만 먼저', (() => {
+    const list = buildPlainNameCandidates(DATA, { ...baseCtx(), gender: 'm' });
+    return list.some((x) => x.startsWith('시안')) && !list.some((x) => x.startsWith('루아')) && buildPlainNameCandidates({ ...DATA, plain: [] }, baseCtx()).length === 0;
+  })());
+  check('한자 없는 이름 언급 답변: 종류별 이름·조사', (() => {
+    const a = buildPlainNameMentionReply({ name: '이든', mood: '믿음', kind: '기독교' });
+    const b = buildPlainNameMentionReply({ name: '루아', mood: '빛', kind: '지음' });
+    const c = buildPlainNameMentionReply({ name: '시안', mood: '편안', kind: '외래' });
+    const d = buildPlainNameMentionReply(null);
+    return a.includes('이든은 한자 없이 쓰는 기독교·성경 이름이에요') && b.includes('루아는 한자 없이 쓰는 새로 지은 한글 이름이에요') && c.includes('시안은 한자 없이 쓰는 외래 이름이에요') && d === '';
   })());
 }
 

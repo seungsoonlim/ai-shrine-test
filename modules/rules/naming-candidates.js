@@ -130,18 +130,66 @@
     return { primary, alternates, candidates };
   }
 
+  function buildPureNameCandidates(data, ctx, offset = 0) {
+    const weight = (item) => {
+      const g = item.gender || item.g || 'u';
+      let score = 0;
+      if (ctx.gender && g !== 'u' && g !== ctx.gender) return -1;
+      if (g === ctx.gender) score += 2;
+      if (g === 'u') score += 1;
+      if (ctx.ageBand === 'older') score += item.era === 'classic' || item.era === 'any' ? 1 : -1;
+      if (ctx.ageBand === 'young') score += item.era === 'modern' ? 2 : 1;
+      if (ctx.hints.length && /(아름|맑|빛|밝|사랑|지혜|큰|가운데|세상|넓)/.test(item.mood || '')) score += 1;
+      return score;
+    };
+    const ranked = (data.pure || []).map((item, order) => ({ item, order, score: weight(item) }))
+      .filter((x) => x.score >= 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order);
+    if (!ranked.length) return [];
+    const start = ((offset % ranked.length) + ranked.length) % ranked.length;
+    const picked = Array.from({ length: Math.min(4, ranked.length) }, (_, i) => ranked[(start + i) % ranked.length]);
+    return picked.map((x) => `${x.item.name}(${x.item.mood || '순우리말'})`);
+  }
+
+  function buildPlainNameCandidates(data, ctx, offset = 0) {
+    const weight = (item) => {
+      const g = item.gender || item.g || 'u';
+      let score = 0;
+      if (ctx.gender && g !== 'u' && g !== ctx.gender) return -1;
+      if (g === ctx.gender) score += 2;
+      if (g === 'u') score += 1;
+      if (ctx.ageBand === 'older') score += item.era === 'classic' || item.era === 'any' ? 1 : -1;
+      if (ctx.ageBand === 'young') score += item.era === 'modern' ? 2 : 1;
+      if (ctx.hints.length) score += 1;
+      return score;
+    };
+    const ranked = (data.plain || []).map((item, order) => ({ item, order, score: weight(item) }))
+      .filter((x) => x.score >= 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order);
+    if (!ranked.length) return [];
+    const start = ((offset % ranked.length) + ranked.length) % ranked.length;
+    const picked = Array.from({ length: Math.min(4, ranked.length) }, (_, i) => ranked[(start + i) % ranked.length]);
+    return picked.map((x) => `${x.item.name}(${x.item.mood || '한자 없는 이름'})`);
+  }
+
+  function buildPlainNameMentionReply(item) {
+    if (!item) return '';
+    const kindLabel = { 기독교: '기독교·성경', 외래: '외래', 지음: '새로 지은 한글' }[item.kind] || '한자 없는';
+    return `말씀하신 ${item.name}${hasBatchim(item.name) ? '은' : '는'} 한자 없이 쓰는 ${kindLabel} 이름이에요. 뜻·느낌은 '${item.mood}' 쪽으로 봐요. 획수나 수리 풀이 없이 부르기와 뜻으로만 봐요. 마음에 드시나요?`;
+  }
+
   /* 추천 요청이 들어오면 모델에게 맡기지 않고 코드가 후보·한자·뜻·사격을 그대로 안내한다.
      모델이 후보에 없는 이름(예: 임명수)이나 한자를 더 지어내는 일을 막는다 */
-  function buildNamingDirectReply({ surname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset = 0, currentName = '', currentHanja = '', buildPureNames, buildPlainNames }) {
+  function buildNamingDirectReply({ surname, candidates, info, hints, hintText, ctx, wantsPure, wantsPlain, data, offset = 0, currentName = '', currentHanja = '' }) {
     if (wantsPure) {
-      const pureNames = typeof buildPureNames === 'function' ? buildPureNames(data, ctx, offset) : [];
+      const pureNames = buildPureNameCandidates(data, ctx, offset);
       if (!pureNames.length) return '';
       const shown = pureNames.slice(0, 3);
       const lastPure = shown[shown.length - 1].split('(')[0];
       return `${surname}씨시군요, 순우리말 이름은 한자가 없어 획수나 수리 풀이 없이 뜻과 소리로만 골라 봤어요. ${shown.join(', ')}${hasBatchim(lastPure) ? '을' : '를'} 추천해요. 부르기 편하고 뜻이 좋은 이름이에요. 마음에 드는 이름이 있으세요?`;
     }
     if (wantsPlain) {
-      const plainNames = typeof buildPlainNames === 'function' ? buildPlainNames(data, ctx, offset) : [];
+      const plainNames = buildPlainNameCandidates(data, ctx, offset);
       if (!plainNames.length) return '';
       const shown = plainNames.slice(0, 3);
       const lastPlain = shown[shown.length - 1].split('(')[0];
@@ -204,6 +252,9 @@
     namingGenderContext,
     namingAgeBand,
     buildNameCandidates,
+    buildPureNameCandidates,
+    buildPlainNameCandidates,
+    buildPlainNameMentionReply,
     buildNamingDirectReply,
     formatGrid,
     candidateLines,

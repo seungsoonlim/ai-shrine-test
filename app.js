@@ -2360,16 +2360,9 @@
   /* 작명 후보·직접 답변은 modules/rules/naming-candidates.js에서 온다(MODULARITY.md) */
   const {
     neededElementsFromSaju, namingGenderContext, namingAgeBand, buildNameCandidates,
-    buildNamingDirectReply: buildNamingDirectReplyRaw, formatGrid, candidateLines,
+    buildPureNameCandidates, buildPlainNameCandidates, buildPlainNameMentionReply,
+    buildNamingDirectReply, formatGrid, candidateLines,
   } = globalThis.AIShrineNamingCandidates;
-
-  /* 순우리말·한자 없는 이름 후보 함수는 app에 있어서 여기서 붙인다 */
-  function buildNamingDirectReply(input) {
-    return buildNamingDirectReplyRaw(Object.assign({
-      buildPureNames: buildPureNameCandidates,
-      buildPlainNames: buildPlainNameCandidates,
-    }, input));
-  }
 
   /* ── 작명 통화 전 준비: 내 이름·한자(사진 아님), 반려동물 사진(기기 안에서만) ── */
   /* 작명 준비 저장소·이름 해석은 modules/rules/naming-prep.js에서 온다(MODULARITY.md) */
@@ -2660,54 +2653,6 @@
 
   async function saveNameCard() {
     return nameCardSaver.save();
-  }
-
-  function buildPureNameCandidates(data, ctx, offset = 0) {
-    const weight = (item) => {
-      const g = item.gender || item.g || 'u';
-      let score = 0;
-      if (ctx.gender && g !== 'u' && g !== ctx.gender) return -1;
-      if (g === ctx.gender) score += 2;
-      if (g === 'u') score += 1;
-      if (ctx.ageBand === 'older') score += item.era === 'classic' || item.era === 'any' ? 1 : -1;
-      if (ctx.ageBand === 'young') score += item.era === 'modern' ? 2 : 1;
-      if (ctx.hints.length && /(아름|맑|빛|밝|사랑|지혜|큰|가운데|세상|넓)/.test(item.mood || '')) score += 1;
-      return score;
-    };
-    const ranked = (data.pure || []).map((item, order) => ({ item, order, score: weight(item) }))
-      .filter((x) => x.score >= 0)
-      .sort((a, b) => b.score - a.score || a.order - b.order);
-    if (!ranked.length) return [];
-    const start = ((offset % ranked.length) + ranked.length) % ranked.length;
-    const picked = Array.from({ length: Math.min(4, ranked.length) }, (_, i) => ranked[(start + i) % ranked.length]);
-    return picked.map((x) => `${x.item.name}(${x.item.mood || '순우리말'})`);
-  }
-
-  function buildPlainNameCandidates(data, ctx, offset = 0) {
-    const weight = (item) => {
-      const g = item.gender || item.g || 'u';
-      let score = 0;
-      if (ctx.gender && g !== 'u' && g !== ctx.gender) return -1;
-      if (g === ctx.gender) score += 2;
-      if (g === 'u') score += 1;
-      if (ctx.ageBand === 'older') score += item.era === 'classic' || item.era === 'any' ? 1 : -1;
-      if (ctx.ageBand === 'young') score += item.era === 'modern' ? 2 : 1;
-      if (ctx.hints.length) score += 1;
-      return score;
-    };
-    const ranked = (data.plain || []).map((item, order) => ({ item, order, score: weight(item) }))
-      .filter((x) => x.score >= 0)
-      .sort((a, b) => b.score - a.score || a.order - b.order);
-    if (!ranked.length) return [];
-    const start = ((offset % ranked.length) + ranked.length) % ranked.length;
-    const picked = Array.from({ length: Math.min(4, ranked.length) }, (_, i) => ranked[(start + i) % ranked.length]);
-    return picked.map((x) => `${x.item.name}(${x.item.mood || '한자 없는 이름'})`);
-  }
-
-  function buildPlainNameMentionReply(item) {
-    if (!item) return '';
-    const kindLabel = { 기독교: '기독교·성경', 외래: '외래', 지음: '새로 지은 한글' }[item.kind] || '한자 없는';
-    return `말씀하신 ${item.name}${hasBatchim(item.name) ? '은' : '는'} 한자 없이 쓰는 ${kindLabel} 이름이에요. 뜻·느낌은 '${item.mood}' 쪽으로 봐요. 획수나 수리 풀이 없이 부르기와 뜻으로만 봐요. 마음에 드시나요?`;
   }
 
   /* pet 모드 통화 전용 참고 자료. 사람 작명·사주·한자·성씨 코드를 타지 않는다 */

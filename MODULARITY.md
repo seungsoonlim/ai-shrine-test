@@ -444,6 +444,13 @@ npm test       # naming/test-*.js 전체
 - app의 `readJakmyeongPrep`·`saveJakmyeongPrep`·`parsePrepName`·`hanjaOptionsForSyllable` 구현을 지우고 이 모듈 래퍼로 바꿨다(저장소 접근은 host 주입).
   `app.js` 3706→3677줄, 기준선 3677. 테스트 `naming/test-naming-prep.js` 추가(`npm test`에 포함). `test-forget-name.js`는 모듈 함수를 샌드박스에 주입하도록 수정.
 
+## 쉰한 번째 추출(완료 — 규칙: 순우리말·한자 없는 이름 후보)
+
+- `modules/rules/naming-candidates.js`에 `buildPureNameCandidates(data, ctx, offset)`·`buildPlainNameCandidates(data, ctx, offset)`(성별·세대·뜻 점수, offset 회전, 4개까지)·`buildPlainNameMentionReply(item)`을 합쳤다.
+  `buildNamingDirectReply`는 이제 후보 함수를 인자로 받지 않고 모듈 안에서 바로 부른다.
+- app의 `buildPureNameCandidates`·`buildPlainNameCandidates`·`buildPlainNameMentionReply` 구현과 `buildNamingDirectReply` 래퍼를 지우고 모듈에서 바로 꺼내 쓴다.
+  `app.js` 3677→3622줄, 기준선 3622. `naming/test-naming-candidates.js`에 두 후보 함수·언급 답변 검사 추가, `naming-candidates.js?v=2`로 캐시 갱신.
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
