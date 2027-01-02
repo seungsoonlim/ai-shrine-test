@@ -119,6 +119,13 @@ npm test       # naming/test-*.js 전체
 - app의 `neuralPrefetch` Map과 `neuralTtsUrl`·`prefetchNeuralSpeech`·`clearNeuralPrefetch`·`takeNeuralAudio` 구현을 이 모듈로 옮기고
   같은 이름의 얇은 래퍼만 남겼다. `app.js` 7199→7174줄, 기준선 7174. 테스트 `naming/test-neural-tts.js` 추가(`npm test`에 포함).
 
+## 일곱 번째 추출(완료 — TTS 목소리 고르기)
+
+- `modules/speech/voice-picker.js` — `KOREAN_VOICE_PRIORITY`·`koreanVoiceScore(voice)`·`pickKoreanVoice(voices)`(순수 함수).
+  목록에서 `ko`/`ko-KR` 목소리만 골라 온라인·신경망(Natural) 우선순위 점수가 가장 높은 하나를 고르고, 점수가 같으면 `ko-KR`을 고른다.
+- app의 `refreshVoices`(브라우저 API)만 남기고 `pickKoreanVoice()`는 목록을 넘기는 래퍼로 바꿨다.
+  `app.js` 7174→7144줄, 기준선 7144. 테스트 `naming/test-voice-picker.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

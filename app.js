@@ -1637,17 +1637,8 @@
      진짜 사람 같은 신경망 목소리는 서버(Worker)가 음성을 만들어 중계해야 들을 수 있다.
      지금은 브라우저에 들어 있는 한국어 목소리를 문장 단위로 나눠 읽어 최대한 사람답게 만든다. */
 
-  /* 한국어 목소리 우선순위: 온라인·신경망(Natural) 계열을 먼저, 그다음 기본 목소리 */
-  const KOREAN_VOICE_PRIORITY = [
-    /^Google\s*한국/i, // Chrome: 'Google 한국의'
-    /SunHi.*Online/i, // Edge/Windows: 'Microsoft SunHi Online (Natural) - Korean (Korea)'
-    /InJoon.*Online/i, // Edge/Windows: 'Microsoft InJoon Online (Natural) - Korean (Korea)'
-    /(Heami|BongJin|GookMin|JiMin|SeoHyeon|Yuna|DaeJun).*(Natural|Online)/i,
-    /Natural/i, // 이름에 Natural이 붙은 다른 한국어 신경망 목소리
-    /Online/i, // 온라인 계열
-    /^Google/i, // Chrome의 다른 한국어 목소리
-    /SunHi|Heami|Yuna|Korean/i, // Windows 기본 목소리
-  ];
+  /* 한국어 목소리 우선순위·고르기는 modules/speech/voice-picker.js에서 온다(MODULARITY.md) */
+  const { pickKoreanVoice: pickKoreanVoiceFromList } = globalThis.AIShrineVoicePicker;
 
   function refreshVoices() {
     if (!ttsSupported) return;
@@ -1658,30 +1649,9 @@
     }
   }
 
-  function koreanVoiceScore(voice) {
-    const name = voice && voice.name ? voice.name : '';
-    for (let i = 0; i < KOREAN_VOICE_PRIORITY.length; i += 1) {
-      if (KOREAN_VOICE_PRIORITY[i].test(name)) return KOREAN_VOICE_PRIORITY.length - i;
-    }
-    return 0;
-  }
-
   function pickKoreanVoice() {
     if (!voices.length) refreshVoices();
-    const koreanVoices = voices.filter((voice) => /^ko([-_]|$)/i.test(voice.lang || ''));
-    if (!koreanVoices.length) return null;
-
-    let best = null;
-    let bestScore = 0;
-    koreanVoices.forEach((voice) => {
-      const score = koreanVoiceScore(voice);
-      if (score > bestScore) {
-        best = voice;
-        bestScore = score;
-      }
-    });
-    if (best) return best;
-    return koreanVoices.find((voice) => /^ko[-_]KR$/i.test(voice.lang)) || koreanVoices[0];
+    return pickKoreanVoiceFromList(voices);
   }
 
   /* 말할 글 다듬기·문장 나누기·쉼·STT 받아쓰기 보정은 modules/speech/speech-text.js에서 온다(MODULARITY.md) */
