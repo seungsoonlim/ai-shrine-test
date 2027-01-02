@@ -317,6 +317,14 @@ npm test       # naming/test-*.js 전체
 - app의 `readConversationLog`·`formatLogTime`·`syncConversationLogHint`·`appendConversationLog`·`markSessionDuration`·`formatConversationLog`·`exportConversationLog`·`clearConversationLog` 구현과 `clearArmedUntil` 변수를 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 5664→5593줄, 기준선 5593. 테스트 `naming/test-conversation-log.js` 추가(`npm test`에 포함).
 
+## 서른네 번째 추출(완료 — 화면: 리그 동작 클립·몸짓)
+
+- `modules/ui/rig-motion.js` — `GESTURE_GAP_MS`·`GESTURE_ALIASES`·상황별 몸짓 목록·`pickRandom`·`normalizeClipTrack`·`evalClipTrack`(키프레임 곡선)과
+  `createMotionController({ host }).clipTracks()/stopMotionClip()/playMotionClip()/playGesture()/startGestureLoop()/stopGestureLoop()`.
+  클립 재생(프레임마다 자세 적용·끝나면 원래 자세), 0.9초 간격·신내림 중 차단, 7~14초마다 상황별 몸짓 반복.
+- app의 `MOTION_CLIPS`·`GESTURE_*`·`IDLE/LISTEN/SPEAK/THINK_GESTURES`·`pickRandom`·`normalizeClipTrack`·`clipTracks`·`evalClipTrack`·`clipTargets`·`clearClipPose`·`stopMotionClip`·`applyClipPose`·`playMotionClip`·`playGesture`·`startGestureLoop` 구현과 `gestureTimer`·`lastGestureAt`·`clipRaf`·`clipTrackCache` 변수를 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 5593→5456줄, 기준선 5456. 테스트 `naming/test-rig-motion.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
