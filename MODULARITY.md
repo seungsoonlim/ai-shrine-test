@@ -111,6 +111,14 @@ npm test       # naming/test-*.js 전체
 - app은 `speakableText`·`splitSentences`·`pauseAfter`·`fixSttText`를 얇게 감싸 `CONFIG` 값과 `namingDataCache.hanja`만 넘긴다.
   `app.js` 7279→7199줄, 기준선 7199. 테스트 `naming/test-speech-text.js` 추가(`npm test`에 포함).
 
+## 여섯 번째 추출(완료 — 신경망 TTS 오디오 캐시)
+
+- `modules/speech/neural-tts.js` — `createNeuralTts({ ttsUrl, audioFactory, getVoiceProfile, isMuted, getParts })`.
+  `urlFor`·`prefetch`(문장별 미리 받기·중복 방지)·`take`(캐시에서 꺼내거나 새로 만들기)·`clear`·`size`.
+  Audio 생성·목소리 프로필·음소거·문장 나누기는 app이 함수로 넣어 주고, 모듈은 `window`/`Audio`를 직접 쓰지 않는다.
+- app의 `neuralPrefetch` Map과 `neuralTtsUrl`·`prefetchNeuralSpeech`·`clearNeuralPrefetch`·`takeNeuralAudio` 구현을 이 모듈로 옮기고
+  같은 이름의 얇은 래퍼만 남겼다. `app.js` 7199→7174줄, 기준선 7174. 테스트 `naming/test-neural-tts.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

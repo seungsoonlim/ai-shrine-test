@@ -1938,56 +1938,31 @@
     }
   }
 
-  /* 곧 이어 읽을 문장(인사 이어말 등)의 TTS 오디오를 미리 받아 둔다.
-     같은 문장을 speak할 때 다시 요청하지 않고 이걸 그대로 쓴다 */
-  const neuralPrefetch = new Map();
+  /* 곧 이어 읽을 문장(인사 이어말 등)의 TTS 오디오를 미리 받아 두는 일은 modules/speech/neural-tts.js에서 한다(MODULARITY.md) */
+  const { createNeuralTts } = globalThis.AIShrineNeuralTts;
+  const neuralTts = createNeuralTts({
+    ttsUrl: CONFIG.NEURAL_TTS_URL,
+    audioFactory: () => new Audio(),
+    getVoiceProfile: () => getActiveCharacter().ttsProfile,
+    isMuted: () => muted,
+    getParts: (text) => splitSentences(speakableText(text)),
+  });
 
   /* 캐릭터별 TTS 목소리 프로필을 Worker에 넘긴다. 선녀보살은 기존 기본값(순복) 그대로 */
   function neuralTtsUrl(text, profile) {
-    const params = new URLSearchParams({ text });
-    if (profile) params.set('voice', profile);
-    return `${CONFIG.NEURAL_TTS_URL}?${params.toString()}`;
+    return neuralTts.urlFor(text, profile);
   }
 
   function prefetchNeuralSpeech(text) {
-    if (!CONFIG.NEURAL_TTS_URL || muted) return;
-    splitSentences(speakableText(text)).forEach((part) => {
-      if (!part || neuralPrefetch.has(part)) return;
-      const audio = new Audio();
-      audio.preload = 'auto';
-      audio.src = neuralTtsUrl(part, getActiveCharacter().ttsProfile);
-      try {
-        audio.load();
-      } catch (error) {
-        /* 미리 못 받아도 재생할 때 다시 요청한다 */
-      }
-      neuralPrefetch.set(part, audio);
-    });
+    neuralTts.prefetch(text);
   }
 
   function clearNeuralPrefetch() {
-    neuralPrefetch.forEach((audio) => {
-      try {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-      } catch (error) {
-        /* 이미 끝난 오디오는 무시한다 */
-      }
-    });
-    neuralPrefetch.clear();
+    neuralTts.clear();
   }
 
   function takeNeuralAudio(part) {
-    const cached = neuralPrefetch.get(part);
-    if (cached) {
-      neuralPrefetch.delete(part);
-      return cached;
-    }
-    const audio = new Audio();
-    audio.preload = 'auto';
-    audio.src = neuralTtsUrl(part, getActiveCharacter().ttsProfile);
-    return audio;
+    return neuralTts.take(part);
   }
 
   /* 서버의 신경망 TTS로 문장을 하나씩 이어 읽는다.
