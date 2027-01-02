@@ -409,6 +409,13 @@ npm test       # naming/test-*.js 전체
 - app의 `SAJU_QUESTION_RE`·`TOPIC_RULES`·`NEWYEAR_QUESTION_RE`·`TOJEONG_QUESTION_RE`·`guestProfileNote`·`sajuReferenceNote`·`newyearReferenceNote`·`tojeongReferenceNote` 구현을 지우고 이 모듈 래퍼로 바꿨다(`loadTojeongData`는 app 유지).
   `app.js` 4235→4073줄, 기준선 4073. 테스트 `naming/test-saju-notes.js` 추가(`npm test`에 포함).
 
+## 마흔여섯 번째 추출(완료 — 규칙: 오늘의 기운 데이터·고르기)
+
+- `modules/rules/today-luck.js` — 오행 색(`COLOR_BY_ELEMENT`)·관계(상생·상극·이전·극하는 오행)·자리(`PLACE_BY_ELEMENT`·`PLACE_TIPS`)·시진(`TIME_BY_ELEMENT`)·한마디(`WORD_BY_ELEMENT`)·숫자(`NUMBER_BY_ELEMENT`)·오행 뜻(`ELEMENT_META`),
+  `pickTimeSlot`·`pickPlace`·`pickWord`·`pickNumbers`·`todayDayIndex`, `todayTimeInfo`·`todayPlaceInfo`·`coordiLine`, 받침 조사(`hasFinalConsonant`·`euroRo`·`eunNeun`).
+- app의 위 상수·함수 정의를 지우고 이 모듈에서 꺼내 쓰도록 바꿨다(`todayColorInfo`·`colorNote`는 사주 라이브러리를 쓰므로 app 유지).
+  `app.js` 4073→3844줄, 기준선 3844. 테스트 `naming/test-today-luck.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
