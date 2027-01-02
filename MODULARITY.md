@@ -416,6 +416,13 @@ npm test       # naming/test-*.js 전체
 - app의 위 상수·함수 정의를 지우고 이 모듈에서 꺼내 쓰도록 바꿨다(`todayColorInfo`·`colorNote`는 사주 라이브러리를 쓰므로 app 유지).
   `app.js` 4073→3844줄, 기준선 3844. 테스트 `naming/test-today-luck.js` 추가(`npm test`에 포함).
 
+## 마흔일곱 번째 추출(완료 — 규칙: 고전 발췌 참고자료)
+
+- `modules/rules/classics-notes.js` — `tokenize`·`bm25Scores`(아주 작은 BM25 검색)와 `createClassicsNotes({ host }).classicsReferenceNote(question)`.
+  사주·질문 주제 태그(주제 가중치 2.5) + BM25 점수로 고전 구절을 두 개 이내로 고르고, 점수 0.3 이하·자료 없음이면 빈 문자열.
+- app의 `tokenize`·`bm25Scores`·`classicsReferenceNote` 구현을 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 3844→3783줄, 기준선 3783. 테스트 `naming/test-classics-notes.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

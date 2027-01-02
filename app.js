@@ -2988,78 +2988,17 @@
     return `\n\n[참고 자료 · 작명]\n${lines.join('\n')}${candidateSection}\n[작명 지시]\n${bottom.join('\n')}\n위 자료는 naming/ 데이터에서 코드가 바로 뽑은 사실이다. 자료에 있는 한자·뜻·획수·오행만 써서 작명 선생 말투로 풀어라. 81수리는 참고용이고 단정하지 마라.`;
   }
 
-  /* 아주 작은 BM25: 고전 발췌를 질문과 견줘 순위를 매긴다 (외부 검색 엔진 없이) */
-  function tokenize(text) {
-    return String(text || '')
-      .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
-      .filter(Boolean);
-  }
+  /* 고전 발췌 참고자료는 modules/rules/classics-notes.js에서 온다(MODULARITY.md) */
+  const { createClassicsNotes } = globalThis.AIShrineClassicsNotes;
+  const classicsNotes = createClassicsNotes({
+    host: {
+      computeInfo: () => computeSajuInfo(),
+      getClassics: () => window.SAJU_CLASSICS,
+    },
+  });
 
-  function bm25Scores(docs, query) {
-    const tokenized = docs.map((doc) => tokenize(doc));
-    const avgLen = tokenized.reduce((sum, tokens) => sum + tokens.length, 0) / (tokenized.length || 1);
-    const docFreq = new Map();
-    tokenized.forEach((tokens) => {
-      new Set(tokens).forEach((token) => docFreq.set(token, (docFreq.get(token) || 0) + 1));
-    });
-    const queryTokens = Array.from(new Set(tokenize(query)));
-    return tokenized.map((tokens) => {
-      const counts = new Map();
-      tokens.forEach((token) => counts.set(token, (counts.get(token) || 0) + 1));
-      let score = 0;
-      queryTokens.forEach((token) => {
-        const tf = counts.get(token) || 0;
-        if (!tf) return;
-        const df = docFreq.get(token) || 0;
-        const idf = Math.log(1 + (tokenized.length - df + 0.5) / (df + 0.5));
-        score += idf * ((tf * 2.2) / (tf + 1.2 * (0.25 + (0.75 * tokens.length) / (avgLen || 1))));
-      });
-      return score;
-    });
-  }
-
-  /* 사주·질문에 맞는 고전 구절을 두 개 이내로 골라 붙인다 */
   function classicsReferenceNote(question) {
-    const info = computeSajuInfo();
-    const classics = Array.isArray(window.SAJU_CLASSICS) ? window.SAJU_CLASSICS : [];
-    if (!classics.length) return '';
-
-    const tags = new Set();
-    if (info) {
-      tags.add(`일간:${info.dayElement}`);
-      const byCount = Object.entries(info.counts).sort((a, b) => b[1] - a[1]);
-      byCount.forEach(([element, count], index) => {
-        if (!count) tags.add(`빈오행:${element}`);
-        else if (index === 0 || count >= 3) tags.add(`오행:${element}`);
-      });
-    }
-    TOPIC_RULES.forEach(([topic, pattern]) => {
-      if (pattern.test(question || '')) tags.add(`주제:${topic}`);
-    });
-
-    const docs = classics.map(
-      (entry) => `${entry.chapter} ${entry.ko} ${entry.original} ${entry.tags.join(' ')}`,
-    );
-    const bm25 = bm25Scores(docs, question || '');
-    const ranked = classics
-      .map((entry, index) => {
-        /* 질문 주제가 맞는 고전을 오행 성질보다 먼저 보여 준다 */
-        const tagScore = entry.tags.reduce((sum, tag) => {
-          if (!tags.has(tag)) return sum;
-          return sum + (tag.startsWith('주제:') ? 2.5 : 1);
-        }, 0);
-        return { entry, index, score: tagScore + bm25[index] };
-      })
-      .filter((item) => item.score > 0.3)
-      .sort((a, b) => b.score - a.score || a.index - b.index)
-      .slice(0, 2);
-    if (!ranked.length) return '';
-
-    const lines = ranked
-      .map(({ entry }) => `- 《${entry.source}·${entry.chapter}》 "${entry.original}" → 요지: ${entry.ko}`)
-      .join('\n');
-    return `\n\n[고전 발췌]\n${lines}\n위 고전은 해석의 뿌리다. 그대로 외우듯 인용하지 말고 뜻만 선녀보살 말투로 풀어라. 원문에 없는 사실은 지어내지 마라.`;
+    return classicsNotes.classicsReferenceNote(question);
   }
 
   /* 오늘의 기운 규칙(오행 색·자리·시간·숫자·한마디)은 modules/rules/today-luck.js에서 온다(MODULARITY.md) */
