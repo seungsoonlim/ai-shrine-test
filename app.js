@@ -4877,121 +4877,66 @@
 
   /* ───────────── 12.5 대화록 (분석용 기록) ───────────── */
 
-  function readConversationLog() {
-    try {
-      const raw = window.localStorage.getItem(CONVERSATION_LOG_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list : [];
-    } catch (error) {
-      return [];
-    }
-  }
+  /* 대화록은 modules/ui/conversation-log.js에서 온다(MODULARITY.md) */
+  const { formatLogTime, createConversationLog } = globalThis.AIShrineConversationLog;
+  const conversationLog = createConversationLog({
+    els: { hint: logHint, clearBtn: logClearBtn },
+    host: {
+      logKey: CONVERSATION_LOG_KEY,
+      logMax: CONVERSATION_LOG_MAX,
+      getStorageItem: (key) => window.localStorage.getItem(key),
+      setStorageItem: (key, value) => window.localStorage.setItem(key, value),
+      removeStorageItem: (key) => window.localStorage.removeItem(key),
+      getSessionId: () => callSessionId,
+      getCharacterName: () => getActiveCharacter().name,
+      postLog: (record) => {
+        try {
+          fetch('/log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(record),
+            keepalive: true,
+          }).catch(() => {});
+        } catch (error) {
+          /* 무시 */
+        }
+      },
+      formatDuration: (sec) => formatCallDuration(sec),
+      BlobCtor: Blob,
+      URLCtor: URL,
+      doc: document,
+      openUrl: (url) => window.open(url, '_blank'),
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      getNow: () => Date.now(),
+      onHintRendered: () => renderRecordList(),
+    },
+  });
 
-  function formatLogTime(iso) {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return iso || '';
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  function readConversationLog() {
+    return conversationLog.read();
   }
 
   function syncConversationLogHint() {
-    if (!logHint) return;
-    const count = readConversationLog().length;
-    if (logClearBtn) logClearBtn.disabled = count === 0;
-    logHint.textContent = count ? `이 브라우저에 남은 대화 ${count}개` : '아직 남은 대화가 없어요';
-    renderRecordList();
+    conversationLog.syncHint();
   }
 
-  /* 한 번의 주고받기(또는 오류)를 기록한다. 저장이 안 되어도 대화는 계속되어야 하므로 조용히 넘어간다 */
   function appendConversationLog(entry) {
-    const record = Object.assign(
-      { at: new Date().toISOString(), session: callSessionId, character: getActiveCharacter().name },
-      entry,
-    );
-    try {
-      const list = readConversationLog();
-      list.push(record);
-      if (list.length > CONVERSATION_LOG_MAX) list.splice(0, list.length - CONVERSATION_LOG_MAX);
-      window.localStorage.setItem(CONVERSATION_LOG_KEY, JSON.stringify(list));
-    } catch (error) {
-      /* 저장 공간 부족·차단: 기록만 건너뛴다 */
-    }
-    /* 로컬 서버(tts_server.py)로 열었으면 프로젝트 폴더 파일에도 남긴다. 배포 페이지에서는 조용히 실패한다 */
-    try {
-      fetch('/log', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(record),
-        keepalive: true,
-      }).catch(() => {});
-    } catch (error) {
-      /* 무시 */
-    }
-    syncConversationLogHint();
+    conversationLog.append(entry);
   }
 
-  /* 통화를 마칠 때 그 통화의 기록 모두에 통화 시간(초)을 붙인다. 대화록·분석에서 비용 계산의 기초로 쓴다 */
   function markSessionDuration(sessionId, durationSec) {
-    try {
-      const list = readConversationLog();
-      let changed = false;
-      list.forEach((entry) => {
-        if (entry.session === sessionId) {
-          entry.durationSec = durationSec;
-          changed = true;
-        }
-      });
-      if (changed) window.localStorage.setItem(CONVERSATION_LOG_KEY, JSON.stringify(list));
-    } catch (error) {
-      /* 저장 실패해도 통화 종료는 계속한다 */
-    }
-  }
-
-  function formatConversationLog(list) {
-    const lines = [];
-    let lastSession = null;
-    list.forEach((entry) => {
-      if (entry.session && entry.session !== lastSession) {
-        lastSession = entry.session;
-        const durationNote = Number(entry.durationSec) > 0 ? ` (통화 ${formatCallDuration(entry.durationSec)})` : '';
-        lines.push(`===== 통화 ${formatLogTime(entry.session)}${durationNote} =====`);
-      }
-      lines.push(`[${formatLogTime(entry.at)}] 나: ${entry.user || ''}`);
-      if (entry.answer) lines.push(`${entry.character || '선녀보살'}: ${entry.answer}`);
-      if (entry.safety && entry.safety !== 'none') lines.push(`(안전 표시: ${entry.safety})`);
-      if (entry.source) lines.push(`(경로: ${entry.source}${entry.prompt ? ` · 프롬프트 ${entry.prompt}` : ''})`);
-      if (entry.error) lines.push(`(오류: ${entry.error})`);
-      lines.push('');
-    });
-    return lines.join('\n');
+    conversationLog.markSessionDuration(sessionId, durationSec);
   }
 
   function exportConversationLog(sessionId, options = {}) {
-    const all = readConversationLog();
-    /* 통화를 마칠 때 자동으로 부를 때는 이번 통화 것만, 버튼으로 부를 때는 전체를 내보낸다 */
-    const list = sessionId ? all.filter((entry) => entry.session === sessionId) : all;
-    if (!list.length) {
-      if (logHint && !options.auto) logHint.textContent = '내려받을 대화가 아직 없어요. 통화를 한 번 한 뒤 다시 눌러 보세요';
-      return;
-    }
-    const blob = new Blob([formatConversationLog(list)], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `ai-shrine-대화록-${formatLogTime(new Date().toISOString()).replace(/[: ]/g, '-')}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    /* 모바일 브라우저는 download를 무시하고 아무 반응이 없을 수 있다: 새 탭에 글로 보여 준다 */
-    if (!('download' in link)) window.open(url, '_blank');
-    /* 바로 지우면 다운로드가 취소되는 브라우저가 있어 10초 뒤에 정리한다 */
-    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-    if (logHint && !options.auto) logHint.textContent = `대화록 ${list.length}개를 내려받았어요`;
+    conversationLog.exportLog(sessionId, options);
+  }
+
+  function clearConversationLog() {
+    conversationLog.clear();
   }
 
   /* 지우기는 되돌릴 수 없으니 두 번 눌러야 지운다 (3초 안에 다시 누르기) */
-  let clearArmedUntil = 0;
-
   /* 만세력 라이브러리는 인터넷에서 한 번 불러온다. 실패하면 사주 계산 없이 날짜만 넘긴다 */
   let sajuLib = null;
   function loadSajuLib() {
@@ -5025,22 +4970,6 @@
         /* 오늘의 기운 카드의 날짜 줄에 음력 날짜를 붙인다 */
         renderToday();
       });
-  }
-
-  function clearConversationLog() {
-    const now = Date.now();
-    if (now > clearArmedUntil) {
-      clearArmedUntil = now + 3000;
-      if (logHint) logHint.textContent = '한 번 더 누르면 지워져요';
-      return;
-    }
-    clearArmedUntil = 0;
-    try {
-      window.localStorage.removeItem(CONVERSATION_LOG_KEY);
-    } catch (error) {
-      /* 무시 */
-    }
-    syncConversationLogHint();
   }
 
   /* ───────────── 12.6 탭 셸(홈·상담·기록·내 사주)과 손님 정보 시트 ───────────── */

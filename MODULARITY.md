@@ -310,6 +310,13 @@ npm test       # naming/test-*.js 전체
 - app의 `ACTION_BY_ELEMENT`·`pickActions`·`todayDoneKey`·`readTodayDone`·`writeTodayDone`·`setTodayListenState`·`stopTodayListen`·`speakBrowserToday`·`startTodayListen`·`toggleTodayListen`·`renderTodayActions` 구현과 `todayListen*` 변수를 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 5835→5664줄, 기준선 5664. 테스트 `naming/test-today-actions.js` 추가(`npm test`에 포함).
 
+## 서른세 번째 추출(완료 — 화면·기록: 대화록)
+
+- `modules/ui/conversation-log.js` — `formatLogTime(iso)`와 `createConversationLog({ els, host })`의 `read()/append(entry)/markSessionDuration()/formatList()/exportLog()/clear()/syncHint()`.
+  대화 기록 추가(최대 300개)·세션/캐릭터/시각, 통화 시간 붙이기, 전체 내보내기(파일 이름·10초 뒤 주소 해제·다운로드 미지원 시 새 탭), 두 번 눌러 지우기, 남은 개수 안내.
+- app의 `readConversationLog`·`formatLogTime`·`syncConversationLogHint`·`appendConversationLog`·`markSessionDuration`·`formatConversationLog`·`exportConversationLog`·`clearConversationLog` 구현과 `clearArmedUntil` 변수를 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 5664→5593줄, 기준선 5593. 테스트 `naming/test-conversation-log.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
