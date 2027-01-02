@@ -302,6 +302,14 @@ npm test       # naming/test-*.js 전체
 - app의 `renderJakmyeongPrepHanja`·`onJakmyeongNameInput`·`onJakmyeongPetPhotoChange`·`clearJakmyeongPetPhoto`·`initJakmyeongPrep` 구현과 `jkPrepNameTimer` 변수를 지우고 이 모듈 래퍼로 바꿨다(데이터 불러오기·이름 해석·저장소·사진 읽기는 host로 주입).
   `app.js` 5889→5835줄, 기준선 5835. 테스트 `naming/test-jakmyeong-prep.js` 추가(`npm test`에 포함).
 
+## 서른두 번째 추출(완료 — 화면: 오늘 해 볼 일·듣기 버튼)
+
+- `modules/ui/today-actions.js` — `pickActions(element, dayIndex)`·`ACTION_BY_ELEMENT`와
+  `createTodayActions({ els, doc, host }).render()/toggle()/start()/stop()/isPlaying()`.
+  오행별 행동 4개를 날짜 번호로 3개 돌려 그리기·체크 저장, 방울 소리 → 1.3초 뒤 신경망 TTS(실패 시 브라우저 TTS) → 끝나면 멈춤, 버튼 문구/상태 전환.
+- app의 `ACTION_BY_ELEMENT`·`pickActions`·`todayDoneKey`·`readTodayDone`·`writeTodayDone`·`setTodayListenState`·`stopTodayListen`·`speakBrowserToday`·`startTodayListen`·`toggleTodayListen`·`renderTodayActions` 구현과 `todayListen*` 변수를 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 5835→5664줄, 기준선 5664. 테스트 `naming/test-today-actions.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

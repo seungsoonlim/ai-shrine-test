@@ -5066,209 +5066,38 @@
     return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
   }
 
-  /* 오늘 해 볼 일 3줄: 오행별로 작은 행동을 두고 날짜에 따라 돌려 보여 준다.
-     거창한 목표가 아니라 바로 해 볼 수 있는 한 걸음만 담는다 */
-  const ACTION_BY_ELEMENT = Object.freeze({
-    목: [
-      '아침에 창문 열고 숨 세 번 크게 들이마시기',
-      '초록색 소품 하나를 눈에 보이는 곳에 두기',
-      '가까운 나무나 풀을 5분 바라보기',
-      '집에 있는 화분에 물 한 잔 주기',
-    ],
-    화: [
-      '햇볕 드는 창가에 5분 서 보기',
-      '따뜻한 차 한 잔 천천히 마시기',
-      '안 쓰는 물건 하나 정리하기',
-      '고마운 사람에게 안부 한 줄 보내기',
-    ],
-    토: [
-      '미뤄 둔 일 하나만 골라 10분 손대기',
-      '따뜻한 밥 한 끼 천천히 먹기',
-      '가방 속 필요 없는 것 두 개 빼기',
-      '지갑 정리하고 영수증 버리기',
-    ],
-    금: [
-      '흰색 물건 하나를 잘 보이게 두기',
-      '책상 위 먼지를 한 번 쓸어 내기',
-      '겉옷 깃을 단정히 여미고 나서기',
-      '감사한 일 한 가지 짧게 적기',
-    ],
-    수: [
-      '물 한 잔 천천히 끝까지 마시기',
-      '눈 감고 숨 세 번 고르기',
-      '미뤄 둔 연락 하나 보내기',
-      '잠들기 전 휴대폰 10분 멀리 두기',
-    ],
+  /* 오늘 해 볼 일·방울 소리 듣기는 modules/ui/today-actions.js에서 온다(MODULARITY.md) */
+  const { createTodayActions } = globalThis.AIShrineTodayActions;
+  const todayActionsUi = createTodayActions({
+    els: { actions: todayActions, actionsList: todayActionsList, listen: todayListen },
+    doc: document,
+    host: {
+      getStorageItem: (key) => window.localStorage.getItem(key),
+      setStorageItem: (key, value) => window.localStorage.setItem(key, value),
+      getDayIndex: () => todayDayIndex(),
+      isTtsSupported: () => ttsSupported,
+      getSpeechSynthesis: () => window.speechSynthesis,
+      createUtterance: (text) => new SpeechSynthesisUtterance(text),
+      speakableText: (text) => speakableText(text),
+      neuralTtsUrl: (text) => neuralTtsUrl(text),
+      createAudio: (url) => new Audio(url),
+      getBellAudio: () => BELL_AUDIO,
+      config: CONFIG,
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (id) => window.clearTimeout(id),
+    },
   });
 
-  function pickActions(element, dayIndex) {
-    const pool = ACTION_BY_ELEMENT[element] || ACTION_BY_ELEMENT.토;
-    const start = ((dayIndex % pool.length) + pool.length) % pool.length;
-    return [0, 1, 2].map((offset) => pool[(start + offset) % pool.length]);
-  }
-
-  function todayDoneKey() {
-    const now = new Date();
-    return `ai-shrine:today-actions:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-  }
-
-  function readTodayDone() {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(todayDoneKey()) || '[]');
-      return new Set(Array.isArray(saved) ? saved : []);
-    } catch (error) {
-      return new Set();
-    }
-  }
-
-  function writeTodayDone(set) {
-    try {
-      window.localStorage.setItem(todayDoneKey(), JSON.stringify([...set]));
-    } catch (error) {
-      /* 저장 공간이 없으면 이번 화면에서만 표시한다 */
-    }
-  }
-
-  /* 방울 소리로 오늘의 기운을 읽어 주는 버튼 */
-  let todayListenText = '';
-  let todayListenAudio = null;
-  let todayListenTimer = null;
-  let todayListenUtter = null;
-
-  function setTodayListenState(playing) {
-    if (!todayListen) return;
-    todayListen.setAttribute('aria-pressed', String(playing));
-    todayListen.textContent = playing ? '멈추기' : '방울 흔들어 듣기';
+  function renderTodayActions(element, word, todayDay, elementText) {
+    todayActionsUi.render(element, word, todayDay, elementText);
   }
 
   function stopTodayListen() {
-    if (todayListenTimer !== null) {
-      window.clearTimeout(todayListenTimer);
-      todayListenTimer = null;
-    }
-    if (todayListenAudio) {
-      const audio = todayListenAudio;
-      todayListenAudio = null;
-      audio.onended = null;
-      audio.onerror = null;
-      try {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-      } catch (error) {
-        /* 이미 끝난 소리는 그대로 둔다 */
-      }
-    }
-    if (ttsSupported) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (error) {
-        /* 취소할 목소리가 없으면 넘어간다 */
-      }
-    }
-    todayListenUtter = null;
-    setTodayListenState(false);
-  }
-
-  function speakBrowserToday(spoken) {
-    if (!ttsSupported) {
-      setTodayListenState(false);
-      return;
-    }
-    try {
-      const utter = new SpeechSynthesisUtterance(spoken);
-      utter.lang = CONFIG.TTS_LANG;
-      utter.rate = CONFIG.TTS_RATE;
-      utter.pitch = CONFIG.TTS_PITCH;
-      todayListenUtter = utter;
-      utter.onend = () => {
-        if (todayListenUtter === utter) stopTodayListen();
-      };
-      utter.onerror = () => {
-        if (todayListenUtter === utter) stopTodayListen();
-      };
-      window.speechSynthesis.speak(utter);
-    } catch (error) {
-      setTodayListenState(false);
-    }
-  }
-
-  function startTodayListen() {
-    const spoken = speakableText(todayListenText);
-    if (!spoken) {
-      setTodayListenState(false);
-      return;
-    }
-    setTodayListenState(true);
-    if (BELL_AUDIO) {
-      try {
-        BELL_AUDIO.pause();
-        BELL_AUDIO.currentTime = 0;
-        BELL_AUDIO.volume = 0.6;
-        const played = BELL_AUDIO.play();
-        if (played && typeof played.catch === 'function') played.catch(() => {});
-      } catch (error) {
-        /* 방울 소리가 안 나도 읽어 주기는 진행한다 */
-      }
-    }
-    /* 방울이 잦아들 무렵에 목소리를 얹는다 */
-    todayListenTimer = window.setTimeout(() => {
-      todayListenTimer = null;
-      if (CONFIG.NEURAL_TTS_URL) {
-        const audio = new Audio(neuralTtsUrl(spoken));
-        todayListenAudio = audio;
-        audio.onended = () => {
-          if (todayListenAudio === audio) stopTodayListen();
-        };
-        audio.onerror = () => {
-          if (todayListenAudio !== audio) return;
-          todayListenAudio = null;
-          speakBrowserToday(spoken);
-        };
-        const played = audio.play();
-        if (played && typeof played.catch === 'function') {
-          played.catch(() => {
-            if (todayListenAudio !== audio) return;
-            todayListenAudio = null;
-            speakBrowserToday(spoken);
-          });
-        }
-      } else {
-        speakBrowserToday(spoken);
-      }
-    }, 1300);
+    todayActionsUi.stop();
   }
 
   function toggleTodayListen() {
-    if (todayListenTimer !== null || todayListenAudio || todayListenUtter) stopTodayListen();
-    else startTodayListen();
-  }
-
-  function renderTodayActions(element, word, todayDay, elementText) {
-    if (!todayActions || !todayActionsList) return;
-    const actions = pickActions(element, todayDayIndex());
-    const done = readTodayDone();
-    todayActionsList.replaceChildren();
-    actions.forEach((text, index) => {
-      const item = makeEl('button', 'action-item');
-      item.type = 'button';
-      item.setAttribute('aria-pressed', String(done.has(index)));
-      item.append(
-        makeEl('span', 'action-check', '✓'),
-        makeEl('span', 'action-text', text),
-      );
-      item.addEventListener('click', () => {
-        const next = item.getAttribute('aria-pressed') !== 'true';
-        item.setAttribute('aria-pressed', String(next));
-        const set = readTodayDone();
-        if (next) set.add(index);
-        else set.delete(index);
-        writeTodayDone(set);
-      });
-      todayActionsList.append(item);
-    });
-    todayActions.hidden = false;
-    todayListenText = `오늘은 ${todayDay}, ${elementText} 기운이 도는 날이에요. ${word || ''}`.trim();
+    todayActionsUi.toggle();
   }
 
   function makeEl(tag, className, text) {
