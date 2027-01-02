@@ -363,6 +363,14 @@ npm test       # naming/test-*.js 전체
 - app의 위 구현을 지우고 이 모듈에서 꺼내 쓰도록 바꿨다(`buildNamingDirectReply`는 순우리말·한자 없는 이름 후보 함수를 붙이는 얇은 래퍼).
   `app.js` 4877→4710줄, 기준선 4710. 테스트 `naming/test-naming-candidates.js` 추가(`npm test`에 포함).
 
+## 마흔 번째 추출(완료 — 화면: 아바타 리그 장착·표정)
+
+- `modules/ui/rig-mount.js` — `createRigMounter({ doc, photoEls, callPhotoEl, getActiveCharacter, onBellVideoPlaying })`.
+  파츠 좌표(`RIG_PARTS`)·표정 세트(`RIG_EXPRESSIONS`)·캐시 버전, `applyRigExpression`(말하는 중이 아닐 때만 입 변경), `createRigLayer`·`createLayerFrom`,
+  `mountSeonnyeoRig`(선녀보살 파츠 24종 + 방울 영상 2종 등록)·`mountJakmyeongRig`(작명 선생 얼굴 7종·입 7종)·`mountCallRig`·`mountPhotoRigs`·`clearBellVideosFor`·`bellVideos`.
+- app의 `RIG_CANVAS`·`RIG_PARTS`·`RIG_EXPRESSIONS`·`RIG_PART_VERSIONS`·`BELL_VIDEO_URL`·`BELL_TRANCE_VIDEO_URL`·`bellVideos`·`rigExpression`·`applyRigExpression`·`createRigLayer`·`clearBellVideosFor`·`mountSeonnyeoRig`·`createLayerFrom`·`mountJakmyeongRig`·`mountCallRig`·`mountPhotoRigs` 구현을 지우고 이 모듈로 바꿨다.
+  `app.js` 4710→4471줄, 기준선 4471. 테스트 `naming/test-rig-mount.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
