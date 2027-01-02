@@ -30,6 +30,20 @@
     return { transcript, interim, liveText };
   }
 
+  /* SpeechRecognition 오류 코드를 화면에 보여 줄 문구로 바꾼다. copy는 app의 COPY */
+  function sttErrorMessage(code, copy = {}) {
+    if (code === 'no-speech') return copy.noSpeech || '';
+    if (code === 'not-allowed' || code === 'service-not-allowed') return copy.permissionDenied || '';
+    if (code === 'audio-capture') return copy.audioCapture || '';
+    if (code === 'network') return copy.sttNetwork || '';
+    return copy.sttGeneric || '';
+  }
+
+  /* 마이크 권한·장치 문제는 문자 입력창을 열어 준다 */
+  function sttNeedsCompose(code) {
+    return code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture';
+  }
+
   /* 말이 멈추면 onSilence를 부른다. 새로 arm하면 이전 타이머는 지운다 */
   function createSilenceTimer({ setTimeoutFn, clearTimeoutFn, onSilence } = {}) {
     let timerId = null;
@@ -52,5 +66,5 @@
     return { arm, clear, hasPending: () => timerId !== null };
   }
 
-  return { collectRecognitionResults, createSilenceTimer };
+  return { collectRecognitionResults, createSilenceTimer, sttErrorMessage, sttNeedsCompose };
 });

@@ -2,7 +2,7 @@
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const { collectRecognitionResults, createSilenceTimer } = require(path.join(root, 'modules/speech/stt-input.js'));
+const { collectRecognitionResults, createSilenceTimer, sttErrorMessage, sttNeedsCompose } = require(path.join(root, 'modules/speech/stt-input.js'));
 
 let failed = 0;
 function check(label, cond, extra) {
@@ -69,5 +69,15 @@ check('transcript가 없는 결과는 건너뛴다', collectRecognitionResults(r
   check('clear한 뒤에는 울리지 않는다', calls.length === before && timers.size === 0);
 }
 
+/* ── 3) 오류 문구·문자 입력창 조건 ── */
+{
+  const copy = { noSpeech: 'no', permissionDenied: 'perm', audioCapture: 'cap', sttNetwork: 'net', sttGeneric: 'gen' };
+  check('no-speech → noSpeech 문구', sttErrorMessage('no-speech', copy) === 'no');
+  check('not-allowed·service-not-allowed → permissionDenied', sttErrorMessage('not-allowed', copy) === 'perm' && sttErrorMessage('service-not-allowed', copy) === 'perm');
+  check('audio-capture → audioCapture', sttErrorMessage('audio-capture', copy) === 'cap');
+  check('network → sttNetwork', sttErrorMessage('network', copy) === 'net');
+  check('기타 코드 → sttGeneric', sttErrorMessage('unknown', copy) === 'gen' && sttErrorMessage('', copy) === 'gen');
+  check('권한·장치 오류만 문자 입력창을 연다', sttNeedsCompose('not-allowed') === true && sttNeedsCompose('service-not-allowed') === true && sttNeedsCompose('audio-capture') === true && sttNeedsCompose('no-speech') === false && sttNeedsCompose('network') === false);
+}
 console.log(failed ? `\n${failed} FAILED` : '\nALL PASS');
 process.exit(failed ? 1 : 0);

@@ -587,7 +587,7 @@
   let sttTranscript = '';
   let sttInterim = '';
   /* 음성 인식 결과 모으기·무음 타이머는 modules/speech/stt-input.js에서 온다(MODULARITY.md) */
-  const { collectRecognitionResults, createSilenceTimer } = globalThis.AIShrineSttInput;
+  const { collectRecognitionResults, createSilenceTimer, sttErrorMessage, sttNeedsCompose } = globalThis.AIShrineSttInput;
   const sttSilence = createSilenceTimer({
     setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
     clearTimeoutFn: (id) => window.clearTimeout(id),
@@ -2919,11 +2919,7 @@
       if (code === 'aborted') return;
 
       sttErrorType = code;
-      if (code === 'no-speech') sttError = COPY.noSpeech;
-      else if (code === 'not-allowed' || code === 'service-not-allowed') sttError = COPY.permissionDenied;
-      else if (code === 'audio-capture') sttError = COPY.audioCapture;
-      else if (code === 'network') sttError = COPY.sttNetwork;
-      else sttError = COPY.sttGeneric;
+      sttError = sttErrorMessage(code, COPY);
     };
 
     recognition.onend = () => {
@@ -2939,7 +2935,7 @@
         const message = sttError;
         setState('idle');
         restoreCaptionAfterInterim();
-        if (errorType === 'not-allowed' || errorType === 'service-not-allowed' || errorType === 'audio-capture') {
+        if (sttNeedsCompose(errorType)) {
           setComposeOpen(true, { focus: false });
         }
         showTransientHint(message, 5200);

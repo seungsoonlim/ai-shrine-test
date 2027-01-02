@@ -149,6 +149,12 @@ npm test       # naming/test-*.js 전체
 - app에서 이 다섯 함수 구현을 지우고 얇은 래퍼(타이머·`URL.revokeObjectURL` 주입)만 남겼다.
   `app.js` 7126→7054줄, 기준선 7054. 테스트 `naming/test-tts-run.js` 추가(`npm test`에 포함).
 
+## 열한 번째 추출(완료 — STT 오류 문구)
+
+- `modules/speech/stt-input.js`에 `sttErrorMessage(code, copy)`(오류 코드 → 안내 문구)와 `sttNeedsCompose(code)`(권한·장치 오류면 문자 입력창을 연다) 추가.
+- app의 `onerror` 분기와 `onend` 입력창 조건을 이 함수 호출로 바꿨다. `app.js` 7054→7050줄, 기준선 7050.
+- `index.html`의 `stt-input.js` 버전을 `?v=2`로 올렸다(모듈 내용이 바뀌어 캐시 갱신).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
