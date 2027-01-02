@@ -3076,6 +3076,7 @@
     sttTranscript = '';
     sttInterim = '';
 
+    /* 음성 인식 언어는 항상 한국어(ko-KR)로 고정한다 — 다른 언어로 받아쓰지 않게 */
     recognition.lang = CONFIG.STT_LANG;
     /* 한 번 탭하면 듣기 시작한다. 말이 멈추면 우리 타이머가 끝내고, 결과는 onend에서 보낸다 */
     recognition.continuous = true;
@@ -5219,14 +5220,21 @@
     return '';
   }
 
+  /* 느낌 단계는 버튼 항목이나 비슷한 말일 때만 받아들인다. 모르는 말(잘못 받아쓴 말)은 '' */
   function parsePetVibe(text) {
     const t = String(text || '');
-    if (/(고급|우아|세련|품위)/.test(t)) return '고급스러운';
-    if (/(웃긴|웃겨|재밌|재미|엉뚱|유머)/.test(t)) return '웃긴';
-    if (/(자연|순수|맑|숲|바람)/.test(t)) return '자연스러운';
-    if (/(외국|영어|서양|레오|루나)/.test(t)) return '외국 이름';
-    if (/(귀엽|깜찍|큐트|사랑)/.test(t)) return '귀여운';
+    if (/(고급|우아|세련|품위|클래식|멋진|멋스)/.test(t)) return '고급스러운';
+    if (/(웃긴|웃겨|재밌|재미|엉뚱|유머|코믹|재치|익살|장난스)/.test(t)) return '웃긴';
+    if (/(자연|순수|맑|숲|바람|소박|수수|편안|담백)/.test(t)) return '자연스러운';
+    if (/(외국|영어|서양|레오|루나|영문|해외)/.test(t)) return '외국 이름';
+    if (/(귀엽|깜찍|큐트|사랑|예쁜|예뻐|이쁜|발랄)/.test(t)) return '귀여운';
     return '';
+  }
+
+  /* 느낌 단계에서 알아듣지 못했을 때(예: "Time all this"처럼 엉뚱하게 받아쓴 말) 다시 묻는다 */
+  const PET_UNHEARD_REPLY = '잘 못 들었어요. 다시 말하거나 버튼을 눌러 주세요.';
+  function petVibeRetryReply() {
+    return `${PET_UNHEARD_REPLY} 귀엽고 깜찍한 느낌, 고급스러운 느낌, 웃긴 느낌, 자연스러운 느낌, 외국 이름 느낌 중에서 골라 주세요.`;
   }
 
   const PET_SKIP_RE = /^(잘\s*모르겠|모르겠|아무거나|알아서|건너뛰|없어요|없어|패스|스킵|상관없)/;
@@ -5636,6 +5644,7 @@
     const petWantsRecommendation = /(이름|추천|지어|지워|골라|뽑아|주려|주세요|해\s*주|해\s*줘|보여\s*주|후보|아무거나|알아서)/.test(rawText)
       || (namingRecommendedFor === 'pet' && NEXT_NAME_RE.test(rawText));
     const previousStage = petChatStage;
+    let petVibeUnheard = false;
 
     /* 0) 어느 답에든 털색·무늬가 나오면 함께 저장한다(따로 묻는 질문은 없다) */
     const lookTags = petConditionLookTags(rawText);
@@ -5655,12 +5664,13 @@
         if (v) petVibe = v;
       }
     } else if (previousStage === 2) {
+      /* 느낌 단계: 버튼 항목이나 비슷한 말만 저장한다. 알아듣지 못한 말은 저장하지 않고 다시 묻는다 */
       if (!petVibe) {
         const v = parsePetVibe(rawText);
         if (petSkip) petSkipped.vibe = true;
         else if (v) petVibe = v;
-        else if (trimmed && !petWantsRecommendation) petVibe = trimmed.slice(0, 18);
-        else petSkipped.vibe = true;
+        else if (petWantsRecommendation) petSkipped.vibe = true;
+        else petVibeUnheard = true;
       }
     } else if (previousStage === 3) {
       /* 사연 단계: 어떤 말이 들어와도 저장하고 추천으로 넘어간다 */
@@ -5673,6 +5683,18 @@
       if (!petPersonality) petSkipped.personality = true;
       if (!petVibe) petSkipped.vibe = true;
       if (!petStory) petSkipped.story = true;
+    }
+
+    /* 1.5) 느낌 단계에서 알아듣지 못했으면 단계를 그대로 두고 다시 묻는다(엉뚱한 말을 저장·반복하지 않음) */
+    if (previousStage === 2 && petVibeUnheard) {
+      petChatStage = 2;
+      return {
+        askStep: 2,
+        reply: petVibeRetryReply(),
+        chips: petQuestionChips(2),
+        candidates: [],
+        rememberCard: false,
+      };
     }
 
     /* 2) 아직 질문할 단계가 남았으면 다음 질문 하나만 묻는다 */

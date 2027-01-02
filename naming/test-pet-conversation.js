@@ -40,7 +40,7 @@ function extractConst(name) {
 const fnNames = [
   'hasBatchim', 'rgbToHsl', 'classifyPetRgb', 'analyzePetPixels', 'petPhotoLabelFromTags',
   'petTagsFromText', 'petMatchTags', 'petStyleOfVibe', 'petStoryHint', 'petTagPhrase',
-  'parsePetPersonality', 'parsePetVibe', 'parsePetAppearance', 'petConditionLookTags', 'petAppearanceLabel', 'petLookTags',
+  'parsePetPersonality', 'parsePetVibe', 'petVibeRetryReply', 'parsePetAppearance', 'petConditionLookTags', 'petAppearanceLabel', 'petLookTags',
   'buildPetNameCandidates', 'petReasonOptions', 'petReasonFor', 'buildPetDirectReply',
   'buildPetQuestionReply', 'petQuestionChips', 'petPreviewChips', 'petNextQuestion', 'detectPetKind',
   'petTextMentionsName', 'petIsSuitabilityQuestion', 'petFindItem', 'petMoodMatchesText', 'petStoryMatchesItem',
@@ -48,7 +48,7 @@ const fnNames = [
   'beginPetConversation', 'isPetCall', 'wantsPetSubject', 'petTurnResult', 'petReferenceNote', 'namingReferenceNote',
 ];
 const constNames = [
-  'PET_LOOK_TAGS', 'PET_REASON_FOCUS', 'PET_SKIP_RE', 'PET_OBJECTION_RE', 'PET_COMPLAINT_RE',
+  'PET_LOOK_TAGS', 'PET_REASON_FOCUS', 'PET_SKIP_RE', 'PET_UNHEARD_REPLY', 'PET_OBJECTION_RE', 'PET_COMPLAINT_RE',
   'PET_SUITABILITY_RE', 'PET_NEGATIVE_RE', 'PET_PALE_TAGS', 'PET_PHOTO_COLOR_CHOICES',
   'NEXT_NAME_RE', 'PET_SUBJECT_RE', 'HUMAN_BABY_RE', 'NAMING_QUESTION_RE',
 ];
@@ -101,7 +101,7 @@ globalThis.__api = {
   set prepPhoto(v) { prepPetPhoto = v; },
   beginPetConversation, namingReferenceNote, wantsPetSubject, buildPetQuestionReply, petQuestionChips,
   buildPetNameCandidates, buildPetDirectReply, petConditionLookTags, petReasonOptions, petReasonFor, petTextMentionsName,
-  petIsSuitabilityQuestion, petMoodMatchesText, petPhotoLabelFromTags, classifyPetRgb, analyzePetPixels,
+  petIsSuitabilityQuestion, petMoodMatchesText, petPhotoLabelFromTags, classifyPetRgb, analyzePetPixels, parsePetVibe,
   PET_PHOTO_COLOR_CHOICES, PET_LOOK_TAGS, PET_REASON_FOCUS,
 };
 `;
@@ -360,6 +360,22 @@ async function simulateCall(utterances, { photo = null } = {}) {
   const fixedBatch = namesInReply(fixedReply);
   const goldenCount = fixedBatch.filter((n) => (petData.find((x) => x.name === n)?.tags || []).includes('황금')).length;
   check('황금으로 고치면 다음 추천에 황금 이름 2개 이상', fixedBatch.length === 3 && goldenCount >= 2, `${fixedBatch.join(',')} | ${fixedReply}`);
+
+  /* ── 11.5) 음성 인식 언어 고정·느낌 단계는 아는 말만 받고 모르면 다시 묻기 ── */
+  check('음성 인식 언어 ko-KR 고정', /STT_LANG:\s*'ko-KR'/.test(src) && /recognition\.lang\s*=\s*CONFIG\.STT_LANG/.test(src) && !/recognition\.lang\s*=\s*['"](?!ko-KR)/.test(src));
+  check('느낌 단계에서 사용자 말을 그대로 저장하지 않음', !src.includes('petVibe = trimmed.slice'));
+
+  const unheardCall = await simulateCall(['순동해요', 'Time all this', '귀엽고 깜찍한 느낌', '없어요']);
+  const uh = unheardCall.turns[1];
+  check('"Time all this" → "잘 못 들었어요. 다시 말하거나 버튼을 눌러 주세요"로 다시 물음', uh.reply.includes('잘 못 들었어요. 다시 말하거나 버튼을 눌러 주세요'), uh.reply);
+  check('"Time all this" → 엉뚱한 말을 느낌으로 저장하지 않음', uh.state.petVibe === '' && uh.state.petChatStage === 2, `${uh.state.petVibe}|${uh.state.petChatStage}`);
+  check('"Time all this" → 사용자 말을 "OOO 느낌" 문장에 끼워 넣지 않음', !uh.reply.includes('Time all this') && !uh.reply.includes('Time all this 느낌') && !/Time/.test(uh.reply), uh.reply);
+  check('"Time all this" → 느낌 버튼 칩을 다시 보여 줌', uh.chips.includes('귀엽고 깜찍한 느낌') && uh.chips.includes('잘 모르겠어요') && uh.chips.includes('고급스러운 느낌'), uh.chips.join(','));
+  check('다시 말한 "귀엽고 깜찍한 느낌"은 받아들이고 사연 질문으로', unheardCall.turns[2].state.petVibe === '귀여운' && unheardCall.turns[2].state.petChatStage === 3 && unheardCall.turns[2].reply.includes('사연이 있나요'), `${unheardCall.turns[2].state.petVibe}/${unheardCall.turns[2].state.petChatStage} | ${unheardCall.turns[2].reply}`);
+  check('모르는 느낌 말("그냥 그런 느낌")도 다시 묻기', api.parsePetVibe('그냥 그런 느낌') === '' && api.parsePetVibe('Time all this') === '' && api.parsePetVibe('귀엽게') === '귀여운' && api.parsePetVibe('고급스러워요') === '고급스러운', `${api.parsePetVibe('그냥 그런 느낌')}|${api.parsePetVibe('귀엽게')}`);
+  const unheard2 = await simulateCall(['순동해요', '음.. 그냥 그런 느낌']);
+  check('모르는 느낌 말 → 사연 질문으로 넘어가지 않고 다시 물음', unheard2.turns[1].state.petChatStage === 2 && unheard2.turns[1].reply.includes('다시 말하거나 버튼을 눌러 주세요') && !unheard2.turns[1].reply.includes('그냥 그런 느낌'), unheard2.turns[1].reply);
+  check('"잘 모르겠어요"는 건너뛰기로 인정해 다음 질문으로', (await simulateCall(['순동해요', '잘 모르겠어요'])).turns[1].state.petChatStage === 3);
 
   /* ── 12) 이름 목록 정리: 부르기 어색한 이름 제외, 2~3음절 위주, 뜻 풀이 이름 포함 ── */
   const nameSet = new Set(petData.map((x) => x.name));
