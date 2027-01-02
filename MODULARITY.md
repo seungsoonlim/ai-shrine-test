@@ -371,6 +371,13 @@ npm test       # naming/test-*.js 전체
 - app의 `RIG_CANVAS`·`RIG_PARTS`·`RIG_EXPRESSIONS`·`RIG_PART_VERSIONS`·`BELL_VIDEO_URL`·`BELL_TRANCE_VIDEO_URL`·`bellVideos`·`rigExpression`·`applyRigExpression`·`createRigLayer`·`clearBellVideosFor`·`mountSeonnyeoRig`·`createLayerFrom`·`mountJakmyeongRig`·`mountCallRig`·`mountPhotoRigs` 구현을 지우고 이 모듈로 바꿨다.
   `app.js` 4710→4471줄, 기준선 4471. 테스트 `naming/test-rig-mount.js` 추가(`npm test`에 포함).
 
+## 마흔한 번째 추출(완료 — 화면: 입 모양 루프·소품)
+
+- `modules/ui/rig-mouth.js` — `createMouthLoop({ host }).start()/stop()/resetTimeline()/syncToChar()/showProp()/hideProp()/setPart()/setNeuralPending()/setNeuralPlaying()/setFallbackText()/clearAudio()`.
+  글자 타임라인·신경망 TTS 오디오 위치(45ms 간격)·브라우저 TTS 경계 알림으로 입 파츠 바꾸기, 문장 끝나면 다문 입, 움직임 줄이기면 다문 입 고정, 소품(방울) 잠깐 들어 보이기.
+- app의 `mouthTimer`·`propTimer`·`mouthSpeechText`·`mouthAudio`·`mouthAudioPending`·`mouthQueue`·`mouthQueueSource`·`mouthQueueIndex` 변수와 `ensureMouthQueue`·`syncMouthToChar`·`hideProp`·`showProp`·`resetMouthTimeline`·`stopMouthLoop`·`stepMouth`·`startMouthLoop` 구현을 지우고 이 모듈 래퍼·TTS 콜백(`setPart` 등)으로 바꿨다.
+  `app.js` 4471→4375줄, 기준선 4375. 테스트 `naming/test-rig-mouth.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

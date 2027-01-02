@@ -508,119 +508,46 @@
     setLook(look === LOOK_PHOTO ? LOOK_INK : LOOK_PHOTO);
   }
 
-  /* ── 입: 말하는 동안 한글 모음에 맞춰 입 파츠를 바꾼다 ── */
-
-  let mouthTimer = null;
-  let propTimer = null;
-  /* 지금 읽는 문장. 신경망 TTS는 오디오가 실제로 울릴 때까지 다문 입으로 기다린다 */
-  let mouthSpeechText = '';
-  let mouthAudio = null;
-  let mouthAudioPending = false;
-  let mouthQueue = [];
-  let mouthQueueSource = '';
-  let mouthQueueIndex = 0;
-
-  /* 입 모양 타임라인(글자 → 입 파츠 이름·시간)은 modules/ui/mouth-timeline.js에서 온다(MODULARITY.md) */
-  const { buildMouthQueue, findMouthIndex, mouthEntryAtRatio } = globalThis.AIShrineMouthTimeline;
-
-  /* 현재 문장의 입 모양 목록을 준비한다 (문장이 바뀌면 처음부터) */
-  function ensureMouthQueue() {
-    if (mouthQueueSource === mouthSpeechText) return;
-    mouthQueue = buildMouthQueue(mouthSpeechText);
-    mouthQueueSource = mouthSpeechText;
-    mouthQueueIndex = 0;
-  }
-
-  /* 브라우저 음성의 경계 알림(charIndex)이 오면 그 글자에 맞는 입 모양으로 건너뛴다 */
-  function syncMouthToChar(charIndex) {
-    if (!mouthSpeechText) return;
-    ensureMouthQueue();
-    const idx = findMouthIndex(mouthQueue, charIndex);
-    if (idx >= 0) mouthQueueIndex = idx;
-  }
-
-  /* 방울은 평소 손에 들지 않는다. 필요할 때만 잠깐 들어 보이고 다시 내려놓는다 */
-  function hideProp() {
-    if (propTimer !== null) {
-      window.clearTimeout(propTimer);
-      propTimer = null;
-    }
-    setPhotoState('prop', 'none');
-  }
-
-  function showProp(kind, ms) {
-    if (prefersReducedMotion()) return;
-    if (propTimer !== null) window.clearTimeout(propTimer);
-    setPhotoState('prop', kind);
-    propTimer = window.setTimeout(() => {
-      propTimer = null;
-      setPhotoState('prop', 'none');
-    }, ms);
-  }
+  /* 입 모양 루프·소품 보여 주기는 modules/ui/rig-mouth.js에서 온다(MODULARITY.md) */
+  const { createMouthLoop } = globalThis.AIShrineRigMouth;
+  const mouthLoop = createMouthLoop({
+    host: {
+      isReducedMotion: () => prefersReducedMotion(),
+      setPhotoState: (name, value) => setPhotoState(name, value),
+      setSpeaking: (on) => {
+        photoEls.forEach((el) => {
+          if (on) el.classList.add('is-speaking');
+          else el.classList.remove('is-speaking');
+        });
+      },
+      getRestingMouth: () => rigMount.getRigExpression().mouth,
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (id) => window.clearTimeout(id),
+    },
+  });
 
   function resetMouthTimeline() {
-    if (mouthTimer !== null) {
-      window.clearTimeout(mouthTimer);
-      mouthTimer = null;
-    }
-    mouthAudio = null;
-    mouthAudioPending = false;
-    mouthQueue = [];
-    mouthQueueSource = '';
-    mouthQueueIndex = 0;
+    mouthLoop.resetTimeline();
   }
 
   function stopMouthLoop() {
-    resetMouthTimeline();
-    mouthSpeechText = '';
-    photoEls.forEach((el) => el.classList.remove('is-speaking'));
-    setPhotoState('mouth', rigMount.getRigExpression().mouth);
-  }
-
-  function stepMouth() {
-    if (prefersReducedMotion()) return;
-    if (!mouthSpeechText || mouthAudioPending) {
-      /* 문장이나 오디오가 아직 준비되지 않았으면 다문 입으로 잠깐 기다린다 */
-      setPhotoState('mouth', 'closed');
-      mouthTimer = window.setTimeout(stepMouth, 60);
-      return;
-    }
-    ensureMouthQueue();
-    if (!mouthQueue.length) {
-      mouthTimer = window.setTimeout(stepMouth, 90);
-      return;
-    }
-    /* 신경망 TTS는 실제 오디오 재생 위치에 맞춰 입을 바꾼다 */
-    if (mouthAudio && Number.isFinite(mouthAudio.duration) && mouthAudio.duration > 0) {
-      const ratio = Math.min(1, Math.max(0, mouthAudio.currentTime / mouthAudio.duration));
-      const entry = mouthEntryAtRatio(mouthQueue, ratio);
-      setPhotoState('mouth', entry.shape);
-      mouthTimer = window.setTimeout(stepMouth, 45);
-      return;
-    }
-    if (mouthQueueIndex >= mouthQueue.length) {
-      /* 문장은 끝까지 읽었고 소리 꼬리만 남았을 때 */
-      setPhotoState('mouth', 'closed');
-      mouthTimer = window.setTimeout(stepMouth, 100);
-      return;
-    }
-    const next = mouthQueue[mouthQueueIndex];
-    mouthQueueIndex += 1;
-    setPhotoState('mouth', next.shape);
-    mouthTimer = window.setTimeout(stepMouth, next.ms);
+    mouthLoop.stop();
   }
 
   function startMouthLoop() {
-    /* 문장 정보(mouthSpeechText)는 발화 쪽에서 먼저 넣어 두므로 여기서는 지우지 않는다 */
-    resetMouthTimeline();
-    if (prefersReducedMotion()) {
-      /* 움직임을 줄여 달라고 했으면 입을 번쩍이지 않고 다문 입 하나만 둔다 */
-      setPhotoState('mouth', 'closed');
-      return;
-    }
-    /* 말하는 동안 입은 발음 타임라인이 바꾼다 */
-    photoEls.forEach((el) => el.classList.add('is-speaking'));
-    stepMouth();
+    mouthLoop.start();
+  }
+
+  function syncMouthToChar(charIndex) {
+    mouthLoop.syncToChar(charIndex);
+  }
+
+  function showProp(kind, ms) {
+    mouthLoop.showProp(kind, ms);
+  }
+
+  function hideProp() {
+    mouthLoop.hideProp();
   }
 
   /* ── 눈: 말할 때도 가만히 있을 때도 3~6초마다 한 번씩 깜빡인다 ── */
@@ -959,34 +886,11 @@
       scheduleAfterSpeech: () => echoGuard.scheduleAfterSpeech(),
     },
     abortRecognition: () => { if (sttController) sttController.abort(); },
-    onMouthPart: (part) => {
-      if (mouthSpeechText !== part || mouthAudio) {
-        mouthSpeechText = part;
-        mouthQueueSource = '';
-      }
-      mouthAudio = null;
-      mouthAudioPending = false;
-    },
-    onMouthNeuralPending: (part, audio) => {
-      mouthSpeechText = part;
-      mouthQueueSource = '';
-      mouthAudio = audio;
-      mouthAudioPending = true;
-    },
-    onMouthNeuralPlaying: (part, audio) => {
-      mouthSpeechText = part;
-      mouthQueueSource = '';
-      mouthAudio = audio;
-      mouthAudioPending = false;
-    },
-    onMouthFallbackText: (text) => {
-      mouthSpeechText = text;
-      mouthQueueSource = '';
-    },
-    onMouthClearAudio: () => {
-      mouthAudio = null;
-      mouthAudioPending = false;
-    },
+    onMouthPart: (part) => mouthLoop.setPart(part),
+    onMouthNeuralPending: (part, audio) => mouthLoop.setNeuralPending(part, audio),
+    onMouthNeuralPlaying: (part, audio) => mouthLoop.setNeuralPlaying(part, audio),
+    onMouthFallbackText: (text) => mouthLoop.setFallbackText(text),
+    onMouthClearAudio: () => mouthLoop.clearAudio(),
     onMouthBoundary: (charIndex) => syncMouthToChar(charIndex),
     onFirstSound: () => {
       markLatency('첫 소리');
