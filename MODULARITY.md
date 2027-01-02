@@ -225,6 +225,13 @@ npm test       # naming/test-*.js 전체
 - app의 `saveNameCard` 구현을 지우고 이 saver 래퍼로 바꿨다. `app.js` 6406→6396줄, 기준선 6396.
   테스트 `naming/test-name-card-save.js` 추가(`npm test`에 포함).
 
+## 스물한 번째 추출(완료 — 화면: 탭 전환)
+
+- `modules/ui/tabs.js` — `createTabs({ buttons, panels, tabNames, getActiveTab, setActiveTab, onRendered }).setTab(name, options)`.
+  탭 버튼 `aria-selected`·`tabIndex`·포커스와 패널 표시/스크롤(`keepScroll`)을 맞추고, 모르는 탭이면 `home`으로 간다.
+- app의 `setTab` 구현을 지우고 이 모듈 래퍼로 바꿨다(탭별 렌더 콜백은 app이 넘김). `app.js` 6396→6395줄, 기준선 6395.
+  테스트 `naming/test-tabs.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

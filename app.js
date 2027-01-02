@@ -5516,23 +5516,22 @@
     }));
   }
 
+  /* 탭 전환 UI는 modules/ui/tabs.js에서 온다(MODULARITY.md) */
+  const { createTabs } = globalThis.AIShrineTabs;
+  const tabsUi = createTabs({
+    buttons: tabButtons,
+    panels: tabPanels,
+    tabNames: TAB_NAMES,
+    getActiveTab: () => activeTab,
+    setActiveTab: (name) => { activeTab = name; },
+    onRendered: (name) => {
+      if (name === 'home' || name === 'saju') renderProfileViews();
+      if (name === 'record') renderRecordList();
+    },
+  });
+
   function setTab(name, options = {}) {
-    const next = TAB_NAMES.includes(name) ? name : 'home';
-    activeTab = next;
-    tabButtons.forEach((btn) => {
-      const selected = btn.dataset.tab === next;
-      btn.setAttribute('aria-selected', String(selected));
-      btn.tabIndex = selected ? 0 : -1;
-      if (selected && options.focus) btn.focus({ preventScroll: true });
-    });
-    Object.entries(tabPanels).forEach(([key, panel]) => {
-      if (!panel) return;
-      const selected = key === next;
-      panel.hidden = !selected;
-      if (selected && !options.keepScroll) panel.scrollTop = 0;
-    });
-    if (next === 'home' || next === 'saju') renderProfileViews();
-    if (next === 'record') renderRecordList();
+    tabsUi.setTab(name, options);
   }
 
   function openProfileSheet(opener) {
