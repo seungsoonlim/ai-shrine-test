@@ -295,6 +295,13 @@ npm test       # naming/test-*.js 전체
 - app의 `pad2`·`hasLeapMonth`·`lunarMonthDayCount`·`birthDayCount`·`syncLeapField`·`syncTimeUnknown`·`syncBirthFields`·`syncBirthDays`·`populateBirthSelects`·`saveProfile`·`applyStoredProfile` 구현을 지우고 이 모듈 래퍼로 바꿨다(음력 달력·저장소는 host로 주입).
   `app.js` 5969→5889줄, 기준선 5889. 테스트 `naming/test-profile-form.js` 추가(`npm test`에 포함).
 
+## 서른한 번째 추출(완료 — 화면: 작명 준비 입력)
+
+- `modules/ui/jakmyeong-prep.js` — `createJakmyeongPrep({ els, doc, host })`의 `init()/renderHanja()/onNameInput()/onPetPhotoChange()/clearPetPhoto()`.
+  이름 입력 디바운스(220ms) → 한자 목록 그리기·글자 선택/해제·저장·힌트, 반려동물 사진 읽기·특징 저장·미리보기·털색 칸 갱신·지우기, 초기화와 이벤트 묶기.
+- app의 `renderJakmyeongPrepHanja`·`onJakmyeongNameInput`·`onJakmyeongPetPhotoChange`·`clearJakmyeongPetPhoto`·`initJakmyeongPrep` 구현과 `jkPrepNameTimer` 변수를 지우고 이 모듈 래퍼로 바꿨다(데이터 불러오기·이름 해석·저장소·사진 읽기는 host로 주입).
+  `app.js` 5889→5835줄, 기준선 5835. 테스트 `naming/test-jakmyeong-prep.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

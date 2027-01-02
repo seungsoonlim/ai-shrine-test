@@ -550,7 +550,6 @@
   let namingDataCache = null; // 불러온 naming/ 자료(한자 읽기·미리보기에서 재사용)
   let prepPetPhoto = null; // 기기 안에서만 읽은 반려동물 사진 특징(저장 안 함)
   let prepPetKind = ''; // 미리 고른 반려동물 종류(cat/dog/other)
-  let jkPrepNameTimer = null;
   /* 반려동물 작명 대화 상태 한 객체. modules/rules/pet-*.js는 이 객체를 인자로 받아 읽고 고친다.
      stage: 1 성격 질문 / 2 느낌 질문 / 3 사연 질문 / 4 추천 완료 */
   const petState = {
@@ -3951,72 +3950,6 @@
     return hits.slice(0, 8).map(([ch]) => ch);
   }
 
-  async function renderJakmyeongPrepHanja() {
-    if (!jkHanjaList) return;
-    const name = String((jkNameInput && jkNameInput.value) || '').replace(/\s+/g, '');
-    const parsed = parsePrepName(name);
-    if (!parsed.name || !/^[가-힣]{2,4}$/.test(parsed.name)) {
-      jkHanjaList.hidden = true;
-      jkHanjaList.replaceChildren();
-      if (jkNameHint) jkNameHint.textContent = '한자는 몰라도 돼요. 넣어 두면 작명 선생이 미리 보고 현재 이름과 겹치지 않게 골라요.';
-      return;
-    }
-    const data = await loadNamingData();
-    const hanjaMap = data.hanja || {};
-    if (!Object.keys(hanjaMap).length) return;
-    const saved = readJakmyeongPrep();
-    const savedChars = Array.from(saved.hanja || '');
-    const picks = Array.from(parsed.name).map((ch, i) => (savedChars.length === parsed.name.length ? (savedChars[i] || '') : ''));
-    jkHanjaList.replaceChildren();
-    Array.from(parsed.name).forEach((syllable, index) => {
-      const isSurname = Boolean(parsed.surname) && index < parsed.surname.length;
-      const options = hanjaOptionsForSyllable(syllable, hanjaMap, isSurname, parsed.surname, data);
-      if (!options.length) return;
-      const row = makeEl('div', 'jk-hanja-row');
-      row.append(makeEl('span', 'jk-hanja-syl', isSurname ? `${syllable}(성)` : syllable));
-      options.forEach((ch) => {
-        const entry = hanjaMap[ch] || {};
-        const label = `${ch} ${(entry.m && entry.m[0]) || ''}`.trim();
-        const btn = makeEl('button', 'jk-hanja-chip', label);
-        btn.type = 'button';
-        btn.setAttribute('aria-pressed', String(picks[index] === ch));
-        btn.addEventListener('click', () => {
-          picks[index] = picks[index] === ch ? '' : ch;
-          Array.from(row.querySelectorAll('.jk-hanja-chip')).forEach((b) => {
-            const bch = (b.textContent || '').split(' ')[0];
-            b.setAttribute('aria-pressed', String(picks[index] === bch));
-          });
-          const complete = picks.every(Boolean);
-          saveJakmyeongPrep({ hanja: complete ? picks.join('') : '' });
-          if (jkNameHint) {
-            jkNameHint.textContent = complete
-              ? `한자 이름: ${parsed.name} → ${picks.join('')} (성씨 한자는 본관에서 다시 확인해요)`
-              : '한자는 몰라도 돼요. 고른 글자만 저장하고, 다 고르면 한자 이름으로 함께 봐요.';
-          }
-        });
-        row.append(btn);
-      });
-      jkHanjaList.append(row);
-    });
-    jkHanjaList.hidden = !jkHanjaList.children.length;
-    if (picks.every(Boolean) && picks.length) {
-      if (jkNameHint) jkNameHint.textContent = `한자 이름: ${parsed.name} → ${picks.join('')} (성씨 한자는 본관에서 다시 확인해요)`;
-    }
-  }
-
-  function onJakmyeongNameInput() {
-    const value = String((jkNameInput && jkNameInput.value) || '').trim();
-    const parsed = parsePrepName(value);
-    saveJakmyeongPrep({ name: parsed.name, hanja: '' });
-    if (jkNameHint) jkNameHint.textContent = '한자를 불러오는 중…';
-    if (jkPrepNameTimer) window.clearTimeout(jkPrepNameTimer);
-    jkPrepNameTimer = window.setTimeout(() => {
-      renderJakmyeongPrepHanja().catch((error) => {
-        console.warn('[작명 준비] 한자 불러오기 실패:', error);
-        if (jkNameHint) jkNameHint.textContent = '한자를 불러오지 못했어요. 이름만 저장하고 통화할 수 있어요.';
-      });
-    }, 220);
-  }
 
   /* 반려동물 사진에서 대표 털색·무늬만 기기 안에서 읽는다(업로드·저장 안 함) */
   function analyzePetImage(img) {
@@ -4049,59 +3982,72 @@
     petColorUi.renderColors();
   }
 
-  async function onJakmyeongPetPhotoChange() {
-    const file = jkPetPhoto && jkPetPhoto.files && jkPetPhoto.files[0];
-    if (!file) return;
-    const dataUrl = await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => resolve('');
-      reader.readAsDataURL(file);
-    });
-    if (!dataUrl) return;
-    const img = new Image();
-    const ok = await new Promise((resolve) => {
-      img.onload = () => resolve(true);
-      img.onerror = () => resolve(false);
-      img.src = dataUrl;
-    });
-    if (!ok) return;
-    const traits = analyzePetImage(img);
-    prepPetPhoto = { label: (traits && traits.label) || '사진 속 아이', tags: (traits && traits.tags) || [], kind: prepPetKind, imageUrl: dataUrl };
-    if (jkPetImg) jkPetImg.src = dataUrl;
-    if (jkPetPreview) jkPetPreview.hidden = false;
-    updateJakmyeongPetTraits();
-    renderJakmyeongPetColors();
-    if (jkPetPhoto) jkPetPhoto.value = '';
+  /* 작명 준비 입력(이름→한자, 반려동물 사진)은 modules/ui/jakmyeong-prep.js에서 온다(MODULARITY.md) */
+  const { createJakmyeongPrep } = globalThis.AIShrineJakmyeongPrep;
+  const jakmyeongPrepUi = createJakmyeongPrep({
+    els: {
+      nameInput: jkNameInput,
+      hanjaList: jkHanjaList,
+      nameHint: jkNameHint,
+      petKind: jkPetKind,
+      petPhoto: jkPetPhoto,
+      petPreview: jkPetPreview,
+      petImg: jkPetImg,
+      petTraits: jkPetTraits,
+      petColors: jkPetColors,
+      petClear: jkPetClear,
+    },
+    doc: document,
+    host: {
+      loadNamingData: () => loadNamingData(),
+      parsePrepName: (name) => parsePrepName(name),
+      hanjaOptions: (syllable, hanjaMap, isSurname, surname, data) => hanjaOptionsForSyllable(syllable, hanjaMap, isSurname, surname, data),
+      getPrep: () => readJakmyeongPrep(),
+      savePrep: (patch) => saveJakmyeongPrep(patch),
+      getPhoto: () => prepPetPhoto,
+      setPhoto: (photo) => { prepPetPhoto = photo; },
+      getKind: () => prepPetKind,
+      setKind: (kind) => { prepPetKind = kind; },
+      readFileAsDataUrl: (file) => new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+      }),
+      loadImage: (dataUrl) => new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = dataUrl;
+      }),
+      analyzeImage: (img) => analyzePetImage(img),
+      onPetUpdated: () => {
+        updateJakmyeongPetTraits();
+        renderJakmyeongPetColors();
+      },
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (id) => window.clearTimeout(id),
+    },
+  });
+
+  function renderJakmyeongPrepHanja() {
+    return jakmyeongPrepUi.renderHanja();
+  }
+
+  function onJakmyeongNameInput() {
+    jakmyeongPrepUi.onNameInput();
+  }
+
+  function onJakmyeongPetPhotoChange() {
+    return jakmyeongPrepUi.onPetPhotoChange();
   }
 
   function clearJakmyeongPetPhoto() {
-    prepPetPhoto = null;
-    if (jkPetImg) jkPetImg.removeAttribute('src');
-    if (jkPetTraits) jkPetTraits.textContent = '';
-    if (jkPetPreview) jkPetPreview.hidden = true;
-    if (jkPetColors) {
-      jkPetColors.replaceChildren();
-      jkPetColors.hidden = true;
-    }
+    jakmyeongPrepUi.clearPetPhoto();
   }
 
   function initJakmyeongPrep() {
-    const saved = readJakmyeongPrep();
-    if (jkNameInput && saved.name) jkNameInput.value = saved.name;
-    if (jkPetKind) {
-      prepPetKind = ['cat', 'dog', 'other'].includes(saved.petKind) ? saved.petKind : '';
-      jkPetKind.value = prepPetKind;
-    }
-    if (saved.name) renderJakmyeongPrepHanja().catch(() => {});
-    if (jkNameInput) jkNameInput.addEventListener('input', onJakmyeongNameInput);
-    if (jkPetKind) jkPetKind.addEventListener('change', () => {
-      prepPetKind = jkPetKind.value;
-      saveJakmyeongPrep({ petKind: prepPetKind });
-      if (prepPetPhoto) prepPetPhoto.kind = prepPetKind;
-    });
-    if (jkPetPhoto) jkPetPhoto.addEventListener('change', () => { onJakmyeongPetPhotoChange().catch(() => {}); });
-    if (jkPetClear) jkPetClear.addEventListener('click', clearJakmyeongPetPhoto);
+    jakmyeongPrepUi.init();
   }
 
   /* 작명 시작 시트(사람/반려동물)는 modules/ui/jakmyeong-sheet.js에서 온다(MODULARITY.md) */
