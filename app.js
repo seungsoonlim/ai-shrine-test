@@ -26,6 +26,8 @@
     /* 듣기: 말이 멈춘 뒤 이 시간이 지나면 자동으로 보낸다 */
     STT_SILENCE_MS: 3000,
     STT_START_TIMEOUT_MS: 12000,
+    /* 앱이 말을 마친 뒤 이 시간(ms)이 지나야 다시 듣기 시작한다(스피커 소리가 마이크에 들어오지 않게) */
+    TTS_ECHO_GUARD_MS: 500,
     /* 이 시간보다 길게 누르면 '꾹 누른 채 말하기', 짧으면 '한 번 탭'으로 본다 */
     MIC_HOLD_MS: 400,
     /* 한 통화 안에서 기억할 최근 메시지 수. 넘친 앞부분은 버리지 않고 한 줄 요약으로 압축해 system에 붙인다 */
@@ -578,6 +580,8 @@
   let sttSilenceTimer = null;
   let micPressAt = 0;
   let latencyMark = null; // 말끝 → 답 도착 → 첫 소리 지연 측정용
+  let echoGuardUntil = 0; // 앱이 말을 마친 시각 + 0.5초 — 이때까지는 저절로 듣지 않는다(자기 목소리 인식 방지)
+  let autoListenTimer = null; // 말이 끝난 뒤 듣기를 다시 켜는 예약 타이머
 
   /* ───────────── 5. 일러스트와 표정 ───────────── */
 
@@ -1594,6 +1598,7 @@
     captionError.hidden = false;
     scrollCaptionsTop();
     setState('idle');
+    clearAutoListen();
     reportLatency('실패');
   }
 
@@ -1807,8 +1812,36 @@
     }
   }
 
+  /* 말이 끝난 뒤 듣기를 다시 켜려던 예약을 취소한다 */
+  function clearAutoListen() {
+    if (autoListenTimer !== null) {
+      window.clearTimeout(autoListenTimer);
+      autoListenTimer = null;
+    }
+  }
+
+  /* 이때는 저절로 듣지 않는다: 앱이 말하는 중이거나(TTS 재생), 말이 끝난 뒤 0.5초 안. 손님이 마이크를 누른 경우는 예외 */
+  function echoBlocksListening({ ttsActive = false, guardUntil = 0, fromUser = false, now = Date.now() } = {}) {
+    if (fromUser) return false;
+    return Boolean(ttsActive) || now < guardUntil;
+  }
+
+  /* 작명 통화는 앱이 말을 마치고 0.5초 뒤에 듣기를 다시 켠다(손님이 마이크를 누르지 않아도 이어서 말할 수 있게) */
+  function scheduleAutoListenAfterSpeech() {
+    clearAutoListen();
+    if (!callActive || activeCharacterId !== 'jakmyeong' || !sttSupported) return;
+    autoListenTimer = window.setTimeout(() => {
+      autoListenTimer = null;
+      if (!callActive || ttsRun || activeRecognition) return;
+      if (state !== 'idle') return;
+      echoGuardUntil = 0;
+      beginListening({ auto: true });
+    }, CONFIG.TTS_ECHO_GUARD_MS);
+  }
+
   /* 읽던 문장이 있으면 바로 멈추고, 대기 중인 다음 문장도 버린다 */
   function cancelSpeech() {
+    clearAutoListen();
     const run = ttsRun;
     ttsRun = null;
     if (run) {
@@ -1847,6 +1880,9 @@
       }
     }
     notifyRunDone(run);
+    /* 말이 끝난 뒤 0.5초는 조용히 기다렸다가 다시 듣는다(스피커 소리를 마이크로 다시 듣지 않게) */
+    echoGuardUntil = Date.now() + CONFIG.TTS_ECHO_GUARD_MS;
+    scheduleAutoListenAfterSpeech();
   }
 
   /* 한 번의 발화 묶음이 끝났을 때(정상 종료·중단 포함) 기다리던 쪽에 알린다 */
@@ -2122,6 +2158,10 @@
     const notify = typeof onDone === 'function' ? onDone : null;
     const settings = options || {};
     const wasSpeaking = ttsRun !== null;
+    /* 앱이 말하는 동안(TTS 재생 중)에는 음성 인식을 끈다 — 자기 목소리를 손님 말로 받아쓰지 않게 */
+    clearAutoListen();
+    echoGuardUntil = 0;
+    if (activeRecognition) abortActiveRecognition();
     cancelSpeech();
     if (!callActive || token !== callToken) {
       if (notify) notify();
@@ -2141,6 +2181,8 @@
       }
       setState('idle');
       if (notify) notify();
+      echoGuardUntil = Date.now() + CONFIG.TTS_ECHO_GUARD_MS;
+      scheduleAutoListenAfterSpeech();
       return;
     }
 
@@ -2880,6 +2922,8 @@
       }
     }
     greetingPending = false;
+    clearAutoListen();
+    if (activeRecognition) abortActiveRecognition();
     clearNeuralPrefetch();
     hideQuickReplies();
     captions.classList.remove('is-interim');
@@ -3015,7 +3059,7 @@
       stopListening();
       return;
     }
-    beginListening();
+    beginListening({ fromUser: true });
   }
 
   /* "다시 말하기": 잘못 들린 '나'의 말을 지우고 새로 듣는다 */
@@ -3036,12 +3080,16 @@
     }
     lastUserText = '';
     setHeard('', 'user');
-    beginListening();
+    beginListening({ fromUser: true });
   }
 
-  function beginListening() {
+  function beginListening(options = {}) {
     if (!callActive || !sttSupported) return;
     if (state === 'listening' || activeRecognition) return;
+    const fromUser = options && options.fromUser === true;
+    /* 앱이 말하는 동안(TTS 재생 중)과 말이 끝난 뒤 0.5초는 듣지 않는다. 손님이 마이크를 누른 경우만 예외 */
+    if (echoBlocksListening({ ttsActive: Boolean(ttsRun) || state === 'speaking', guardUntil: echoGuardUntil, fromUser })) return;
+    clearAutoListen();
     /* 인사 이어말을 기다리는 중이면 손님이 먼저 말해도 된다: 이어말 요청을 버리고 듣는다 */
     if (greetingPending) {
       greetingPending = false;
@@ -3052,7 +3100,9 @@
       return;
     }
 
+    /* 손님이 마이크를 누르면 TTS를 먼저 멈추고 인식을 시작한다(남은 echo guard도 무시) */
     if (state === 'speaking' || ttsRun) cancelSpeech();
+    if (fromUser) echoGuardUntil = 0;
     clearTransientHint();
 
     hideErrorBox();
@@ -3085,6 +3135,8 @@
 
     recognition.onresult = (event) => {
       if (recognition !== activeRecognition) return;
+      /* 앱이 말하는 중이거나 echo guard 시간이면 앱 목소리를 손님 말로 받아쓰지 않는다 */
+      if (echoBlocksListening({ ttsActive: Boolean(ttsRun), guardUntil: echoGuardUntil })) return;
 
       let finalText = '';
       let interimText = '';
@@ -3391,6 +3443,8 @@
     abortActiveRequest();
     abortActiveRecognition();
     cancelSpeech();
+    clearAutoListen();
+    echoGuardUntil = 0;
     clearNeuralPrefetch();
     endPossession();
     hideBellVideo();
