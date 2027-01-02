@@ -2255,31 +2255,19 @@
   }
 
   /* ── 작명 자료(naming/) — 작명 질문 때만 필요할 때 불러온다 ── */
-  let namingDataPromise = null;
+  /* 작명 자료 불러오기는 modules/ui/naming-data.js에서 온다(MODULARITY.md) */
+  const { createNamingLoader } = globalThis.AIShrineNamingData;
+  const namingLoader = createNamingLoader({
+    host: {
+      fetchJson: (url) => fetch(url).then((r) => (r.ok ? r.json() : null)),
+      onLoaded: (data) => {
+        namingDataCache = data;
+      },
+    },
+  });
 
   function loadNamingData() {
-    if (!namingDataPromise) {
-      namingDataPromise = Promise.all([
-        fetch('naming/hanja.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('naming/suri81.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('naming/sound.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('naming/given-names.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('naming/pet-names.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
-      ]).then(([hanja, suri, sound, given, pet]) => {
-        const data = {
-          hanja: (hanja && hanja.chars) || {},
-          suri: (suri && suri.numbers) || [],
-          sound: sound || null,
-          given: (given && Array.isArray(given.names)) ? given.names : [],
-          pure: (given && Array.isArray(given.pure)) ? given.pure : [],
-          plain: (given && Array.isArray(given.plain)) ? given.plain : [],
-          pet: (pet && Array.isArray(pet.names)) ? pet.names : [],
-        };
-        namingDataCache = data;
-        return data;
-      }).catch(() => ({ hanja: {}, suri: [], sound: null, given: [], pure: [], plain: [], pet: [] }));
-    }
-    return namingDataPromise;
+    return namingLoader.load();
   }
 
   /* ── 작명 보조: 성씨·이름 후보를 코드가 고른다. 모델은 고른 후보 안에서만 말한다 ── */

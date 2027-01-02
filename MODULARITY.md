@@ -423,6 +423,13 @@ npm test       # naming/test-*.js 전체
 - app의 `tokenize`·`bm25Scores`·`classicsReferenceNote` 구현을 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 3844→3783줄, 기준선 3783. 테스트 `naming/test-classics-notes.js` 추가(`npm test`에 포함).
 
+## 마흔여덟 번째 추출(완료 — 화면·자료: 작명 자료 불러오기)
+
+- `modules/ui/naming-data.js` — `FILES`·`EMPTY_DATA`와 `createNamingLoader({ host }).load()/reset()/getCache()`.
+  `naming/hanja.json`·`suri81.json`·`sound.json`·`given-names.json`·`pet-names.json`을 한 번만 받아 캐시(한자·수리·소리·이름·순우리말·한자 없는 이름·반려동물 이름), 일부 실패·빈 응답·모양이 다르면 기본값으로 대신.
+- app의 `namingDataPromise` 변수와 `loadNamingData` 구현을 지우고 이 모듈 래퍼로 바꿨다(`namingDataCache`는 `onLoaded`로 동기화).
+  `app.js` 3783→3771줄, 기준선 3771. 테스트 `naming/test-naming-data.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
