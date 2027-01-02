@@ -218,6 +218,13 @@ npm test       # naming/test-*.js 전체
 - app의 `canvasRoundRect`·`drawWrappedText`·`renderNameCard` 구현을 지우고 렌더러 래퍼로 바꿨다(저장·공유 `saveNameCard`는 app에 유지).
   `app.js` 6515→6406줄, 기준선 6406. 테스트 `naming/test-name-card-canvas.js` 추가(`npm test`에 포함).
 
+## 스무 번째 추출(완료 — 화면: 이름 카드 저장·공유)
+
+- `modules/ui/name-card-save.js` — `createNameCardSaver({ canvas, getCard, doc, navigatorObj, FileCtor, URLUtil, setTimer }).save()`.
+  캔버스 → PNG blob, 공유 가능하면 파일 공유(취소 시 중단), 아니면 링크 클릭으로 내려받고 10초 뒤 오브젝트 URL 해제.
+- app의 `saveNameCard` 구현을 지우고 이 saver 래퍼로 바꿨다. `app.js` 6406→6396줄, 기준선 6396.
+  테스트 `naming/test-name-card-save.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

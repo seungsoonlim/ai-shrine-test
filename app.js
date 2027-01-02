@@ -4395,30 +4395,20 @@
     return nameCardRenderer.render();
   }
 
+  /* 이름 카드 저장·공유는 modules/ui/name-card-save.js에서 온다(MODULARITY.md) */
+  const { createNameCardSaver } = globalThis.AIShrineNameCardSave;
+  const nameCardSaver = createNameCardSaver({
+    canvas: nameCardCanvas,
+    getCard: () => (lastPetCard && lastPetCard.cards.length ? (lastPetCard.cards[currentCardIndex] || lastPetCard.cards[0]) : null),
+    doc: document,
+    navigatorObj: navigator,
+    FileCtor: File,
+    URLUtil: URL,
+    setTimer: (fn, ms) => window.setTimeout(fn, ms),
+  });
+
   async function saveNameCard() {
-    if (!nameCardCanvas || !lastPetCard || !lastPetCard.cards.length) return;
-    const card = lastPetCard.cards[currentCardIndex] || lastPetCard.cards[0];
-    const filename = `ai-shrine-${card.name}-이름카드.png`;
-    const blob = await new Promise((resolve) => nameCardCanvas.toBlob(resolve, 'image/png'));
-    if (!blob) return;
-    try {
-      const file = new File([blob], filename, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: `${card.name} 이름 카드`, text: `${card.name} - ${card.mood}` });
-        return;
-      }
-    } catch (error) {
-      /* 공유를 취소했거나 지원하지 않으면 저장으로 넘어간다 */
-      if (error && error.name === 'AbortError') return;
-    }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return nameCardSaver.save();
   }
 
   function buildPureNameCandidates(data, ctx, offset = 0) {
