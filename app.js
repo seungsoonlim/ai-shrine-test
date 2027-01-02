@@ -5569,192 +5569,52 @@
     profileChipUi.render();
   }
 
-  /* 홈 첫 카드: 오늘 일진과 (손님 정보가 있으면) 오늘 입기 좋은 색 */
-  function renderToday() {
-    if (!todayHeadline || !todayLine || !todayLuck || !todayEmpty) return;
-    if (todayDate) {
-      const now = new Date();
-      const week = ['일', '월', '화', '수', '목', '금', '토'][now.getDay()];
-      let dateText = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${week})`;
-      if (lunarCalendar) {
-        try {
-          const cal = new lunarCalendar();
-          if (cal.setSolarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) {
-            const lunar = cal.getLunarCalendar();
-            if (lunar) dateText += ` · 음력 ${lunar.month}월 ${lunar.day}일${lunar.intercalation ? ' (윤달)' : ''}`;
+  /* 홈 첫 카드(오늘의 운세)는 modules/ui/today-card.js에서 온다(MODULARITY.md) */
+  const { createTodayCard } = globalThis.AIShrineTodayCard;
+  const todayCardUi = createTodayCard({
+    els: {
+      date: todayDate,
+      headline: todayHeadline,
+      line: todayLine,
+      luck: todayLuck,
+      actions: todayActions,
+      empty: todayEmpty,
+    },
+    doc: document,
+    host: {
+      elementMeta: ELEMENT_META,
+      colorByElement: COLOR_BY_ELEMENT,
+      getDateText: () => {
+        const now = new Date();
+        const week = ['일', '월', '화', '수', '목', '금', '토'][now.getDay()];
+        let dateText = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일 (${week})`;
+        if (lunarCalendar) {
+          try {
+            const cal = new lunarCalendar();
+            if (cal.setSolarDate(now.getFullYear(), now.getMonth() + 1, now.getDate())) {
+              const lunar = cal.getLunarCalendar();
+              if (lunar) dateText += ` · 음력 ${lunar.month}월 ${lunar.day}일${lunar.intercalation ? ' (윤달)' : ''}`;
+            }
+          } catch (error) {
+            /* 음력 날짜를 못 구해도 양력 날짜는 보여 준다 */
           }
-        } catch (error) {
-          /* 음력 날짜를 못 구해도 양력 날짜는 보여 준다 */
         }
-      }
-      todayDate.textContent = dateText;
-    }
-    const hasDate = hasBirthDate();
-    const info = hasDate ? computeSajuInfo() : null;
-
-    let today = null;
-    if (sajuLib) {
-      try {
-        today = sajuLib.calculateFourPillars(todayInput());
-      } catch (error) {
-        today = null;
-      }
-    }
-
-    if (!today) {
-      todayHeadline.textContent = '오늘의 기운을 보는 중';
-      todayLine.textContent = hasDate ? '오늘 일진과 입기 좋은 색을 불러오고 있어요.' : '오늘 일진을 불러오고 있어요.';
-      todayLuck.hidden = true;
-      if (todayActions) todayActions.hidden = true;
-      stopTodayListen();
-      todayEmpty.hidden = hasDate;
-      return;
-    }
-
-    const todayDay = today.dayString || '오늘';
-    const todayElement = today.dayElement && today.dayElement.stem ? today.dayElement.stem : '';
-    const meta = ELEMENT_META[todayElement];
-    const elementText = meta ? `${todayElement}(${meta.label})` : todayElement;
-
-    if (hasDate && info) {
-      todayHeadline.textContent = `${todayDay}일, ${todayElement} 기운이 도는 오늘`;
-      todayLine.textContent = meta
-        ? `오늘 일진의 기운(${meta.desc})과 손님 사주를 견줘 오늘의 색을 골랐어요.`
-        : `오늘 일진 ${todayDay}을 손님 사주와 견줘 봤어요.`;
-    } else {
-      todayHeadline.textContent = `오늘은 ${todayDay}일, ${elementText} 기운이 도는 날`;
-      todayLine.textContent = meta
-        ? `${meta.label}처럼 ${meta.desc}의 기운이 흐르는 날이에요.`
-        : '오늘의 일진을 불러왔어요.';
-    }
-
-    todayEmpty.hidden = hasDate;
-    todayLuck.replaceChildren();
-
-    const better = hasDate ? todayColorInfo(info) : null;
-    if (!better) {
-      /* 손님 정보가 없어도 오늘의 자리 한 줄은 보여 준다 */
-      const place = todayPlaceInfo(todayElement, null);
-      const extra = todayTimeInfo(todayElement, null);
-      if (!place) {
-        todayLuck.hidden = true;
-        renderTodayActions(todayElement, extra ? extra.word : '', todayDay, elementText);
-        return;
-      }
-      const placeEl = makeEl('p', 'luck-place');
-      placeEl.append(makeEl('b', '', '오늘의 자리'), document.createTextNode(` ${place.line} ${place.tip}`));
-      todayLuck.append(placeEl);
-      if (extra) {
-        appendExtraLine(todayLuck, '오늘의 시간', extra.line);
-        appendExtraLine(todayLuck, '오늘의 숫자', extra.nums && extra.nums.length ? `${extra.nums.join('·')} — 오늘 눈에 들어오는 숫자예요.` : '');
-        appendExtraLine(todayLuck, '오늘의 한마디', extra.word);
-      }
-      todayLuck.hidden = false;
-      renderTodayActions(todayElement, extra ? extra.word : '', todayDay, elementText);
-      return;
-    }
-
-    let relationText = `손님에게 필요한 오행은 ${better.needed}예요.`;
-    if (better.relation === 'same') {
-      relationText += ` 오늘 일진도 ${better.todayElement} 기운이라 같은 기운이 겹쳐요.`;
-    } else if (better.relation === 'boost') {
-      relationText += ` 오늘 ${better.todayElement} 기운이 그 기운을 북돋아요.`;
-    } else if (better.relation === 'reverse') {
-      relationText += ` 오늘 ${better.todayElement} 기운은 필요한 ${better.needed} 기운이 키워 주는 기운이라, 오늘은 ${better.good.name}을 입어 보세요.`;
-    } else if (better.relation === 'clash') {
-      relationText += ` 오늘 ${better.todayElement} 기운이 필요한 ${better.needed} 기운을 누르니, ${better.good.name}으로 받쳐요.`;
-    } else {
-      relationText += ` 오늘 ${better.todayElement} 기운이 필요한 ${better.needed} 기운에 눌리는 날이라, ${better.good.name}으로 오늘 기운을 보태 줘요.`;
-    }
-    todayLuck.append(makeEl('p', 'luck-relation', relationText));
-
-    const fixedColor = COLOR_BY_ELEMENT[better.needed] || null;
-    const colorList = makeEl('ul', 'luck-colors');
-    const colorItems = [
-      {
-        label: '고정색',
-        color: fixedColor,
-        element: better.needed,
-        fixed: true,
-        avoid: false,
-        note: '태어난 사주에서 필요한 색이에요 · 바뀌지 않아요.',
-        tags: false,
+        return dateText;
       },
-      {
-        label: '피할 색',
-        color: better.bad,
-        element: better.avoidElement,
-        fixed: true,
-        avoid: true,
-        note: '고정색을 극하는 색이에요 · 바뀌지 않아요.',
-        tags: false,
-      },
-      {
-        label: '오늘의 색',
-        color: better.good,
-        element: better.goodElement,
-        fixed: false,
-        avoid: false,
-        note:
-          better.goodElement === better.needed
-            ? '오늘은 고정색과 같은 색이에요.'
-            : '오늘 일진과 견줘 정한 색이에요.',
-        tags: true,
-      },
-    ];
-    colorItems.forEach((item) => {
-      if (!item.color) return;
-      const li = makeEl('li');
-      if (item.fixed) li.classList.add('is-fixed');
-      if (item.avoid) li.classList.add('is-avoid');
-      if (!item.fixed) li.classList.add('is-today');
-      const swatch = makeEl('span', `luck-swatch${item.avoid ? ' is-avoid' : ''}`);
-      const palette = item.color.palette || [];
-      palette.forEach((hex, index) => {
-        const chip = makeEl('span', `swatch-chip${index === 0 ? ' is-main' : ''}`);
-        chip.style.setProperty('--chip-color', hex);
-        swatch.append(chip);
-      });
-      swatch.setAttribute('aria-hidden', 'true');
-      const copy = makeEl('span', 'luck-copy');
-      copy.append(
-        makeEl('b', '', `${item.label} ${item.color.name}`),
-        document.createTextNode(item.color.examples),
-      );
-      if (item.tags && item.color.tags && item.color.tags.length) {
-        const tags = makeEl('span', 'luck-tags');
-        item.color.tags.forEach((tag) => tags.append(makeEl('span', 'luck-tag', `#${tag}`)));
-        copy.append(tags);
-      }
-      copy.append(makeEl('small', '', item.note));
-      li.append(swatch, copy);
-      colorList.append(li);
-    });
-    todayLuck.append(colorList);
-    todayLuck.append(
-      makeEl(
-        'p',
-        'luck-color-note',
-        '고정색과 피할 색은 타고난 사주에서 정해지고, 오늘의 색은 그날 일진과 견줘 정해요. 일진 기운은 이틀씩 이어져 이틀, 길면 나흘까지 같은 색일 수 있어요.',
-      ),
-    );
-    const coordi = coordiLine(better);
-    if (coordi) todayLuck.append(makeEl('p', 'luck-coordi', coordi));
+      hasDate: () => hasBirthDate(),
+      getInfo: () => computeSajuInfo(),
+      getToday: () => (sajuLib ? sajuLib.calculateFourPillars(todayInput()) : null),
+      todayColorInfo: (info) => todayColorInfo(info),
+      todayPlaceInfo: (el, better) => todayPlaceInfo(el, better),
+      todayTimeInfo: (el, better) => todayTimeInfo(el, better),
+      coordiLine: (better) => coordiLine(better),
+      renderActions: (el, word, todayDay, elementText) => renderTodayActions(el, word, todayDay, elementText),
+      stopListen: () => stopTodayListen(),
+    },
+  });
 
-    const place = todayPlaceInfo(todayElement, better);
-    if (place) {
-      const placeEl = makeEl('p', 'luck-place');
-      placeEl.append(makeEl('b', '', '오늘의 자리'), document.createTextNode(` ${place.line} ${place.tip}`));
-      todayLuck.append(placeEl);
-    }
-    const extra = todayTimeInfo(todayElement, better);
-    if (extra) {
-      appendExtraLine(todayLuck, '오늘의 시간', extra.line);
-      appendExtraLine(todayLuck, '오늘의 숫자', extra.nums && extra.nums.length ? `${extra.nums.join('·')} — 오늘 눈에 들어오는 숫자예요.` : '');
-      appendExtraLine(todayLuck, '오늘의 한마디', extra.word);
-    }
-    todayLuck.hidden = false;
-    renderTodayActions(better.goodElement, extra ? extra.word : '', todayDay, elementText);
+  function renderToday() {
+    todayCardUi.render();
   }
 
   /* 지금 나이(세는나이)와 그 나이가 들어 있는 대운 한 칸.

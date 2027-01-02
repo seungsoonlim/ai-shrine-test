@@ -274,6 +274,13 @@ npm test       # naming/test-*.js 전체
 - app의 `renderSajuTab` 구현을 지우고 이 모듈 래퍼로 바꿨다. `app.js` 6297→6165줄, 기준선 6165.
   테스트 `naming/test-saju-tab.js` 추가(`npm test`에 포함).
 
+## 스물여덟 번째 추출(완료 — 화면: 오늘의 운세 카드)
+
+- `modules/ui/today-card.js` — `createTodayCard({ els, doc, host }).render()`.
+  날짜 글자 갱신, 불러오는 중 문구, 생일 유무에 따른 제목·문구, 관계 문구 5가지, 고정색·피할 색·오늘의 색 목록(스와치·태그·안내), 코디·자리·시간·숫자·한마디, 행동 버튼 콜백을 처리한다.
+- app의 `renderToday` 구현을 지우고 이 모듈 래퍼로 바꿨다(날짜·음력 계산, 사주·색 해석, 행동 버튼은 host로 주입).
+  `app.js` 6165→6025줄, 기준선 6025. 테스트 `naming/test-today-card.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
