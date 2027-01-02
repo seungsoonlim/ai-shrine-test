@@ -356,6 +356,13 @@ npm test       # naming/test-*.js 전체
 - app의 `EMOTIONS`·`EMOTION_RULES`·`SAFETY_RULES`·`RISK_RULES`·`detectSafety`·`riskNoteFor`·`riskIdsFor`·`EMOTION_HOLD_MS`·`EMOTION_MIN_SCORE`·`emotionHold`·`deriveEmotion`·`applyEmotion` 구현을 지우고 이 모듈로 바꿨다.
   `app.js` 4966→4877줄, 기준선 4877. 테스트 `naming/test-emotion-safety.js` 추가(`npm test`에 포함).
 
+## 서른아홉 번째 추출(완료 — 규칙: 사람 작명 후보·직접 답변)
+
+- `modules/rules/naming-candidates.js` — `NAMING_ELEMENT_ORDER`·`neededElementsFromSaju`·`namingGenderContext`·`namingAgeBand`·
+  `buildNameCandidates`(성씨 한자·이름 두 글자·오행/뜻/성별/세대/사격 점수·offset 회전)·`buildNamingDirectReply`(추천 문장, 순우리말/한자 없는 이름 후보 함수는 인자로 받음)·`formatGrid`·`candidateLines`.
+- app의 위 구현을 지우고 이 모듈에서 꺼내 쓰도록 바꿨다(`buildNamingDirectReply`는 순우리말·한자 없는 이름 후보 함수를 붙이는 얇은 래퍼).
+  `app.js` 4877→4710줄, 기준선 4710. 테스트 `naming/test-naming-candidates.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
