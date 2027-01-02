@@ -401,6 +401,14 @@ npm test       # naming/test-*.js 전체
 - app의 `playBellVideo`·`hideBellVideo`·`clearBellSoundFallback`·`scheduleBellSound`·`onBellVideoPlaying`·`stopBellSound`·`startBellSound`·`ringBell`·`endPossession`·`beginPossession` 구현과 `bellSound*`·`possessionTimer` 변수를 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 4332→4235줄, 기준선 4235. 테스트 `naming/test-bell-stage.js` 추가(`npm test`에 포함).
 
+## 마흔다섯 번째 추출(완료 — 규칙: 사주·신년·토정 참고자료)
+
+- `modules/rules/saju-notes.js` — `SAJU_QUESTION_RE`·`TOPIC_RULES`·`NEWYEAR_QUESTION_RE`·`TOJEONG_QUESTION_RE`와
+  `createSajuNotes({ host }).guestProfileNote()/sajuReferenceNote()/newyearReferenceNote()/tojeongReferenceNote()`.
+  손님 정보 문구, 해석 카드 태그 점수로 최대 4개 고르기(경량 RAG), 2027 신년운세(일간·원국 지지·절기월·입춘 전 안내), 토정비결(괘·근거·쉬운 요약·총운·이번 달 운·보정 표시·안내 문구).
+- app의 `SAJU_QUESTION_RE`·`TOPIC_RULES`·`NEWYEAR_QUESTION_RE`·`TOJEONG_QUESTION_RE`·`guestProfileNote`·`sajuReferenceNote`·`newyearReferenceNote`·`tojeongReferenceNote` 구현을 지우고 이 모듈 래퍼로 바꿨다(`loadTojeongData`는 app 유지).
+  `app.js` 4235→4073줄, 기준선 4073. 테스트 `naming/test-saju-notes.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
