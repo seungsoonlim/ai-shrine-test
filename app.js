@@ -580,19 +580,7 @@
   let transientHintTimer = null;
   let possessionTimer = null; // 신내림 연출이 끝나는 시각을 재는 타이머
 
-  let activeRecognition = null;
-  let sttReleaseRequested = false;
-  let sttError = null;
-  let sttErrorType = null;
-  let sttTranscript = '';
-  let sttInterim = '';
-  /* 음성 인식 결과 모으기·무음 타이머는 modules/speech/stt-input.js에서 온다(MODULARITY.md) */
-  const { collectRecognitionResults, createSilenceTimer, sttErrorMessage, sttNeedsCompose } = globalThis.AIShrineSttInput;
-  const sttSilence = createSilenceTimer({
-    setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
-    clearTimeoutFn: (id) => window.clearTimeout(id),
-    onSilence: () => { if (activeRecognition) stopListening(); },
-  });
+  let sttController = null; // modules/speech/stt-controller.js — 음성 인식 수명주기(모듈 불러온 뒤 만든다)
   let micPressAt = 0;
   let latencyMark = null; // 말끝 → 답 도착 → 첫 소리 지연 측정용
   let echoGuard = null; // modules/speech/echo-guard.js — 자기 목소리 인식 방지(모듈 불러온 뒤 만든다)
@@ -1755,7 +1743,7 @@
       armAfterSpeech: () => echoGuard.armAfterSpeech(),
       scheduleAfterSpeech: () => echoGuard.scheduleAfterSpeech(),
     },
-    abortRecognition: () => { if (activeRecognition) abortActiveRecognition(); },
+    abortRecognition: () => { if (sttController) sttController.abort(); },
     onMouthPart: (part) => {
       if (mouthSpeechText !== part || mouthAudio) {
         mouthSpeechText = part;
@@ -2428,7 +2416,7 @@
       if (greetingDone) await greetingDone;
       if (!callActive || token !== callToken || !greetingPending) return;
       /* 첫 멘트 뒤에는 'thinking(신령님을 부르는 중)'으로 머문다. 듣기 대기(idle)로 보이면 인사가 끝난 줄 안다 */
-      if (activeRecognition || (state !== 'idle' && state !== 'thinking')) {
+      if ((sttController && sttController.isListening()) || (state !== 'idle' && state !== 'thinking')) {
         greetingPending = false;
         clearNeuralPrefetch();
         return;
@@ -2495,7 +2483,7 @@
     }
     greetingPending = false;
     if (echoGuard) echoGuard.clear();
-    if (activeRecognition) abortActiveRecognition();
+    if (sttController) sttController.abort();
     clearNeuralPrefetch();
     hideQuickReplies();
     captions.classList.remove('is-interim');
@@ -2556,187 +2544,69 @@
   /* ───────────── 10. 음성 인식 (STT, 탭투톡) ───────────── */
   /* STT 오인식 보정(fixSttText)은 modules/speech/speech-text.js에서 온다 */
 
-  /* 말이 멈추면 스스로 듣기를 끝내고 결과를 보낸다 */
+  /* STT 수명주기·무음 타이머·결과/오류 처리는 modules/speech/stt-controller.js에서 온다(MODULARITY.md) */
+  const { createSttController } = globalThis.AIShrineSttController;
+  sttController = createSttController({
+    config: CONFIG,
+    createRecognition: () => new SpeechRecognitionCtor(),
+    isCallActive: () => callActive,
+    isSttSupported: () => sttSupported,
+    getState: () => state,
+    setState: (next) => setState(next),
+    isTtsActive: () => ttsPlayer.isActive(),
+    cancelSpeech: () => cancelSpeech(),
+    echo: {
+      blocks: (opts) => echoGuard.blocks(opts),
+      clear: () => echoGuard.clear(),
+      resetGuard: () => echoGuard.resetGuard(),
+    },
+    setTimer: (fn, ms) => window.setTimeout(fn, ms),
+    clearTimer: (id) => window.clearTimeout(id),
+    fixText: (text) => fixSttText(text),
+    copy: COPY,
+    getGreetingPending: () => greetingPending,
+    clearGreetingPending: () => { greetingPending = false; },
+    abortActiveRequest: () => abortActiveRequest(),
+    clearNeuralPrefetch: () => clearNeuralPrefetch(),
+    clearTransientHint: () => clearTransientHint(),
+    hideErrorBox: () => hideErrorBox(),
+    resetFailedText: () => { failedText = null; },
+    clearSafetyMarks: () => {
+      captions.classList.remove('is-safety', 'is-thinking');
+      safetyNote.hidden = true;
+    },
+    showListeningUi: () => {
+      captions.classList.add('is-interim');
+      captionSpeakerName.textContent = COPY.heardLive;
+    },
+    setHeard: (text, mode) => setHeard(text, mode),
+    showTransientHint: (message, ms) => showTransientHint(message, ms),
+    setComposeOpen: (open, options) => setComposeOpen(open, options),
+    restoreCaptionAfterInterim: () => restoreCaptionAfterInterim(),
+    startUserTurn: (text) => startUserTurn(text),
+    resetLastUserText: () => { lastUserText = ''; },
+  });
+
+  function beginListening(options) {
+    if (sttController) sttController.begin(options);
+  }
+
   function abortActiveRecognition() {
-    const recognition = activeRecognition;
-    activeRecognition = null;
-    sttReleaseRequested = false;
-    sttSilence.clear();
-    if (!recognition) return;
-    recognition.onstart = null;
-    recognition.onresult = null;
-    recognition.onerror = null;
-    recognition.onend = null;
-    try {
-      recognition.abort();
-    } catch (error) {
-      /* 이미 멈춘 인식기는 무시한다 */
-    }
+    if (sttController) sttController.abort();
   }
 
   function stopListening() {
-    if (!activeRecognition || sttReleaseRequested) return;
-    sttReleaseRequested = true;
-    try {
-      activeRecognition.stop();
-    } catch (error) {
-      abortActiveRecognition();
-      setState('idle');
-      restoreCaptionAfterInterim();
-    }
+    if (sttController) sttController.stop();
   }
 
-  /* 마이크 탭: 듣고 있지 않으면 듣기 시작, 듣는 중이면 바로 멈춰서 보낸다 */
   function toggleListening() {
-    if (!callActive || !sttSupported) return;
-    if (activeRecognition) {
-      stopListening();
-      return;
-    }
-    beginListening({ fromUser: true });
+    if (sttController) sttController.toggle();
   }
 
-  /* "다시 말하기": 잘못 들린 '나'의 말을 지우고 새로 듣는다 */
   function resayLastSpeech() {
-    if (!callActive || !sttSupported) return;
-    if (activeRecognition) {
-      stopListening();
-      return;
-    }
-    if (greetingPending) {
-      greetingPending = false;
-      abortActiveRequest();
-      clearNeuralPrefetch();
-    } else if (state === 'thinking' && !ttsPlayer.isActive()) {
-      /* 답을 만드는 중이면 그 요청을 버리고 다시 듣는다 */
-      abortActiveRequest();
-      setState('idle');
-    }
-    lastUserText = '';
-    setHeard('', 'user');
-    beginListening({ fromUser: true });
+    if (sttController) sttController.resay();
   }
 
-  function beginListening(options = {}) {
-    if (!callActive || !sttSupported) return;
-    if (state === 'listening' || activeRecognition) return;
-    const fromUser = options && options.fromUser === true;
-    /* 앱이 말하는 동안(TTS 재생 중)과 말이 끝난 뒤 0.5초는 듣지 않는다. 손님이 마이크를 누른 경우만 예외 */
-    if (echoGuard.blocks({ ttsActive: ttsPlayer.isActive() || state === 'speaking', fromUser })) return;
-    echoGuard.clear();
-    /* 인사 이어말을 기다리는 중이면 손님이 먼저 말해도 된다: 이어말 요청을 버리고 듣는다 */
-    if (greetingPending) {
-      greetingPending = false;
-      abortActiveRequest();
-      clearNeuralPrefetch();
-    } else if (state === 'thinking' && !ttsPlayer.isActive()) {
-      /* 아직 답을 만드는 중이면 막는다. 소리만 받아 오는 중(ttsRun 있음)이면 손님이 말을 끊어도 된다 */
-      return;
-    }
-
-    /* 손님이 마이크를 누르면 TTS를 먼저 멈추고 인식을 시작한다(남은 echo guard도 무시) */
-    if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();
-    if (fromUser) echoGuard.resetGuard();
-    clearTransientHint();
-
-    hideErrorBox();
-    failedText = null;
-    captions.classList.remove('is-safety', 'is-thinking');
-    safetyNote.hidden = true;
-
-    let recognition;
-    try {
-      recognition = new SpeechRecognitionCtor();
-    } catch (error) {
-      setState('idle');
-      showTransientHint(COPY.sttGeneric, 3500);
-      return;
-    }
-
-    activeRecognition = recognition;
-    sttReleaseRequested = false;
-    sttError = null;
-    sttErrorType = null;
-    sttTranscript = '';
-    sttInterim = '';
-
-    /* 음성 인식 언어는 항상 한국어(ko-KR)로 고정한다 — 다른 언어로 받아쓰지 않게 */
-    recognition.lang = CONFIG.STT_LANG;
-    /* 한 번 탭하면 듣기 시작한다. 말이 멈추면 우리 타이머가 끝내고, 결과는 onend에서 보낸다 */
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-
-    recognition.onresult = (event) => {
-      if (recognition !== activeRecognition) return;
-      /* 앱이 말하는 중이거나 echo guard 시간이면 앱 목소리를 손님 말로 받아쓰지 않는다 */
-      if (echoGuard.blocks({ ttsActive: ttsPlayer.isActive() })) return;
-
-      const collected = collectRecognitionResults(event.results);
-      sttTranscript = collected.transcript;
-      sttInterim = collected.interim;
-      setHeard(collected.liveText || COPY.sttPlaceholder, 'live');
-      /* 말이 이어지는 동안은 타이머를 미룬다 */
-      sttSilence.arm(CONFIG.STT_SILENCE_MS);
-    };
-
-    recognition.onerror = (event) => {
-      if (recognition !== activeRecognition) return;
-      const code = event && event.error ? event.error : 'unknown';
-      if (code === 'aborted') return;
-
-      sttErrorType = code;
-      sttError = sttErrorMessage(code, COPY);
-    };
-
-    recognition.onend = () => {
-      if (recognition !== activeRecognition) return;
-      activeRecognition = null;
-      sttReleaseRequested = false;
-      sttSilence.clear();
-
-      const spoken = fixSttText(`${sttTranscript} ${sttInterim}`.replace(/\s+/g, ' ').trim());
-
-      if (sttError) {
-        const errorType = sttErrorType;
-        const message = sttError;
-        setState('idle');
-        restoreCaptionAfterInterim();
-        if (sttNeedsCompose(errorType)) {
-          setComposeOpen(true, { focus: false });
-        }
-        showTransientHint(message, 5200);
-        return;
-      }
-
-      if (spoken) {
-        startUserTurn(spoken);
-        return;
-      }
-
-      setState('idle');
-      restoreCaptionAfterInterim();
-      showTransientHint(COPY.noSpeech, 3200);
-    };
-
-    /* 버튼을 누른 순간 바로 '듣는 중'으로 보여 준다 */
-    captions.classList.add('is-interim');
-    captionSpeakerName.textContent = COPY.heardLive;
-    setHeard(COPY.sttPlaceholder, 'live');
-    setState('listening');
-
-    try {
-      recognition.start();
-      /* 아직 아무 말도 안 들렸을 때는 넉넉히 기다린다 */
-      sttSilence.arm(CONFIG.STT_START_TIMEOUT_MS);
-    } catch (error) {
-      activeRecognition = null;
-      sttSilence.clear();
-      setState('idle');
-      restoreCaptionAfterInterim();
-      showTransientHint(COPY.sttGeneric, 3600);
-    }
-  }
 
   /* ───────────── 11. 문자 입력 ───────────── */
 
@@ -4106,7 +3976,7 @@
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (id) => window.clearTimeout(id),
     canSchedule: () => callActive && activeCharacterId === 'jakmyeong' && sttSupported,
-    canListen: () => callActive && !ttsPlayer.isActive() && !activeRecognition && state === 'idle',
+    canListen: () => callActive && !ttsPlayer.isActive() && !(sttController && sttController.isListening()) && state === 'idle',
     onAutoListen: () => beginListening({ auto: true }),
   });
   const HUMAN_BABY_RE = /(아기|신생아|딸|아들|여아|남아|출생|사람|본명|개명|학생|아이)/;
@@ -6672,7 +6542,7 @@
     micBtn.addEventListener('pointerup', () => {
       const held = micPressAt ? Date.now() - micPressAt : 0;
       micPressAt = 0;
-      if (held >= CONFIG.MIC_HOLD_MS && activeRecognition) stopListening();
+      if (held >= CONFIG.MIC_HOLD_MS && sttController && sttController.isListening()) stopListening();
     });
     micBtn.addEventListener('pointercancel', () => {
       micPressAt = 0;
@@ -6732,7 +6602,7 @@
 
     /* 통화 중 탭을 벗어나면 듣던 말을 정리한다 */
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && activeRecognition) stopListening();
+      if (document.hidden && sttController && sttController.isListening()) stopListening();
     });
   }
 

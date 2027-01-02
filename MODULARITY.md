@@ -165,6 +165,15 @@ npm test       # naming/test-*.js 전체
   바깥 코드의 `ttsRun` 검사는 `ttsPlayer.isActive()`로 바꿨다.
 - `app.js` 7050→6817줄, 기준선 6817. 테스트 `naming/test-tts-player.js` 추가(가짜 host로 음소거·토큰 불일치·브라우저 재생·취소·신경망·인사 종료 흐름 검사).
 
+## 열세 번째 추출(완료 — STT 수명주기)
+
+- `modules/speech/stt-controller.js` — `createSttController(host)`: `begin({ fromUser })`·`abort()`·`stop()`·`toggle()`·`resay()`·`isListening()`.
+  인식기 생성·`ko-KR` 고정·결과/오류 처리·무음 타이머·onend 전달·인사 이어말 대기·다시 말하기 흐름 전체를 옮겼고,
+  `stt-input.js`(결과 집계·무음 타이머·오류 문구)를 가져다 쓴다.
+- 브라우저 `SpeechRecognition`·화면 자막·상태·echo 가드·통화 콜백은 app이 host로 주입한다. app엔 `beginListening`·`abortActiveRecognition`·
+  `stopListening`·`toggleListening`·`resayLastSpeech` 얇은 래퍼만 남기고, 바깥의 `activeRecognition` 검사는 `sttController.isListening()`으로 교체.
+- `app.js` 6817→6687줄, 기준선 6687. 테스트 `naming/test-stt-controller.js` 추가(가짜 인식기·host로 begin/결과/오류/echo/TTS 먼저 중단/토글/다시 말하기/무음 타이머/abort/stop 검사).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

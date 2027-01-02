@@ -382,7 +382,8 @@ async function simulateCall(utterances, { photo = null } = {}) {
   check('황금으로 고치면 다음 추천에 황금 이름 2개 이상', fixedBatch.length === 3 && goldenCount >= 2, `${fixedBatch.join(',')} | ${fixedReply}`);
 
   /* ── 11.5) 음성 인식 언어 고정·느낌 단계는 아는 말만 받고 모르면 다시 묻기 ── */
-  check('음성 인식 언어 ko-KR 고정', /STT_LANG:\s*'ko-KR'/.test(src) && /recognition\.lang\s*=\s*CONFIG\.STT_LANG/.test(src) && !/recognition\.lang\s*=\s*['"](?!ko-KR)/.test(src));
+  const speechControllerSrc = fs.readFileSync(path.join(root, 'modules/speech/stt-controller.js'), 'utf8');
+  check('음성 인식 언어 ko-KR 고정', /STT_LANG:\s*'ko-KR'/.test(src) && /recognition\.lang\s*=\s*host\.config\.STT_LANG/.test(speechControllerSrc) && !/recognition\.lang\s*=\s*['"](?!ko-KR)/.test(src + speechControllerSrc));
   check('느낌 단계에서 사용자 말을 그대로 저장하지 않음', !src.includes('petVibe = trimmed.slice') && !fs.readFileSync(path.join(root, 'modules/rules/pet-session.js'), 'utf8').includes('state.vibe = trimmed.slice'));
 
   const unheardCall = await simulateCall(['순동해요', 'Time all this', '귀엽고 깜찍한 느낌', '없어요']);
