@@ -5236,7 +5236,7 @@
   const TAB_NAMES = ['home', 'consult', 'record', 'saju'];
   let activeTab = 'home';
   let callReturnTab = 'consult';
-  let sheetReturnFocus = null;
+
 
   /* 오행별 짧은 뜻과 색 견본 (오늘의 색 점 표시에 쓴다) */
   const ELEMENT_META = Object.freeze({
@@ -5534,33 +5534,26 @@
     tabsUi.setTab(name, options);
   }
 
+  /* 프로필 시트 열기·닫기는 modules/ui/profile-sheet.js에서 온다(MODULARITY.md) */
+  const { createProfileSheet } = globalThis.AIShrineProfileSheet;
+  const profileSheetUi = createProfileSheet({
+    els: {
+      sheet: profileSheet,
+      backdrop: profileSheetBackdrop,
+      chip: profileChip,
+      closeBtn: profileCloseBtn,
+      yearSelect: birthYearSelect,
+    },
+    requestFrame: (fn) => window.requestAnimationFrame(fn),
+    docContains: (el) => document.contains(el),
+  });
+
   function openProfileSheet(opener) {
-    if (!profileSheet || !profileSheetBackdrop || !profileSheet.hidden) return;
-    sheetReturnFocus = opener || profileChip || null;
-    profileSheetBackdrop.hidden = false;
-    profileSheet.hidden = false;
-    profileSheetBackdrop.setAttribute('aria-hidden', 'false');
-    if (profileChip) profileChip.setAttribute('aria-expanded', 'true');
-    window.requestAnimationFrame(() => {
-      if (birthYearSelect) birthYearSelect.focus({ preventScroll: true });
-      else if (profileCloseBtn) profileCloseBtn.focus({ preventScroll: true });
-    });
+    profileSheetUi.open(opener);
   }
 
   function closeProfileSheet() {
-    if (!profileSheet || profileSheet.hidden) return;
-    profileSheet.hidden = true;
-    if (profileSheetBackdrop) {
-      profileSheetBackdrop.hidden = true;
-      profileSheetBackdrop.setAttribute('aria-hidden', 'true');
-    }
-    if (profileChip) profileChip.setAttribute('aria-expanded', 'false');
-    const opener = sheetReturnFocus;
-    sheetReturnFocus = null;
-    const target = opener && document.contains(opener) && opener.offsetParent !== null ? opener : profileChip;
-    if (target && typeof target.focus === 'function') {
-      window.requestAnimationFrame(() => target.focus({ preventScroll: true }));
-    }
+    profileSheetUi.close();
   }
 
   function renderProfileChip() {

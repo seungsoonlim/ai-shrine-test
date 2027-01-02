@@ -232,6 +232,13 @@ npm test       # naming/test-*.js 전체
 - app의 `setTab` 구현을 지우고 이 모듈 래퍼로 바꿨다(탭별 렌더 콜백은 app이 넘김). `app.js` 6396→6395줄, 기준선 6395.
   테스트 `naming/test-tabs.js` 추가(`npm test`에 포함).
 
+## 스물두 번째 추출(완료 — 화면: 프로필 시트 열기·닫기)
+
+- `modules/ui/profile-sheet.js` — `createProfileSheet({ els, requestFrame, docContains }).open(opener)/close()/isOpen()`.
+  배경·시트 표시, `aria-expanded`·`aria-hidden`, 열 때 연도 선택칸(없으면 닫기 버튼)로 초점 이동, 닫을 때 열었던 버튼(문서에 없으면 프로필 칩)으로 초점 복귀.
+- app의 `sheetReturnFocus` 변수와 `openProfileSheet`·`closeProfileSheet` 구현을 지우고 모듈 래퍼로 바꿨다.
+  `app.js` 6395→6388줄, 기준선 6388. 테스트 `naming/test-profile-sheet.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
