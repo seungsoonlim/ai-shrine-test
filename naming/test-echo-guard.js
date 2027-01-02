@@ -6,6 +6,7 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+const playerSrc = fs.readFileSync(path.join(root, 'modules/speech/tts-player.js'), 'utf8');
 const echoModule = require(path.join(root, 'modules/speech/echo-guard.js'));
 
 function extractFn(name) {
@@ -103,26 +104,24 @@ function makeGuard(options = {}) {
 }
 
 /* ── 4) 코드 구조: 말할 때는 듣기를 끄고, 마이크는 TTS를 먼저 멈춘다 ── */
-const speakFn = extractFn('speak');
-const finishFn = extractFn('finishSpeech');
-const cancelFn = extractFn('cancelSpeech');
 const beginFn = extractFn('beginListening');
 const toggleFn = extractFn('toggleListening');
 const resayFn = extractFn('resayLastSpeech');
 const endFn = extractFn('endCall');
 
 check('echo guard 모듈을 불러와 만든다', /AIShrineEchoGuard/.test(src) && /createEchoGuard\(\{/.test(src) && /CONFIG\.TTS_ECHO_GUARD_MS/.test(src));
+check('TTS 재생기는 modules/speech/tts-player.js를 쓴다', /AIShrineTtsPlayer/.test(src) && /createTtsPlayer\(/.test(src) && /echo: \{/.test(src));
 check('설정: TTS_ECHO_GUARD_MS = 500', /TTS_ECHO_GUARD_MS:\s*500/.test(src));
-check('speak 시작 시 듣고 있던 인식을 끊는다', /if \(activeRecognition\) abortActiveRecognition\(\);/.test(speakFn));
-check('speak 시작 시 예약된 자동 듣기를 취소한다', /echoGuard\.clear\(\);/.test(speakFn));
-check('말이 끝나면 echo guard를 걸고 자동 듣기를 예약한다', /echoGuard\.armAfterSpeech\(\);/.test(finishFn) && /echoGuard\.scheduleAfterSpeech\(\);/.test(finishFn));
-check('cancelSpeech는 자동 듣기 예약을 취소한다', /echoGuard\.clear\(\);/.test(cancelFn));
+check('speak 시작 시 듣고 있던 인식을 끊는다', /host\.abortRecognition\(\);/.test(playerSrc));
+check('speak 시작 시 예약된 자동 듣기를 취소한다', /host\.echo\.clear\(\);/.test(playerSrc) && /host\.echo\.resetGuard\(\);/.test(playerSrc));
+check('말이 끝나면 echo guard를 걸고 자동 듣기를 예약한다', /host\.echo\.armAfterSpeech\(\);/.test(playerSrc) && /host\.echo\.scheduleAfterSpeech\(\);/.test(playerSrc));
+check('cancelSpeech는 자동 듣기 예약을 취소한다', /function cancelSpeech\(\) \{[\s\S]*?host\.echo\.clear\(\);/.test(playerSrc));
 check('beginListening은 echoGuard.blocks로 TTS·0.5초를 막는다', /if \(echoGuard\.blocks\(\{ ttsActive:/.test(beginFn));
 check('beginListening은 손님이 누른 경우(fromUser)를 예외로 받는다', /const fromUser = options && options\.fromUser === true;/.test(beginFn));
 check('beginListening은 인식기를 만들기 전에 TTS를 먼저 멈춘다',
   (() => {
     const guard = beginFn.indexOf('echoGuard.blocks(');
-    const cancel = beginFn.indexOf("if (state === 'speaking' || ttsRun) cancelSpeech();");
+    const cancel = beginFn.indexOf("if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();");
     const ctor = beginFn.indexOf('new SpeechRecognitionCtor()');
     return guard >= 0 && cancel > guard && ctor > cancel;
   })());

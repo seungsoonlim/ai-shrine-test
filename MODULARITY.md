@@ -155,6 +155,16 @@ npm test       # naming/test-*.js 전체
 - app의 `onerror` 분기와 `onend` 입력창 조건을 이 함수 호출로 바꿨다. `app.js` 7054→7050줄, 기준선 7050.
 - `index.html`의 `stt-input.js` 버전을 `?v=2`로 올렸다(모듈 내용이 바뀌어 캐시 갱신).
 
+## 열두 번째 추출(완료 — TTS 재생 상태 기계)
+
+- `modules/speech/tts-player.js` — `createTtsPlayer(host)`: `speak(text, token, onDone, options)`·`cancelSpeech()`·`isActive()`.
+  `speakNeural`(신경망 문장 오디오 이어 읽기·브라우저 목소리 대체)·`speakNextPart`(브라우저 목소리 문장 읽기)·`advanceSpeech`·`finishSpeech`·
+  `cancelSpeech` 흐름 전체를 옮겼고, `tts-run.js`·`tts-utterance.js`를 가져다 쓴다.
+- 브라우저 API(`speechSynthesis`·`SpeechSynthesisUtterance`·타이머·URL 해제)와 화면 콜백(상태·입모양·몸짓·첫 소리·echo guard·인식 중단)은
+  app이 `createTtsPlayer({...})`의 host로 주입한다. app은 `speak`·`cancelSpeech` 얇은 래퍼만 남기고,
+  바깥 코드의 `ttsRun` 검사는 `ttsPlayer.isActive()`로 바꿨다.
+- `app.js` 7050→6817줄, 기준선 6817. 테스트 `naming/test-tts-player.js` 추가(가짜 host로 음소거·토큰 불일치·브라우저 재생·취소·신경망·인사 종료 흐름 검사).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

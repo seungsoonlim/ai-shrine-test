@@ -571,7 +571,7 @@
   const JK_PREP_KEY = 'ai-shrine:jakmyeong-prep';
 
   let activeController = null;
-  let ttsRun = null; // 문장 단위로 나눠 읽는 한 번의 발화 묶음
+  let ttsPlayer = null; // modules/speech/tts-player.js — TTS 재생 상태 기계(모듈 불러온 뒤 만든다)
   let voices = [];
 
   let muted = false;
@@ -1700,150 +1700,6 @@
     return speechPauseAfter(part, CONFIG.TTS_SENTENCE_PAUSE_MS);
   }
 
-  /* 읽던 문장이 있으면 바로 멈추고, 대기 중인 다음 문장도 버린다 */
-  function cancelSpeech() {
-    echoGuard.clear();
-    const run = ttsRun;
-    ttsRun = null;
-    if (run) {
-      clearRunTimers(run);
-      detachUtterance(run.current);
-      run.current = null;
-      releaseRunMedia(run);
-      notifyRunDone(run);
-    }
-
-    if (ttsSupported) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch (error) {
-        /* 합성 엔진이 없어도 자막은 그대로 둔다 */
-      }
-    }
-
-    if (state === 'speaking') setState('idle');
-  }
-
-  function finishSpeech(run) {
-    if (ttsRun !== run) return;
-    clearRunTimers(run);
-    run.current = null;
-    releaseRunMedia(run);
-    ttsRun = null;
-    if (callActive && run.token === callToken) {
-      if (run.greeting && greetingPending) {
-        /* 인사 첫 멘트가 끝났고 이어말이 아직이면 '신령님을 부르는 중'으로 두어
-           손님이 인사가 끝난 줄 알고 마이크를 누르는 일을 막는다 */
-        if (state !== 'thinking') setState('thinking');
-      } else if (state === 'speaking' || (state === 'thinking' && !run.greeting)) {
-        /* 소리가 시작되지 못하고 끝난 경우에도 '말하는 중/부르는 중'에 머물지 않게 */
-        setState('idle');
-      }
-    }
-    notifyRunDone(run);
-    /* 말이 끝난 뒤 0.5초는 조용히 기다렸다가 다시 듣는다(스피커 소리를 마이크로 다시 듣지 않게) */
-    echoGuard.armAfterSpeech();
-    echoGuard.scheduleAfterSpeech();
-  }
-
-  /* 현재 문장이 끝났을 때: 잠깐 쉬었다가 다음 문장을 읽는다 */
-  function advanceSpeech(run, utterance) {
-    if (ttsRun !== run || run.current !== utterance) return;
-
-    detachUtterance(utterance);
-    run.current = null;
-    if (run.guard !== null) {
-      window.clearTimeout(run.guard);
-      run.guard = null;
-    }
-
-    const finishedPart = run.parts[run.index];
-    run.index += 1;
-    if (run.index >= run.parts.length) {
-      finishSpeech(run);
-      return;
-    }
-
-    run.timer = window.setTimeout(() => {
-      run.timer = null;
-      speakNextPart(run);
-    }, pauseAfter(finishedPart));
-  }
-
-  function speakNextPart(run) {
-    if (ttsRun !== run || !callActive || run.token !== callToken) return;
-    if (run.index >= run.parts.length) {
-      finishSpeech(run);
-      return;
-    }
-
-    const part = run.parts[run.index];
-    const utterance = new window.SpeechSynthesisUtterance(part);
-    utterance.lang = CONFIG.TTS_LANG;
-
-    /* 문장마다 높낮이와 속도를 아주 살짝씩 흔들어 같은 억양이 반복되지 않게 한다 */
-    const plan = buildUtterancePlan(part, run.index, { rate: CONFIG.TTS_RATE, pitch: CONFIG.TTS_PITCH });
-    utterance.rate = plan.rate;
-    utterance.pitch = plan.pitch;
-
-    const voice = pickKoreanVoice();
-    if (voice) {
-      try {
-        utterance.voice = voice;
-      } catch (error) {
-        /* 목소리를 정하지 못하면 브라우저 기본 한국어 목소리로 읽는다 */
-      }
-    }
-
-    run.current = utterance;
-
-    /* 입모양은 이 문장의 글자를 따라간다. 브라우저가 글자 위치를 알려주면 그걸로 맞춘다 */
-    if (mouthSpeechText !== part || mouthAudio) {
-      mouthSpeechText = part;
-      mouthQueueSource = '';
-    }
-    mouthAudio = null;
-    mouthAudioPending = false;
-    utterance.onboundary = (event) => {
-      if (typeof event.charIndex === 'number') syncMouthToChar(event.charIndex);
-    };
-
-    utterance.onstart = () => {
-      if (ttsRun !== run || run.current !== utterance) return;
-      notifySpeechStart(run);
-      if (state !== 'speaking') setState('speaking');
-      markLatency('첫 소리');
-      reportLatency();
-      /* 묻는 문장이면 고개를 기울이고, 힘주는 문장이면 끄덕인다 */
-      if (plan.gesture) playGesture(plan.gesture);
-    };
-    const handleEnd = () => advanceSpeech(run, utterance);
-    utterance.onend = handleEnd;
-    utterance.onerror = handleEnd;
-
-    try {
-      window.speechSynthesis.speak(utterance);
-    } catch (error) {
-      advanceSpeech(run, utterance);
-      return;
-    }
-
-    /* 안전장치: 종료 이벤트를 놓친 브라우저에서도 다음 문장으로 넘어간다 */
-    run.guard = window.setTimeout(
-      () => {
-        run.guard = null;
-        if (ttsRun !== run || run.current !== utterance) return;
-        try {
-          window.speechSynthesis.cancel();
-        } catch (error) {
-          /* 이미 끝난 소리는 무시한다 */
-        }
-        advanceSpeech(run, utterance);
-      },
-      plan.guardMs,
-    );
-  }
-
   /* 곧 이어 읽을 문장(인사 이어말 등)의 TTS 오디오를 미리 받아 두는 일은 modules/speech/neural-tts.js에서 한다(MODULARITY.md) */
   const { createNeuralTts } = globalThis.AIShrineNeuralTts;
   const neuralTts = createNeuralTts({
@@ -1871,166 +1727,77 @@
     return neuralTts.take(part);
   }
 
-  /* 서버의 신경망 TTS로 문장을 하나씩 이어 읽는다.
-     문장 오디오는 한꺼번에 병렬로 받기 시작해, 첫 문장이 끝날 때쯤 다음 문장은 이미 받아져 있다.
-     소리가 실제로 나기 시작('playing')할 때 비로소 '말하는 중' 상태로 바꾼다.
-     서버가 없거나 재생이 막히면 브라우저 목소리로 넘어간다. */
-  function speakNeural(run, text) {
-    let index = 0;
-    let fellBack = false;
-
-    const failToBrowser = () => {
-      if (fellBack || ttsRun !== run) return;
-      fellBack = true;
+  /* TTS 재생 상태 기계(speak·cancelSpeech·문장 넘기기·신경망 오디오·브라우저 목소리 대체)는
+     modules/speech/tts-player.js에서 온다(MODULARITY.md). 브라우저 API·화면 콜백은 여기서 주입한다 */
+  const { createTtsPlayer } = globalThis.AIShrineTtsPlayer;
+  ttsPlayer = createTtsPlayer({
+    config: CONFIG,
+    speechSynthesis: () => window.speechSynthesis,
+    makeUtterance: (part) => new window.SpeechSynthesisUtterance(part),
+    isTtsSupported: () => ttsSupported,
+    isMuted: () => muted,
+    isCallActive: () => callActive,
+    getCallToken: () => callToken,
+    getState: () => state,
+    setState: (next) => setState(next),
+    isGreetingPending: () => greetingPending,
+    speakableText: (text) => speakableText(text),
+    splitSentences: (text) => splitSentences(text),
+    pauseAfter: (part) => pauseAfter(part),
+    pickKoreanVoice: () => pickKoreanVoice(),
+    takeNeuralAudio: (part) => takeNeuralAudio(part),
+    setTimer: (fn, ms) => window.setTimeout(fn, ms),
+    clearTimer: (id) => window.clearTimeout(id),
+    revokeObjectUrl: (url) => URL.revokeObjectURL(url),
+    echo: {
+      clear: () => echoGuard.clear(),
+      resetGuard: () => echoGuard.resetGuard(),
+      armAfterSpeech: () => echoGuard.armAfterSpeech(),
+      scheduleAfterSpeech: () => echoGuard.scheduleAfterSpeech(),
+    },
+    abortRecognition: () => { if (activeRecognition) abortActiveRecognition(); },
+    onMouthPart: (part) => {
+      if (mouthSpeechText !== part || mouthAudio) {
+        mouthSpeechText = part;
+        mouthQueueSource = '';
+      }
       mouthAudio = null;
       mouthAudioPending = false;
-      releaseRunMedia(run);
-      run.index = index;
-      if (ttsSupported) {
-        mouthSpeechText = run.parts.slice(index).join(' ');
-        mouthQueueSource = '';
-        speakNextPart(run);
-      } else {
-        finishSpeech(run);
-      }
-    };
-
-    const playPart = (i) => {
-      if (ttsRun !== run) return;
-      if (i >= run.parts.length) {
-        finishSpeech(run);
-        return;
-      }
-      index = i;
-      const part = run.parts[i];
-      const audio = takeNeuralAudio(part);
-      run.audio = audio;
-      if (!run.audios) run.audios = [];
-      run.audios.push(audio);
+    },
+    onMouthNeuralPending: (part, audio) => {
       mouthSpeechText = part;
       mouthQueueSource = '';
       mouthAudio = audio;
       mouthAudioPending = true;
-
-      audio.onerror = failToBrowser;
-      audio.onended = () => {
-        audio.onended = null;
-        audio.onerror = null;
-        if (ttsRun !== run) return;
-        if (i + 1 >= run.parts.length) {
-          finishSpeech(run);
-          return;
-        }
-        /* 문장 사이에 아주 짧게 쉰다 */
-        run.timer = window.setTimeout(() => {
-          run.timer = null;
-          playPart(i + 1);
-        }, 130);
-      };
-      audio.addEventListener(
-        'playing',
-        () => {
-          if (ttsRun !== run) return;
-          notifySpeechStart(run);
-          if (state !== 'speaking') setState('speaking');
-          /* setState('speaking')이 입 타임라인을 새로 만들므로 오디오 연결을 다시 잡아 준다 */
-          mouthSpeechText = part;
-          mouthQueueSource = '';
-          mouthAudio = audio;
-          mouthAudioPending = false;
-          if (index === 0) {
-            markLatency('첫 소리');
-            reportLatency();
-          }
-          /* 묻는 말이면 고개를 살짝 기울여 말끝을 더한다 */
-          if (gestureForPart(part) === 'tilt') playGesture('tilt');
-        },
-        { once: true },
-      );
-
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(failToBrowser);
-      }
-    };
-
-    /* 종료 이벤트를 놓쳤을 때를 대비한 안전장치 */
-    run.guard = window.setTimeout(() => finishSpeech(run), neuralGuardMs(text));
-    playPart(0);
-  }
+    },
+    onMouthNeuralPlaying: (part, audio) => {
+      mouthSpeechText = part;
+      mouthQueueSource = '';
+      mouthAudio = audio;
+      mouthAudioPending = false;
+    },
+    onMouthFallbackText: (text) => {
+      mouthSpeechText = text;
+      mouthQueueSource = '';
+    },
+    onMouthClearAudio: () => {
+      mouthAudio = null;
+      mouthAudioPending = false;
+    },
+    onMouthBoundary: (charIndex) => syncMouthToChar(charIndex),
+    onFirstSound: () => {
+      markLatency('첫 소리');
+      reportLatency();
+    },
+    onGesture: (kind) => playGesture(kind),
+  });
 
   function speak(text, token, onDone, options) {
-    const notify = typeof onDone === 'function' ? onDone : null;
-    const settings = options || {};
-    const wasSpeaking = ttsRun !== null;
-    /* 앱이 말하는 동안(TTS 재생 중)에는 음성 인식을 끈다 — 자기 목소리를 손님 말로 받아쓰지 않게 */
-    echoGuard.clear();
-    echoGuard.resetGuard();
-    if (activeRecognition) abortActiveRecognition();
-    cancelSpeech();
-    if (!callActive || token !== callToken) {
-      if (notify) notify();
-      return;
-    }
+    ttsPlayer.speak(text, token, onDone, options);
+  }
 
-    const spoken = speakableText(text);
-    const parts = splitSentences(spoken);
-    if (muted || !spoken || !parts.length) {
-      /* 소리가 안 나는 경우에도 자막·표정은 바로 보여 준다 */
-      if (typeof settings.onStart === 'function') {
-        try {
-          settings.onStart();
-        } catch (error) {
-          /* 자막 쪽 오류로 통화를 막지 않는다 */
-        }
-      }
-      setState('idle');
-      if (notify) notify();
-      echoGuard.armAfterSpeech();
-      echoGuard.scheduleAfterSpeech();
-      return;
-    }
-
-    const run = {
-      token,
-      parts,
-      index: 0,
-      timer: null,
-      guard: null,
-      current: null,
-      controller: null,
-      audio: null,
-      audios: [],
-      audioUrl: null,
-      onDone: notify,
-      doneNotified: false,
-      onStart: typeof settings.onStart === 'function' ? settings.onStart : null,
-      started: false,
-      greeting: Boolean(settings.greeting),
-    };
-    ttsRun = run;
-    /* 여기서는 '말하는 중'으로 바꾸지 않는다. 소리가 정말 시작될 때('playing'·onstart) 바꾼다 */
-    if (state !== 'speaking' && state !== 'thinking') setState('thinking');
-
-    const start = () => {
-      if (ttsRun !== run) return;
-      if (CONFIG.NEURAL_TTS_URL) speakNeural(run, spoken);
-      else if (ttsSupported) speakNextPart(run);
-      else {
-        notifySpeechStart(run);
-        finishSpeech(run);
-      }
-    };
-
-    if (wasSpeaking) {
-      /* 말을 끊은 직후 Chrome이 곧바로 다음 발화를 흘려보내는 경우가 있어 아주 짧게 쉰다 */
-      run.timer = window.setTimeout(() => {
-        run.timer = null;
-        start();
-      }, 60);
-      return;
-    }
-    start();
+  function cancelSpeech() {
+    ttsPlayer.cancelSpeech();
   }
 
   /* ───────────── 8-1. 방울 소리와 신내림 연출 ───────────── */
@@ -2840,7 +2607,7 @@
       greetingPending = false;
       abortActiveRequest();
       clearNeuralPrefetch();
-    } else if (state === 'thinking' && !ttsRun) {
+    } else if (state === 'thinking' && !ttsPlayer.isActive()) {
       /* 답을 만드는 중이면 그 요청을 버리고 다시 듣는다 */
       abortActiveRequest();
       setState('idle');
@@ -2855,20 +2622,20 @@
     if (state === 'listening' || activeRecognition) return;
     const fromUser = options && options.fromUser === true;
     /* 앱이 말하는 동안(TTS 재생 중)과 말이 끝난 뒤 0.5초는 듣지 않는다. 손님이 마이크를 누른 경우만 예외 */
-    if (echoGuard.blocks({ ttsActive: Boolean(ttsRun) || state === 'speaking', fromUser })) return;
+    if (echoGuard.blocks({ ttsActive: ttsPlayer.isActive() || state === 'speaking', fromUser })) return;
     echoGuard.clear();
     /* 인사 이어말을 기다리는 중이면 손님이 먼저 말해도 된다: 이어말 요청을 버리고 듣는다 */
     if (greetingPending) {
       greetingPending = false;
       abortActiveRequest();
       clearNeuralPrefetch();
-    } else if (state === 'thinking' && !ttsRun) {
+    } else if (state === 'thinking' && !ttsPlayer.isActive()) {
       /* 아직 답을 만드는 중이면 막는다. 소리만 받아 오는 중(ttsRun 있음)이면 손님이 말을 끊어도 된다 */
       return;
     }
 
     /* 손님이 마이크를 누르면 TTS를 먼저 멈추고 인식을 시작한다(남은 echo guard도 무시) */
-    if (state === 'speaking' || ttsRun) cancelSpeech();
+    if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();
     if (fromUser) echoGuard.resetGuard();
     clearTransientHint();
 
@@ -2903,7 +2670,7 @@
     recognition.onresult = (event) => {
       if (recognition !== activeRecognition) return;
       /* 앱이 말하는 중이거나 echo guard 시간이면 앱 목소리를 손님 말로 받아쓰지 않는다 */
-      if (echoGuard.blocks({ ttsActive: Boolean(ttsRun) })) return;
+      if (echoGuard.blocks({ ttsActive: ttsPlayer.isActive() })) return;
 
       const collected = collectRecognitionResults(event.results);
       sttTranscript = collected.transcript;
@@ -2998,7 +2765,7 @@
     const text = textInput.value.replace(/\s+/g, ' ').trim();
     if (!text) return;
 
-    if (state === 'speaking' || ttsRun) cancelSpeech();
+    if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();
 
     textInput.value = '';
     syncComposeState();
@@ -4339,7 +4106,7 @@
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (id) => window.clearTimeout(id),
     canSchedule: () => callActive && activeCharacterId === 'jakmyeong' && sttSupported,
-    canListen: () => callActive && !ttsRun && !activeRecognition && state === 'idle',
+    canListen: () => callActive && !ttsPlayer.isActive() && !activeRecognition && state === 'idle',
     onAutoListen: () => beginListening({ auto: true }),
   });
   const HUMAN_BABY_RE = /(아기|신생아|딸|아들|여아|남아|출생|사람|본명|개명|학생|아이)/;
@@ -4838,7 +4605,7 @@
       btn.addEventListener('click', () => {
         if (!callActive) return;
         if (cfg.action === 'preview') {
-          if (state === 'speaking' || ttsRun) cancelSpeech();
+          if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();
           previewPetName(cfg.name);
           return;
         }
@@ -4847,7 +4614,7 @@
           return;
         }
         hideQuickReplies();
-        if (state === 'speaking' || ttsRun) cancelSpeech();
+        if (state === 'speaking' || ttsPlayer.isActive()) cancelSpeech();
         startUserTurn(cfg.text || cfg.label);
       });
       quickRepliesEl.appendChild(btn);
@@ -6952,7 +6719,7 @@
       if (muted) {
         cancelSpeech();
         /* 소리를 받아 오는 중에 껐으면 '신령님을 부르는 중'에 머물지 않게 */
-        if (state === 'thinking' && !ttsRun && !greetingPending) setState('idle');
+        if (state === 'thinking' && !ttsPlayer.isActive() && !greetingPending) setState('idle');
       }
     });
 
