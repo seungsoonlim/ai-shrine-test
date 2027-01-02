@@ -288,6 +288,13 @@ npm test       # naming/test-*.js 전체
 - app의 `setGwanStatus`·`stopGwanCamera`·`closeGwanSheet`·`openGwanSheet`·`takeGwanShot` 구현과 `gwanStream` 변수를 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 6025→5969줄, 기준선 5969. 테스트 `naming/test-gwan-sheet.js` 추가(`npm test`에 포함).
 
+## 서른 번째 추출(완료 — 화면: 손님 정보 입력 칸)
+
+- `modules/ui/profile-form.js` — `createProfileForm({ els, host })`의 `populate()/syncLeapField()/syncTimeUnknown()/syncBirthFields()/syncBirthDays()/save()/apply()`.
+  년·월·일·시·분 목록 채우기, 음력 윤달 칸 표시, 시간 모름 잠금, 월별 일수(음력 29/30일), 프로필 저장·불러오기.
+- app의 `pad2`·`hasLeapMonth`·`lunarMonthDayCount`·`birthDayCount`·`syncLeapField`·`syncTimeUnknown`·`syncBirthFields`·`syncBirthDays`·`populateBirthSelects`·`saveProfile`·`applyStoredProfile` 구현을 지우고 이 모듈 래퍼로 바꿨다(음력 달력·저장소는 host로 주입).
+  `app.js` 5969→5889줄, 기준선 5889. 테스트 `naming/test-profile-form.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

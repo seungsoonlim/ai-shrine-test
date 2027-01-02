@@ -2765,160 +2765,80 @@
     }
   }
 
-  function pad2(value) {
-    return String(value).padStart(2, '0');
-  }
+  /* 손님 정보 입력 칸은 modules/ui/profile-form.js에서 온다(MODULARITY.md) */
+  const { createProfileForm } = globalThis.AIShrineProfileForm;
+  const profileFormUi = createProfileForm({
+    els: {
+      yearSelect: birthYearSelect,
+      monthSelect: birthMonthSelect,
+      daySelect: birthDaySelect,
+      hourSelect: birthHourSelect,
+      minuteSelect: birthMinuteSelect,
+      calendarSelect: birthCalendarSelect,
+      leapField: birthLeapField,
+      leapSelect: birthLeapSelect,
+      timeUnknown: birthTimeUnknown,
+      nameInput: profileNameInput,
+      genderSelect: birthGenderSelect,
+    },
+    host: {
+      getProfile: () => readStoredProfile(),
+      setProfile: (profile) => {
+        try {
+          window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+        } catch (error) {
+          /* 저장이 막혔으면 이번 통화에만 쓰인다 */
+        }
+      },
+      /* 음력 해·달에 윤달이 있는지. 달력 라이브러리가 아직 없으면 false */
+      hasLeapMonth: (year, month) => {
+        if (!lunarCalendar || !year || !month) return false;
+        try {
+          return new lunarCalendar().setLunarDate(year, month, 1, true) === true;
+        } catch (error) {
+          return false;
+        }
+      },
+      /* 음력 한 달은 29일 아니면 30일이다. 30일이 없으면 29일까지 연다 */
+      lunarMonthDayCount: (year, month, leap) => {
+        if (!lunarCalendar || !year || !month) return 30;
+        try {
+          return new lunarCalendar().setLunarDate(year, month, 30, leap) ? 30 : 29;
+        } catch (error) {
+          return 30;
+        }
+      },
+      getNowYear: () => new Date().getFullYear(),
+      onChanged: () => renderProfileViews(),
+    },
+  });
 
-  /* 음력 해·달에 윤달이 있는지. 달력 라이브러리가 아직 없으면 false */
-  function hasLeapMonth(year, month) {
-    if (!lunarCalendar || !year || !month) return false;
-    try {
-      return new lunarCalendar().setLunarDate(year, month, 1, true) === true;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  /* 음력 한 달은 29일 아니면 30일이다. 30일이 없으면 29일까지 연다 */
-  function lunarMonthDayCount(year, month, leap) {
-    if (!lunarCalendar || !year || !month) return 30;
-    try {
-      return new lunarCalendar().setLunarDate(year, month, 30, leap) ? 30 : 29;
-    } catch (error) {
-      return 30;
-    }
-  }
-
-  /* 달마다 있는 날 수만큼만 '일'을 연다. 음력은 그 달의 윤달 여부까지 따진다 */
-  function birthDayCount(year, month) {
-    const isLunar = birthCalendarSelect && birthCalendarSelect.value === '음력';
-    if (isLunar) {
-      if (!month) return 30;
-      const leap = birthLeapSelect ? birthLeapSelect.value === 'true' : false;
-      return lunarMonthDayCount(year, month, leap);
-    }
-    if (!month || !year) return 31;
-    return new Date(year, month, 0).getDate();
-  }
-
-  /* 음력 + 그 해·달에 윤달이 있을 때만 '평달/윤달' 칸을 보여 준다. 아니면 숨기고 평달로 둔다 */
-  function syncLeapField() {
-    if (!birthLeapField || !birthLeapSelect) return;
-    const isLunar = birthCalendarSelect && birthCalendarSelect.value === '음력';
-    const year = birthYearSelect ? Number(birthYearSelect.value) || 0 : 0;
-    const month = birthMonthSelect ? Number(birthMonthSelect.value) || 0 : 0;
-    const show = isLunar && hasLeapMonth(year, month);
-    birthLeapField.hidden = !show;
-    if (!show) birthLeapSelect.value = 'false';
-  }
-
-  /* "시간 모름"을 체크하면 시·분을 비우고 잠근다 */
-  function syncTimeUnknown() {
-    if (!birthTimeUnknown) return;
-    const unknown = birthTimeUnknown.checked;
-    [birthHourSelect, birthMinuteSelect].forEach((el) => {
-      if (!el) return;
-      el.disabled = unknown;
-      if (unknown) el.value = '';
-    });
-  }
-
-  /* 윤달 칸을 먼저 맞춘 다음 '일' 목록을 다시 채운다 */
-  function syncBirthFields(keepValue) {
-    syncLeapField();
-    syncBirthDays(keepValue);
-  }
-
-  function syncBirthDays(keepValue) {
-    if (!birthDaySelect) return;
-    const year = birthYearSelect ? Number(birthYearSelect.value) || 0 : 0;
-    const month = birthMonthSelect ? Number(birthMonthSelect.value) || 0 : 0;
-    const max = birthDayCount(year, month);
-    const current = keepValue !== undefined ? Number(keepValue) || 0 : Number(birthDaySelect.value) || 0;
-    if (birthDaySelect.options.length === max + 1) {
-      if (current > max || current < 0) birthDaySelect.value = '';
-      return;
-    }
-    const html = ['<option value="">일</option>'];
-    for (let d = 1; d <= max; d += 1) html.push(`<option value="${d}">${d}일</option>`);
-    birthDaySelect.innerHTML = html.join('');
-    birthDaySelect.value = current && current <= max ? String(current) : '';
-  }
-
-  /* 년(올해~1940)·월·일 목록을 채운다. 브라우저 달력처럼 한 달씩 넘기지 않게 한다 */
   function populateBirthSelects() {
-    const nowYear = new Date().getFullYear();
-    if (birthYearSelect && birthYearSelect.options.length <= 1) {
-      const years = ['<option value="">년</option>'];
-      for (let y = nowYear; y >= 1940; y -= 1) years.push(`<option value="${y}">${y}년</option>`);
-      birthYearSelect.innerHTML = years.join('');
-    }
-    if (birthMonthSelect && birthMonthSelect.options.length <= 1) {
-      const months = ['<option value="">월</option>'];
-      for (let m = 1; m <= 12; m += 1) months.push(`<option value="${m}">${m}월</option>`);
-      birthMonthSelect.innerHTML = months.join('');
-    }
-    /* 시각은 오전·오후 없이 24시간 그대로 고른다: 00~23시, 00~59분 */
-    if (birthHourSelect && birthHourSelect.options.length <= 1) {
-      const hours = ['<option value="">시</option>'];
-      for (let h = 0; h <= 23; h += 1) hours.push(`<option value="${h}">${pad2(h)}시</option>`);
-      birthHourSelect.innerHTML = hours.join('');
-    }
-    if (birthMinuteSelect && birthMinuteSelect.options.length <= 1) {
-      const minutes = ['<option value="">분</option>'];
-      for (let m = 0; m <= 59; m += 1) minutes.push(`<option value="${m}">${pad2(m)}분</option>`);
-      birthMinuteSelect.innerHTML = minutes.join('');
-    }
-    syncBirthFields();
+    profileFormUi.populate();
   }
 
   function saveProfile() {
-    const year = birthYearSelect ? birthYearSelect.value : '';
-    const month = birthMonthSelect ? birthMonthSelect.value : '';
-    const day = birthDaySelect ? birthDaySelect.value : '';
-    const hour = birthHourSelect ? birthHourSelect.value : '';
-    const minute = birthMinuteSelect ? birthMinuteSelect.value : '';
-    const calendar = birthCalendarSelect ? birthCalendarSelect.value : '양력';
-    const name = profileNameInput ? profileNameInput.value.trim().slice(0, 6) : '';
-    const timeUnknown = Boolean(birthTimeUnknown && birthTimeUnknown.checked);
-    const profile = {
-      name,
-      date: year && month && day ? `${year}-${pad2(month)}-${pad2(day)}` : '',
-      calendar,
-      leap: calendar === '음력' && birthLeapSelect ? birthLeapSelect.value === 'true' : false,
-      time: !timeUnknown && hour !== '' && minute !== '' ? `${pad2(hour)}:${pad2(minute)}` : '',
-      timeUnknown,
-      gender: birthGenderSelect ? birthGenderSelect.value : '',
-    };
-    try {
-      window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-    } catch (error) {
-      /* 저장이 막혔으면 이번 통화에만 쓰인다 */
-    }
-    renderProfileViews();
+    profileFormUi.save();
   }
 
   function applyStoredProfile() {
-    const profile = readStoredProfile();
-    const parts = String(profile.date || '').split('-').map(Number);
-    if (profileNameInput) profileNameInput.value = typeof profile.name === 'string' ? profile.name.slice(0, 6) : '';
-    if (birthCalendarSelect) birthCalendarSelect.value = profile.calendar === '음력' ? '음력' : '양력';
-    if (birthYearSelect) birthYearSelect.value = parts[0] ? String(parts[0]) : '';
-    if (birthMonthSelect) birthMonthSelect.value = parts[1] ? String(parts[1]) : '';
-    syncLeapField();
-    if (birthLeapSelect && !birthLeapField.hidden && profile.leap === true) birthLeapSelect.value = 'true';
-    syncBirthDays(parts[2] || 0);
-    if (birthDaySelect) birthDaySelect.value = parts[2] ? String(parts[2]) : '';
-    const timeParts = String(profile.time || '').split(':').map(Number);
-    const hasTime = Boolean(profile.time) && timeParts.length === 2 && Number.isFinite(timeParts[0]) && Number.isFinite(timeParts[1]);
-    if (birthHourSelect) birthHourSelect.value = hasTime ? String(timeParts[0]) : '';
-    if (birthMinuteSelect) birthMinuteSelect.value = hasTime ? String(timeParts[1]) : '';
-    if (birthTimeUnknown) birthTimeUnknown.checked = profile.timeUnknown === true;
-    syncTimeUnknown();
-    if (birthGenderSelect) {
-      birthGenderSelect.value = profile.gender === 'male' || profile.gender === 'female' ? profile.gender : '';
-    }
-    renderProfileViews();
+    profileFormUi.apply();
+  }
+
+  function syncLeapField() {
+    profileFormUi.syncLeapField();
+  }
+
+  function syncTimeUnknown() {
+    profileFormUi.syncTimeUnknown();
+  }
+
+  function syncBirthFields(keepValue) {
+    profileFormUi.syncBirthFields(keepValue);
+  }
+
+  function syncBirthDays(keepValue) {
+    profileFormUi.syncBirthDays(keepValue);
   }
 
   /* 통화가 끝나면 손님이 넣어 둔 실명·한자를 브라우저 저장소와 대화록에서 지운다.
