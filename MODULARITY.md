@@ -348,6 +348,14 @@ npm test       # naming/test-*.js 전체
 - app의 `SURNAME_HANJA`·`SURNAME_PATTERN`·`SURNAME_CLAN`·`HANGUL_INITIALS`·`detectClanInText`·`normalizeJakmyeongSpeech`·`detectSurnameInText`·`surnameOptions`·`initialConsonantOf`·`soundElementOf`·`MEANING_HINTS`·`PURE_NAME_RE` 정의를 지우고 이 모듈에서 꺼내 쓰도록 바꿨다.
   `app.js` 5102→4966줄, 기준선 4966. 테스트 `naming/test-naming-text.js` 추가(`npm test`에 포함).
 
+## 서른여덟 번째 추출(완료 — 규칙: 위험 문구·감정 추정)
+
+- `modules/rules/safety.js` — `SAFETY_RULES`·`RISK_RULES`·`detectSafety(text)`(urgent/expert/null)·`riskNoteFor(text)`(주제별 지시)·`riskIdsFor(text)`.
+- `modules/rules/emotion.js` — `EMOTIONS`·`EMOTION_RULES`·`deriveEmotion(text, safety)`(점수 추정)와
+  `createEmotionController({ host }).apply(next, force)`(최소 점수·12초 유지·두 배 넘게 강하면 즉시 변경·표정 바꿀 때 몸짓 한 번).
+- app의 `EMOTIONS`·`EMOTION_RULES`·`SAFETY_RULES`·`RISK_RULES`·`detectSafety`·`riskNoteFor`·`riskIdsFor`·`EMOTION_HOLD_MS`·`EMOTION_MIN_SCORE`·`emotionHold`·`deriveEmotion`·`applyEmotion` 구현을 지우고 이 모듈로 바꿨다.
+  `app.js` 4966→4877줄, 기준선 4877. 테스트 `naming/test-emotion-safety.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

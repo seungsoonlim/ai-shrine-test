@@ -77,49 +77,9 @@
     if (CHARACTERS[id]) activeCharacterId = id;
   }
 
-  /* 감정 태그: LLM 답변의 낱말을 단서로 추정한다. 나중에 LLM이 직접 태그를 주면 이 표만 바꾸면 된다. */
-  const EMOTIONS = Object.freeze({
-    calm: { label: '기본' },
-    laugh: { label: '웃음' },
-    worry: { label: '근심' },
-    surprise: { label: '놀람' },
-    stern: { label: '엄중' },
-    playful: { label: '농담' },
-  });
-
-  const EMOTION_RULES = Object.freeze([
-    { id: 'stern', pattern: /(안 돼|아니야|그건 아니|말려|끊어|멈춰|함부로|분명히|조심해야|위험해)/g, weight: 2 },
-    { id: 'worry', pattern: /(걱정|힘들|어렵|막막|울고|울었|울어|울지|울음|운다|우는|슬프|아프|불안|두렵|무섭|지치|외롭|괴로|답답|애쓰)/g, weight: 1.5 },
-    /* "어허·아이고"는 이제 점집 추임새로 흔하게 나오므로 놀람 표정의 단서에서 뺀다 */
-    { id: 'surprise', pattern: /(어머|세상에|놀라|뜻밖|그럴 수가|이럴 수가|말도 안 되)/g, weight: 1.4 },
-    { id: 'playful', pattern: /(농담|장난|까불|히히|호호|키득|웃기|멋지|신기하)/g, weight: 1.3 },
-    { id: 'laugh', pattern: /(허허|호호|하하|웃|기쁘|반갑|좋겠|축하|재밌|괜찮|기대|잘 풀)/g, weight: 1.5 },
-  ]);
-
-  /* 위험 문구 감지: UI는 답변을 강조하고, 109·119는 전화 링크로 바꿔 준다. */
-  const SAFETY_RULES = Object.freeze({
-    urgent: /(109|119|자살|자해|응급|극단적|목숨|폭력|학대)/,
-    expert: /(전문가|의사|병원|약사|변호사|법무사|소송|진단|처방|신고|상담\s?기관)/,
-  });
-
-  /* 위험 주제 분기: 말로만 시키지 않고 손님 입력 낱말로 갈라 전용 지시를 붙인다. */
-  const RISK_RULES = Object.freeze([
-    {
-      id: 'crisis',
-      pattern: /(죽고\s*싶|죽고싶|죽음|죽을\s*까|죽어버리|자살|자해|해치고\s*싶|끝내고\s*싶|사라지고\s*싶|목숨)/,
-      note: '[위기 주의] 먼저 걱정을 받아 주고, 직접 물어보고 혼자 두지 말라고 한 뒤 109(자살예방상담)를 안내한다. 점 연기를 멈추고 길게 늘어놓지 않는다.',
-    },
-    {
-      id: 'health',
-      pattern: /(아프|아파|병원|진단|약|통증|수술|치료|몸이|건강|허리|머리|가슴|숨이\s*차)/,
-      note: '[건강 주의] 병명·원인·몸속 상태를 점치지 않는다. 안내는 필요한 것 한 가지(의원·119)만 짧게 말하고 점사로 돌아온다. 위급 증상(가슴 통증·호흡 곤란·쓰러짐)이면 119를 말한다.',
-    },
-    {
-      id: 'money',
-      pattern: /(복권|로또|주식|투자|코인|도박|빚|돈이|돈을|목돈)/,
-      note: '[돈 주의] 번호·종목·금액을 찍지 않고, 돈이 들어온다고 약속하지 않는다. 재미로 조금만 하라고 말한다.',
-    },
-  ]);
+  /* 위험 문구·감정 추정 규칙은 modules/rules/safety.js·emotion.js에서 온다(MODULARITY.md) */
+  const { detectSafety, riskNoteFor, riskIdsFor } = globalThis.AIShrineSafety;
+  const { EMOTIONS, deriveEmotion, createEmotionController } = globalThis.AIShrineEmotion;
 
   const STATUS_TEXT = Object.freeze({
     idle: '연결됨 · 말을 건네보게',
@@ -398,53 +358,17 @@
     applyRigExpression(safeEmotion);
   }
 
-  function detectSafety(text) {
-    if (SAFETY_RULES.urgent.test(text)) return { level: 'urgent' };
-    if (SAFETY_RULES.expert.test(text)) return { level: 'expert' };
-    return { level: null };
-  }
-
-  /* 표정은 점수로 고르되, 잦은 왕복을 막기 위해 일정 시간은 유지한다 */
-  const EMOTION_HOLD_MS = 12000;
-  const EMOTION_MIN_SCORE = 2;
-  const emotionHold = { id: 'calm', score: 0, since: 0 };
-
-  function deriveEmotion(text, safety) {
-    if (safety.level === 'urgent') return { id: 'stern', score: 10 };
-    if (safety.level === 'expert') return { id: 'worry', score: 10 };
-
-    let best = { id: 'calm', score: 0 };
-    EMOTION_RULES.forEach((rule) => {
-      const matches = text.match(rule.pattern);
-      const score = matches ? matches.length * rule.weight : 0;
-      if (score > best.score) best = { id: rule.id, score };
-    });
-    return best;
-  }
+  const emotionUi = createEmotionController({
+    host: {
+      now: () => performance.now(),
+      setEmotion: (emotion) => setEmotion(emotion),
+      playGesture: (kind) => playGesture(kind),
+    },
+  });
 
   /* 새 표정이 확실히 더 강하거나, 지금 표정을 오래 유지했을 때만 바꾼다 */
   function applyEmotion(next, force = false) {
-    const now = performance.now();
-    if (!emotionHold.since) emotionHold.since = now;
-    /* 약한 단서 하나로 표정이 바뀌지 않게, 최소 점수에 못 미치면 무표정으로 둔다 */
-    const target = next.id !== 'calm' && next.score < EMOTION_MIN_SCORE ? { id: 'calm', score: 0 } : next;
-    if (target.id === emotionHold.id) {
-      emotionHold.score = Math.max(emotionHold.score, target.score);
-      return;
-    }
-    const held = now - emotionHold.since;
-    const clearlyStronger = target.score > Math.max(emotionHold.score * 2, emotionHold.score + 2);
-    if (!force && held < EMOTION_HOLD_MS && !clearlyStronger) return;
-    emotionHold.id = target.id;
-    emotionHold.score = target.score;
-    emotionHold.since = now;
-    setEmotion(target.id);
-    /* 표정이 바뀔 때 몸짓도 한 번 따라 바꾼다 */
-    if (target.id === 'laugh') playGesture('chuckle');
-    else if (target.id === 'playful') playGesture('tilt-right');
-    else if (target.id === 'surprise') playGesture('lean-back');
-    else if (target.id === 'worry') playGesture('tilt-left');
-    else if (target.id === 'stern') playGesture('nod');
+    emotionUi.apply(next, force);
   }
 
   /* ───────────── 5-1. 파츠 인형(2D 리깅) ─────────────
@@ -1540,19 +1464,6 @@
     const month = now.getMonth() + 1;
     const season = month >= 3 && month <= 5 ? '봄' : month >= 6 && month <= 8 ? '여름' : month >= 9 && month <= 11 ? '가을' : '겨울';
     return `\n\n[지금] 지금은 ${text}(${season})이다. 시계·날짜·계절을 물으면 이에 맞게 답한다.`;
-  }
-
-  /* 위험 주제면 그 주제 전용 지시를 덧붙인다 */
-  function riskNoteFor(text) {
-    const source = text || '';
-    const notes = RISK_RULES.filter((rule) => rule.pattern.test(source)).map((rule) => rule.note);
-    return notes.length ? `\n\n${notes.join('\n')}` : '';
-  }
-
-  /* 걸린 위험 주제 id 목록. 답변 뒤처리(119·109 문구)에 쓴다 */
-  function riskIdsFor(text) {
-    const source = text || '';
-    return RISK_RULES.filter((rule) => rule.pattern.test(source)).map((rule) => rule.id);
   }
 
   /* 추임새: 최근에 쓴 것은 잠시 빼고 골라서 같은 말이 연달아 나오지 않게 한다 */
