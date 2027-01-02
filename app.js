@@ -1428,139 +1428,60 @@
 
   /* ───────────── 7. 자막 ───────────── */
 
+  /* 자막 표시(자막·'나'의 말·안내·오류·핫라인 링크)는 modules/ui/captions.js에서 온다(MODULARITY.md) */
+  const { createCaptions } = globalThis.AIShrineCaptions;
+  const captionsUi = createCaptions({
+    doc: document,
+    els: {
+      captions, captionSpeakerName, heard, heardLabel, heardText, resayBtn, subtitle,
+      captionError, errorText, retryBtn, safetyNote, safetyText,
+    },
+    copy: COPY,
+    sttSupported,
+  });
+
   /* 자막이 잘렸는지 살펴 아래 흐림 표시를 켜고 끈다 */
   function syncCaptionsOverflow() {
-    const overflowing = captions.scrollHeight > captions.clientHeight + 2;
-    captions.classList.toggle('is-overflow', overflowing);
-    captions.classList.toggle('at-end', captions.scrollTop + captions.clientHeight >= captions.scrollHeight - 4);
+    captionsUi.syncOverflow();
   }
 
   function scrollCaptionsTop() {
-    captions.scrollTop = 0;
-    syncCaptionsOverflow();
+    captionsUi.scrollTop();
   }
 
   function setHeard(text, mode = 'user') {
-    if (!text) {
-      heard.hidden = true;
-      resayBtn.hidden = true;
-      return;
-    }
-    heard.hidden = false;
-    heard.classList.toggle('is-live', mode === 'live');
-    heardLabel.textContent = mode === 'live' ? COPY.heardLive : COPY.heardMe;
-    heardText.textContent = text;
-    /* 인식된 '나'의 말일 때만 "다시 말하기"를 보여 준다(듣는 중에는 보이지 않는다) */
-    resayBtn.hidden = !sttSupported || mode === 'live';
+    captionsUi.setHeard(text, mode);
   }
 
   function renderPlainSubtitle(text) {
-    captionError.hidden = true;
-    safetyNote.hidden = true;
-    captions.classList.remove('is-interim', 'is-thinking', 'is-safety');
-    subtitle.hidden = false;
-    subtitle.textContent = text;
-    scrollCaptionsTop();
-  }
-
-  function renderAnswerText(text) {
-    const hotlinePattern = /(109|119)/g;
-    const fragment = document.createDocumentFragment();
-    let cursor = 0;
-    let match = hotlinePattern.exec(text);
-
-    while (match !== null) {
-      if (match.index > cursor) {
-        fragment.appendChild(document.createTextNode(text.slice(cursor, match.index)));
-      }
-      const number = match[1];
-      const link = document.createElement('a');
-      link.className = 'hotline-link';
-      link.href = `tel:${number}`;
-      link.textContent = number;
-      link.setAttribute('aria-label', number === '109' ? COPY.hotline109 : COPY.hotline119);
-      fragment.appendChild(link);
-      cursor = match.index + number.length;
-      match = hotlinePattern.exec(text);
-    }
-
-    if (cursor < text.length) {
-      fragment.appendChild(document.createTextNode(text.slice(cursor)));
-    }
-    subtitle.replaceChildren(fragment);
-  }
-
-  /* 점괘 자막이 처음 나타날 때 아주 짧게 떠오르게 한다 (같은 클래스로 애니메이션을 다시 튼다) */
-  function replaySubtitleReveal() {
-    subtitle.classList.remove('is-revealing');
-    void subtitle.offsetWidth;
-    subtitle.classList.add('is-revealing');
+    captionsUi.renderPlain(text);
   }
 
   function renderAnswer(answer, safety) {
-    /* 신내림은 점괘가 도착하는 순간 멈춘다. 흔들림이 끝나고 자막이 떠오르면 자연스럽게 이어진다.
-       방울 소리는 턴마다 신령님을 부를 때 한 번만 울린다(답 도착 때 또 울리면 두 번 울려 들린다) */
+    /* 신내림은 점괘가 도착하는 순간 멈춘다. 흔들림이 끝나고 자막이 떠오르면 자연스럽게 이어진다. */
     endPossession();
-
-    captionError.hidden = true;
-    subtitle.hidden = false;
-    captions.classList.remove('is-interim', 'is-thinking');
-    captions.classList.toggle('is-safety', Boolean(safety.level));
-
-    if (safety.level) {
-      safetyText.textContent = safety.level === 'urgent' ? COPY.safetyUrgent : COPY.safetyExpert;
-      safetyNote.hidden = false;
-    } else {
-      safetyNote.hidden = true;
-    }
-
-    renderAnswerText(answer);
-    replaySubtitleReveal();
-    scrollCaptionsTop();
+    captionsUi.renderAnswer(answer, safety);
   }
 
   function beginTurn(text) {
     lastUserText = text;
-    captionError.hidden = true;
-    subtitle.hidden = false;
-    captions.classList.remove('is-interim', 'is-safety');
-    captions.classList.add('is-thinking');
-    safetyNote.hidden = true;
-    captionSpeakerName.textContent = getActiveCharacter().name;
-    setHeard(text, 'user');
-    scrollCaptionsTop();
+    captionsUi.beginTurn(text, getActiveCharacter().name);
   }
 
   function restoreCaptionAfterInterim() {
-    captions.classList.remove('is-interim', 'is-thinking');
-    captionSpeakerName.textContent = getActiveCharacter().name;
-    if (lastUserText) {
-      setHeard(lastUserText, 'user');
-    } else {
-      heard.hidden = true;
-    }
-    syncCaptionsOverflow();
+    captionsUi.restoreInterim(getActiveCharacter().name, lastUserText);
   }
 
   function showError(message, forText) {
     failedText = forText || null;
-    captions.classList.remove('is-interim', 'is-thinking', 'is-safety');
-    captionSpeakerName.textContent = getActiveCharacter().name;
-    if (forText) setHeard(forText, 'user');
-    safetyNote.hidden = true;
-    subtitle.hidden = true;
-    errorText.textContent = message;
-    retryBtn.hidden = !forText;
-    captionError.hidden = false;
-    scrollCaptionsTop();
+    captionsUi.showError(message, forText, getActiveCharacter().name);
     setState('idle');
     if (echoGuard) echoGuard.clear();
     reportLatency('실패');
   }
 
   function hideErrorBox() {
-    captionError.hidden = true;
-    subtitle.hidden = false;
+    captionsUi.hideError();
   }
 
   /* ───────────── 8. 음성 합성 (TTS) ───────────── */

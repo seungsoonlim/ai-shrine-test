@@ -189,6 +189,14 @@ npm test       # naming/test-*.js 전체
 - app의 `showQuickReplies`·`hideQuickReplies` 구현을 지우고 이 컨트롤러의 래퍼로 바꿨다. `app.js` 6641→6625줄, 기준선 6625.
   테스트 `naming/test-quick-replies.js` 추가(`npm test`에 포함).
 
+## 열여섯 번째 추출(완료 — 화면: 자막)
+
+- `modules/ui/captions.js` — `createCaptions({ doc, els, copy, sttSupported })`:
+  `renderPlain`·`renderAnswerText`(109/119 전화 링크)·`renderAnswer`(안전 안내·떠오름)·`beginTurn`·`restoreInterim`·`showError`·`hideError`·`setHeard`·`syncOverflow`·`scrollTop`.
+- app의 자막 함수 구현(`renderPlainSubtitle`·`renderAnswerText`·`replaySubtitleReveal`·`renderAnswer`·`beginTurn`·`restoreCaptionAfterInterim`·
+  `showError`·`hideErrorBox`·`setHeard`·`syncCaptionsOverflow`·`scrollCaptionsTop`)을 이 모듈 호출 래퍼로 바꿨다.
+  `app.js` 6625→6546줄, 기준선 6546. 테스트 `naming/test-captions.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
