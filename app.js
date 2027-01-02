@@ -4354,34 +4354,28 @@
     };
   }
 
+  /* 이름 카드 시트 열기·이름 선택 칩은 modules/ui/name-card-sheet.js에서 온다(MODULARITY.md) */
+  const { createNameCardSheet } = globalThis.AIShrineNameCardSheet;
+  const nameCardUi = createNameCardSheet({
+    doc: document,
+    els: { sheet: nameCardSheet, picks: nameCardPicks },
+    getCards: () => (lastPetCard && lastPetCard.cards) || null,
+    resetIndex: () => { currentCardIndex = 0; },
+    getIndex: () => currentCardIndex,
+    setIndex: (i) => { currentCardIndex = i; },
+    onRenderCard: () => { renderNameCard().catch(() => {}); },
+  });
+
   function closeNameCardSheet() {
-    if (nameCardSheet) nameCardSheet.hidden = true;
+    nameCardUi.hide();
   }
 
   function openNameCardSheet() {
-    if (!nameCardSheet || !lastPetCard || !lastPetCard.cards.length) return;
-    currentCardIndex = 0;
-    nameCardSheet.hidden = false;
-    renderNameCardPicks();
-    renderNameCard().catch(() => {});
+    nameCardUi.show();
   }
 
   function renderNameCardPicks() {
-    if (!nameCardPicks) return;
-    nameCardPicks.replaceChildren();
-    lastPetCard.cards.forEach((card, index) => {
-      const btn = makeEl('button', 'name-card-pick', card.name);
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(index === currentCardIndex));
-      btn.addEventListener('click', () => {
-        currentCardIndex = index;
-        Array.from(nameCardPicks.querySelectorAll('.name-card-pick')).forEach((b, i) => {
-          b.setAttribute('aria-pressed', String(i === currentCardIndex));
-        });
-        renderNameCard().catch(() => {});
-      });
-      nameCardPicks.appendChild(btn);
-    });
+    nameCardUi.renderPicks();
   }
 
   function canvasRoundRect(ctx, x, y, w, h, r) {

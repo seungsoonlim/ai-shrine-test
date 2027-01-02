@@ -204,6 +204,13 @@ npm test       # naming/test-*.js 전체
 - app의 `renderJakmyeongPetColors`·`updateJakmyeongPetTraits` 구현을 지우고 이 컨트롤러 래퍼로 바꿨다.
   `app.js` 6546→6521줄, 기준선 6521. 테스트 `naming/test-pet-color-picker.js` 추가(`npm test`에 포함).
 
+## 열여덟 번째 추출(완료 — 화면: 이름 카드 시트 열기·선택 칩)
+
+- `modules/ui/name-card-sheet.js` — `createNameCardSheet({ doc, els, getCards, resetIndex, getIndex, setIndex, onRenderCard })`의 `show()`·`hide()`·`renderPicks()`.
+  카드가 있을 때만 시트를 열고 첫 카드로 돌린 뒤 칩을 그리며, 칩 클릭 시 선택 이동·`aria-pressed` 갱신·캔버스 다시 그리기 호출.
+- app의 `openNameCardSheet`·`closeNameCardSheet`·`renderNameCardPicks` 구현을 지우고 이 컨트롤러 래퍼로 바꿨다.
+  `app.js` 6521→6515줄, 기준선 6515. 테스트 `naming/test-name-card-sheet.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
