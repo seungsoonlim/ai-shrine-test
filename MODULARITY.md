@@ -103,10 +103,18 @@ npm test       # naming/test-*.js 전체
 - `naming/test-echo-guard.js`는 app 소스에서 함수를 뽑지 않고 이 모듈을 직접 `require`해 가짜 시계·타이머로 검사한다.
 - `index.html`은 `... → pet-session → echo-guard → app.js` 순서로 불러온다.
 
+## 다섯 번째 추출(완료 — 음성 글 다듬기)
+
+- `modules/speech/speech-text.js` — `speakableText(text, hanjaMap)`(119/109 읽기·한자 독음·마크다운/이모지 정리),
+  `splitSentences(text, longChars)`(짧은 토막 합치기·긴 문장 나누기), `pauseAfter(part, baseMs)`,
+  `fixSttText(text)`·`STT_FIXES`(받아쓰기 보정), `hanjaReadingForSpeech(block, map)`. 순수 함수라 Node 테스트가 직접 `require`한다.
+- app은 `speakableText`·`splitSentences`·`pauseAfter`·`fixSttText`를 얇게 감싸 `CONFIG` 값과 `namingDataCache.hanja`만 넘긴다.
+  `app.js` 7279→7199줄, 기준선 7199. 테스트 `naming/test-speech-text.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.
-2. 한 번에 **한 모듈**만 옮긴다(다음 후보: 음성 엔진 `speak`·`speakNeural`·`beginListening`을 주입식 어댑터로 `modules/speech/speech-engine.js`에 옮기고, 그다음 화면(DOM)을 `modules/ui/`로).
+2. 한 번에 **한 모듈**만 옮긴다(다음 후보: 음성 엔진을 `modules/speech/tts-player.js`(TTS 재생·취소·문장 넘기기)와 `modules/speech/stt-controller.js`(인식 시작·중지·무음 타이머)로 나눠 주입식 어댑터로 옮기고, 그다음 화면(DOM)을 `modules/ui/`로).
 3. `app.js`에는 호출부만 남기고, 옮긴 함수를 삭제한 뒤 `.modularity-baseline.json`을 새 줄 수로 내린다.
 4. 테스트를 모듈 직접 `require`로 바꾸고 `node --check`·`npm run lint`·`npm test`를 통과시킨다.
 5. `index.html` 버전(`app.js?v=`)·모듈 버전을 올려 배포하고 라이브에서 확인한다.
