@@ -393,6 +393,14 @@ npm test       # naming/test-*.js 전체
 - app의 `BLINK_MS`·`BREATHE_SEC`·`randomBetween`·`blinkTimer`·`blinkOffTimer`·`scheduleBlink`·`startBlinkLoop`·`randomizeBreathing` 구현을 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 4355→4332줄, 기준선 4332. 테스트 `naming/test-rig-idle.js` 추가(`npm test`에 포함).
 
+## 마흔네 번째 추출(완료 — 화면: 방울 영상·소리·신내림)
+
+- `modules/ui/bell-stage.js` — `BELL_SHOW_MS` 등 연출 상수와
+  `createBellStage({ host }).playBellVideo()/hideBellVideo()/onBellVideoPlaying()/ringBell()/beginPossession()/endPossession()/startBellSound()/stopBellSound()`.
+  방울 영상 재생·실패 시 소리 fallback·1.8초 늦음 fallback·영상 시작 기준 소리 예약, 신내림 흔들림 타이머·방울 소품.
+- app의 `playBellVideo`·`hideBellVideo`·`clearBellSoundFallback`·`scheduleBellSound`·`onBellVideoPlaying`·`stopBellSound`·`startBellSound`·`ringBell`·`endPossession`·`beginPossession` 구현과 `bellSound*`·`possessionTimer` 변수를 지우고 이 모듈 래퍼로 바꿨다.
+  `app.js` 4332→4235줄, 기준선 4235. 테스트 `naming/test-bell-stage.js` 추가(`npm test`에 포함).
+
 ## 리팩터링 절차
 
 1. 기능 변경과 리팩터링을 **다른 커밋**으로 나눈다.

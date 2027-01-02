@@ -330,7 +330,6 @@
   let composeOpen = false;
 
   let transientHintTimer = null;
-  let possessionTimer = null; // 신내림 연출이 끝나는 시각을 재는 타이머
 
   let sttController = null; // modules/speech/stt-controller.js — 음성 인식 수명주기(모듈 불러온 뒤 만든다)
   let micPressAt = 0;
@@ -394,55 +393,6 @@
 
   function prefersReducedMotion() {
     return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
-  }
-
-  /* ── 방울 영상: 프레임 위에 겹쳐 재생하고, 끝나면 서서히 감춘다.
-     소리는 영상이 실제로 재생 시작(playing)한 시점에서 흔들기 구간만큼 뒤에 울린다
-     (영상 로딩이 느리면 소리도 같이 늦어져 소리만 먼저 나지 않는다) ── */
-  function playBellVideo(kind = 'open', soundDelay = 0) {
-    if (prefersReducedMotion()) return false;
-    const activeClass = kind === 'trance' ? 'is-trance-video' : 'is-bell-video';
-    let playedAny = false;
-    bellSoundDelayPending = soundDelay;
-    bellVideos.filter((item) => item.kind === kind).forEach(({ el, video }) => {
-      try {
-        video.muted = true;
-        video.currentTime = 0;
-        const played = video.play();
-        if (played && typeof played.catch === 'function') {
-          played.catch(() => {
-            /* 영상이 끝내 안 나오면 소리만이라도 바로 울린다 */
-            clearBellSoundFallback();
-            startBellSound();
-          });
-        }
-        playedAny = true;
-      } catch (error) {
-        /* 영상이 안 나와도 방울 소리와 점사는 그대로 진행한다 */
-      }
-      el.classList.add(activeClass);
-    });
-    if (playedAny) {
-      /* 영상이 너무 늦게 뜨는 경우: 1.8초 안에 재생이 시작되지 않으면 소리만 먼저 울린다 */
-      clearBellSoundFallback();
-      bellSoundFallbackTimer = window.setTimeout(() => {
-        bellSoundFallbackTimer = null;
-        if (!bellSoundDone) startBellSound();
-      }, BELL_SOUND_FALLBACK_MS);
-    }
-    return playedAny;
-  }
-
-  function hideBellVideo() {
-    stopBellSound();
-    bellVideos.forEach(({ el, video }) => {
-      el.classList.remove('is-bell-video', 'is-trance-video');
-      try {
-        video.pause();
-      } catch (error) {
-        /* 이미 멈춘 영상은 그대로 둔다 */
-      }
-    });
   }
 
   function setPhotoState(name, value) {
@@ -871,104 +821,57 @@
   const BELL_SOUND_URL = 'assets/audio/bell-jingle.wav?v=2';
   const BELL_AUDIO = typeof Audio === 'function' ? new Audio(BELL_SOUND_URL) : null;
   if (BELL_AUDIO) BELL_AUDIO.preload = 'auto';
-  /* 방울 연출 길이(2.3초). 영상에서 손이 방울을 들어 흔들기 시작하는 시점에 맞춰 소리를 울린다
-     (open 6초 영상: 1.2초쯤, trance 3초 영상: 0.7초쯤) */
-  const BELL_SHOW_MS = 2300;
-  const BELL_SOUND_DELAY_MS = 1200;
-  const BELL_TRANCE_SOUND_DELAY_MS = 700;
-  const BELL_SOUND_FALLBACK_MS = 1800;
-  let bellSoundTimer = null;
-  let bellSoundFallbackTimer = null;
-  let bellSoundDone = false;
-  let bellSoundDelayPending = BELL_SOUND_DELAY_MS;
 
-  function clearBellSoundFallback() {
-    if (bellSoundFallbackTimer !== null) {
-      window.clearTimeout(bellSoundFallbackTimer);
-      bellSoundFallbackTimer = null;
-    }
+  /* 방울 영상·소리·신내림 연출은 modules/ui/bell-stage.js에서 온다(MODULARITY.md) */
+  const { BELL_SHOW_MS, createBellStage } = globalThis.AIShrineBellStage;
+  const bellStage = createBellStage({
+    host: {
+      isReducedMotion: () => prefersReducedMotion(),
+      getVideos: () => bellVideos,
+      getAudio: () => BELL_AUDIO,
+      isMuted: () => muted,
+      isCallActive: () => callActive,
+      hasBell: () => Boolean(getActiveCharacter().hasBell),
+      getPossessionMs: () => CONFIG.POSSESSION_MS,
+      setChanneling: (on) => {
+        if (on) {
+          /* 같은 애니메이션을 처음부터 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
+          void callScreen.offsetWidth;
+          callScreen.classList.add('is-channeling');
+        } else {
+          callScreen.classList.remove('is-channeling');
+        }
+      },
+      hideProp: () => hideProp(),
+      showProp: (kind, ms) => showProp(kind, ms),
+      stopMotionClip: () => stopMotionClip(),
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (id) => window.clearTimeout(id),
+    },
+  });
+
+  function playBellVideo(kind = 'open', soundDelay = 0) {
+    return bellStage.playBellVideo(kind, soundDelay);
   }
 
-  function scheduleBellSound(delay) {
-    if (bellSoundDone || bellSoundTimer !== null) return;
-    bellSoundTimer = window.setTimeout(() => {
-      bellSoundTimer = null;
-      startBellSound();
-    }, delay);
+  function hideBellVideo() {
+    bellStage.hideBellVideo();
   }
 
-  /* 영상이 실제 재생을 시작하면 그 시점 기준으로 소리를 예약한다 */
   function onBellVideoPlaying() {
-    if (bellSoundDone || bellSoundTimer !== null) return;
-    clearBellSoundFallback();
-    scheduleBellSound(bellSoundDelayPending);
+    bellStage.onBellVideoPlaying();
   }
 
-  function stopBellSound() {
-    if (bellSoundTimer !== null) {
-      window.clearTimeout(bellSoundTimer);
-      bellSoundTimer = null;
-    }
-    clearBellSoundFallback();
-    bellSoundDone = false;
-    if (BELL_AUDIO) {
-      try {
-        BELL_AUDIO.pause();
-      } catch (error) {
-        /* 멈출 소리가 없으면 그대로 둔다 */
-      }
-    }
-  }
-
-  function startBellSound() {
-    if (!BELL_AUDIO || muted) return;
-    bellSoundDone = true;
-    try {
-      BELL_AUDIO.pause();
-      BELL_AUDIO.currentTime = 0;
-      BELL_AUDIO.volume = 0.65;
-      const played = BELL_AUDIO.play();
-      if (played && typeof played.catch === 'function') played.catch(() => {});
-    } catch (error) {
-      /* 소리가 안 나도 점사는 그대로 진행한다 */
-    }
-  }
-
-  /* mode: 'open'(통화 시작 → open 영상) · 'channel'(신령님을 부를 때 → trance 영상) */
   function ringBell(mode) {
-    if (!callActive || muted || !BELL_AUDIO || !getActiveCharacter().hasBell) return;
-    stopBellSound();
-    const kind = mode === 'channel' ? 'trance' : 'open';
-    const delay = kind === 'trance' ? BELL_TRANCE_SOUND_DELAY_MS : BELL_SOUND_DELAY_MS;
-    if (playBellVideo(kind, delay)) return;
-    /* 움직임을 줄이는 설정이면 영상 없이 소리만 바로 울린다 */
-    startBellSound();
+    bellStage.ringBell(mode);
   }
 
   function endPossession() {
-    if (possessionTimer !== null) {
-      window.clearTimeout(possessionTimer);
-      possessionTimer = null;
-    }
-    callScreen.classList.remove('is-channeling');
-    hideProp();
+    bellStage.endPossession();
   }
 
-  /* 말을 마치고 보낸 순간: 방울을 짧게 흔들고 초상화가 잠깐 신을 받는다.
-     방울은 0.6초쯤만 들고 흔든 뒤 내려놓는다(화면 흔들림은 POSSESSION_MS 동안) */
   function beginPossession() {
-    if (!callActive || !getActiveCharacter().hasBell) return;
-    endPossession();
-    ringBell('channel');
-    stopMotionClip();
-    /* 같은 애니메이션을 처음부터 다시 틀기 위해 스타일을 한 번 다시 계산한다 */
-    void callScreen.offsetWidth;
-    callScreen.classList.add('is-channeling');
-    showProp('bell', BELL_SHOW_MS);
-    possessionTimer = window.setTimeout(() => {
-      possessionTimer = null;
-      callScreen.classList.remove('is-channeling');
-    }, CONFIG.POSSESSION_MS);
+    bellStage.beginPossession();
   }
 
   /* ───────────── 9. LLM 요청 ───────────── */
