@@ -8,8 +8,9 @@
 | 위치 | 책임 | 예 |
 |---|---|---|
 | `modules/rules/` | **순수 규칙** — DOM·음성·저장·네트워크 없음. 입력 → 출력만 | `pet-color.js` (털색 판별·태그·문구) |
-| `modules/speech/` | 음성 인식(STT)·음성 합성(TTS)·마이크·에코 가드 | (다음 추출 후보) |
-| `modules/ui/` | 화면(DOM)·자막·시트·이름 카드 | (다음 추출 후보) |
+| `modules/speech/` | 음성 인식(STT)·음성 합성(TTS)·마이크·에코 가드 | `tts-player.js` |
+| `modules/ui/` | 화면(DOM)·자막·시트·이름 카드·리그 | `today-card.js` |
+| `modules/characters/` | 상담 캐릭터 설정·프롬프트 (캐릭터마다 한 파일) | `seonnyeo.js`, `jakmyeong.js` |
 | `app.js` | 조립(글루)과 아직 못 옮긴 옛 코드. **줄 수를 늘리지 않는다** | |
 | `naming/` | 데이터(`*.json`)와 테스트(`test-*.js`) | |
 | `scripts/` | 개발 도구(모듈화 검사) | `check-modularity.js` |
@@ -324,6 +325,14 @@ npm test       # naming/test-*.js 전체
   클립 재생(프레임마다 자세 적용·끝나면 원래 자세), 0.9초 간격·신내림 중 차단, 7~14초마다 상황별 몸짓 반복.
 - app의 `MOTION_CLIPS`·`GESTURE_*`·`IDLE/LISTEN/SPEAK/THINK_GESTURES`·`pickRandom`·`normalizeClipTrack`·`clipTracks`·`evalClipTrack`·`clipTargets`·`clearClipPose`·`stopMotionClip`·`applyClipPose`·`playMotionClip`·`playGesture`·`startGestureLoop` 구현과 `gestureTimer`·`lastGestureAt`·`clipRaf`·`clipTrackCache` 변수를 지우고 이 모듈 래퍼로 바꿨다.
   `app.js` 5593→5456줄, 기준선 5456. 테스트 `naming/test-rig-motion.js` 추가(`npm test`에 포함).
+
+## 서른다섯 번째 추출(완료 — 캐릭터: 선녀보살·작명 선생)
+
+- `modules/characters/seonnyeo.js` — 선녀보살 설정(`id`·이름·도장·분야·한 줄 소개·`prompt` v13·목소리·리그·상태 문구 덮어쓰기 빈 표).
+- `modules/characters/jakmyeong.js` — 작명 선생 설정(사람 프롬프트 v3·반려동물 전용 `petPrompt`·인사말 3개·생각 중 상태 문구 3종 덮어쓰기).
+- app의 `PROMPT_VERSION`·`SYSTEM_PROMPT`·`JAKMYEONG_SYSTEM_PROMPT`·`JAKMYEONG_PET_PROMPT`·`CHARACTERS` 정의를 지우고 두 캐릭터 모듈을 합쳐 `CHARACTERS`를 만들었다
+  (`seonnyeo`에는 `CONFIG.OPENERS`를 붙임). `statusTextFor`·`dockHintFor`·`micAriaFor`의 `jakmyeong` 분기를 캐릭터 모듈의 덮어쓰기 표 조회로 바꿨다.
+  `app.js` 5456→5249줄, 기준선 5249. 테스트 `naming/test-characters.js` 추가(`npm test`에 포함).
 
 ## 리팩터링 절차
 

@@ -268,7 +268,7 @@ async function simulateCall(utterances, { photo = null } = {}) {
   check('startUserTurn: pet 통화에서는 받아쓰기 보정·성씨·본관을 읽지 않음', /if \(activeCharacterId === 'jakmyeong' && !isPetCall\(\)\) \{\s*\n\s*text = normalizeJakmyeongSpeech/.test(startUserTurn));
   check('requestReply: pet 통화에서는 사람 프로필·사람 프롬프트를 붙이지 않음', requestReply.includes("petCall ? '' : guestProfileNote()") && requestReply.includes('petCall ? JAKMYEONG_PET_PROMPT : getActiveCharacter().prompt'));
   check('requestGreetingContinuation: pet 통화면 사람 작명 이어말을 만들지 않음', greetingContinuation.includes("activeCharacterId === 'jakmyeong' && namingCallMode === 'pet'") && greetingContinuation.includes('return;'));
-  check('pet 프롬프트가 따로 있음', src.includes('const JAKMYEONG_PET_PROMPT = ['));
+  check('pet 프롬프트가 따로 있음', fs.readFileSync(path.join(root, 'modules/characters/jakmyeong.js'), 'utf8').includes('const JAKMYEONG_PET_PROMPT = [') && src.includes('const JAKMYEONG_PET_PROMPT = globalThis.AIShrineCharacterJakmyeong.petPrompt'));
 
   /* ── 7) 거절은 직전 추천 3개 안에서만, 단어 속 글자는 이름으로 보지 않음 ── */
   check("'어울리나요' 속 '리나'는 이름으로 보지 않음", api.petTextMentionsName('이름하고 이게 좀 어울리나요', '리나') === false);
